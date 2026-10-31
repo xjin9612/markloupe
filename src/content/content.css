@@ -70,6 +70,8 @@ html.marklens pre.ml-source { display: none; }
 html.marklens.ml-noscroll, html.marklens.ml-noscroll body { overflow: hidden; }
 html.marklens.ml-dragging, html.marklens.ml-dragging * { cursor: col-resize !important; user-select: none !important; }
 html.marklens [hidden]:not([hidden="until-found"]) { display: none !important; }
+/* 大檔的摺疊（fast 模式）：直接不顯示，見 enhance.js setFoldMode */
+html.marklens .markdown-body[data-ml-fold-mode="fast"] > [data-ml-fold] { display: none !important; }
 /* 摺疊的內容：hidden=until-found 只隱藏內容不移除方塊，把外距與高度歸零 */
 html.marklens .markdown-body > [hidden="until-found"] {
   margin-block: 0 !important;
@@ -256,6 +258,7 @@ html.marklens.ml-wide-blocks .markdown-body > :is(.ml-table, .ml-code) {
   html.marklens .ml-body { padding: 16px 16px 80px 36px; }
   html.marklens .ml-toc-resizer { display: none; }
   html.marklens .ml-tool-width { display: none; }
+  html.marklens .ml-tool-theme .ml-tool-label { display: none; }
   html.marklens .ml-toolbar { overflow-x: auto; padding: 0 4px; }
   html.marklens .ml-tool { padding: 6px 7px; }
 }
@@ -605,3 +608,26 @@ html.marklens .ml-toast-btn {
   white-space: nowrap;
 }
 @media print { html.marklens .ml-toast { display: none !important; } }
+
+/* Mermaid 圖表 */
+html.marklens .markdown-body .ml-mermaid .ml-mermaid-view {
+  padding: 16px;
+  overflow: auto;
+  text-align: center;
+  background: var(--code-bg);
+  border-radius: 6px;
+}
+html.marklens .markdown-body .ml-mermaid .ml-mermaid-view svg { max-width: 100%; height: auto; }
+html.marklens .markdown-body .ml-mermaid > pre { display: none; }
+html.marklens .markdown-body .ml-mermaid.ml-mermaid-source > pre { display: block; }
+html.marklens .markdown-body .ml-mermaid.ml-mermaid-source .ml-mermaid-view:not(.ml-mermaid-error) { display: none; }
+html.marklens .markdown-body .ml-mermaid-pending { color: var(--muted); font-size: 13px; }
+/* 顯示圖表時「換行」按鈕沒有作用 */
+html.marklens .markdown-body .ml-mermaid:not(.ml-mermaid-source) .ml-code-wrap-btn { display: none; }
+html.marklens .markdown-body .ml-mermaid .ml-mermaid-view.ml-mermaid-error {
+  text-align: left;
+  color: var(--fg);
+  border-left: 4px solid #d1242f;
+  margin-bottom: 8px;
+}
+html.marklens .markdown-body .ml-mermaid-error pre { padding: 8px 0 0; background: none; white-space: pre-wrap; text-align: left; }

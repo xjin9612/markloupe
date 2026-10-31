@@ -1,32 +1,42 @@
 # MarkLens
 
+[![Tests](https://github.com/xjin9612/marklens/actions/workflows/ci.yml/badge.svg)](https://github.com/xjin9612/marklens/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/xjin9612/marklens)](https://github.com/xjin9612/marklens/releases/latest)
+
 English | [繁體中文](./README.zh-TW.md)
 
 A lightweight, auditable Markdown reader for Chrome and Edge. Open any `.md` file — local or online — and read it with a sidebar outline, foldable sections, and tables you can actually work with: resize columns, sort, filter, and copy to a spreadsheet.
+
+![Light theme: sidebar outline, GitHub alert, task list and table](docs/screenshots/light.png)
+
+![Dark theme: table sorted by a column with its toolbar, and a Mermaid diagram](docs/screenshots/dark.png)
 
 Inspired by [md-reader 2.x](https://github.com/md-reader/md-reader) (MIT); rewritten from scratch with three goals: **easy to audit, no remote code, no build step**.
 
 ## Install
 
-1. Open `chrome://extensions` (Edge: `edge://extensions`) and turn on **Developer mode**.
-2. Click **Load unpacked** and select this folder (the one containing `manifest.json`).
-3. For local files: open the extension's **Details** and enable **Allow access to file URLs**.
-4. After editing the source, click the reload icon on the extensions page.
+1. Download `marklens-vX.Y.Z.zip` from the [latest release](https://github.com/xjin9612/marklens/releases/latest) and unzip it (or clone this repository).
+2. Open `chrome://extensions` (Edge: `edge://extensions`) and turn on **Developer mode**.
+3. Click **Load unpacked** and select the unzipped `marklens-vX.Y.Z` folder (the one containing `manifest.json`).
+4. For local files: open the extension's **Details** and enable **Allow access to file URLs**.
+
+To upgrade, replace the folder with the new release and click the reload icon on the extensions page. See [CHANGELOG.md](./CHANGELOG.md) for what changed.
 
 ## Features
 
 | Area | What you get |
 |---|---|
 | Pages | Renders `.md` `.markdown` `.mkd` `.mdx` over `http(s)://` and `file://`; only takes over when the browser shows the file as plain text |
-| Toolbar | Sticky top bar: outline, fold all, unfold all, text width, raw source / back to reading, back to top |
+| Toolbar | Sticky top bar: outline, fold all, unfold all, text width, theme, raw source / back to reading, back to top |
 | Layout | Text column width: full / 1600 / 1200 / 960 / custom. Tables and code blocks can grow past the text column up to the page edge. Adjustable font size and line height; reading progress bar |
 | Outline | Sidebar TOC (collapse with «), active-section highlight, heading search, depth filter, resizable width, two-line titles, folded-section markers, word count and reading time |
-| Folding | Fold any section from the ▾ next to its heading. "Fold all" starts from the first heading level that has two or more headings. Folded content stays searchable with Ctrl+F and unfolds on match |
+| Folding | Fold any section from the ▾ next to its heading. "Fold all" starts from the first heading level that has two or more headings. Folded content stays searchable with Ctrl+F and unfolds on match (in very large documents — roughly 400 KB+ — folded sections are hidden normally for speed and must be unfolded before searching) |
 | Tables | **Drag to resize columns** (double-click the handle to auto-fit), **click headers to sort** (numbers with thousands separators, byte units, dates, CJK text; empty cells last; third click restores the original order), row filter (5+ rows), copy as TSV (paste straight into Excel), wrap toggle, fullscreen with sticky header. The table toolbar only appears on hover |
 | Syntax | CommonMark + GFM, task lists, footnotes, `==highlight==`, GitHub alerts (`> [!NOTE]` etc.), collapsible front matter |
 | Code | highlight.js syntax highlighting (common languages), language label, copy button, per-block wrap toggle |
+| Diagrams | [Mermaid](https://mermaid.js.org/) flowcharts, sequence diagrams and more in local files. The library (~5 MB) loads only when a document contains a mermaid block; diagrams follow the theme, keep their place during live reload, and can be toggled back to source. Syntax errors are shown next to the source. Not drawn on `http(s)://` pages (see Security) |
 | Images | Lazy loading, click to zoom (Esc to close) |
-| Theme | System / light / dark |
+| Theme | System / light / dark, from the toolbar, the `d` key or the popup; applies to every open tab |
 | Check off tasks | Click a task-list checkbox in a local file to save `[ ]` / `[x]` straight back to the file — no editor needed. Works in nested lists, ordered lists and blockquotes; checkboxes inside code blocks are never touched. Undo from the toast; refuses to write if the file changed elsewhere; keeps CRLF and BOM. Requires authorizing a folder once (see below) |
 | Live reload | Local files are checked every second and re-rendered only when changed — scroll position, folds, and table sort / widths / filters are preserved |
 | Misc | Remembers reading position per file, print stylesheet, relative `.md` links open in the reader |
@@ -54,6 +64,7 @@ On a reading page (ignored while typing in an input):
 | `t` | Toggle outline |
 | `r` | Raw source / back to reading |
 | `w` | Cycle text width |
+| `d` | Cycle theme: system → light → dark (all tabs) |
 | `[` / `]` | Fold all / unfold all |
 
 Browser-level (change them at `chrome://extensions/shortcuts`):
@@ -63,7 +74,7 @@ Browser-level (change them at `chrome://extensions/shortcuts`):
 | `Alt+Shift+B` | Toggle outline (current tab) |
 | `Alt+Shift+C` | Cycle text width (current tab) |
 | `Alt+Shift+R` | Raw source / back to reading (current tab) |
-| `Alt+Shift+T` | Cycle theme (all tabs) |
+| `Alt+Shift+D` | Cycle theme (all tabs) |
 
 ## Security
 
@@ -71,6 +82,7 @@ Browser-level (change them at `chrome://extensions/shortcuts`):
 - **Minimal permissions**: only `storage`. Content scripts match Markdown file extensions only — no "read all sites" permission.
 - **Local file reads** go through the background worker, which only reads the URL of the page that asked.
 - **Writes** happen only when you click a task checkbox: the background worker changes that single line after checking that the file still matches what the page shows. Which lines are writable is decided by the Markdown parser with a per-render random nonce, so HTML inside a document cannot fake a writable checkbox.
+- **Mermaid** renders with `securityLevel: 'strict'` (labels sanitized by DOMPurify, click handlers disabled). Its files must be web-accessible so they can be loaded on demand; access is limited to `file://` pages so ordinary websites cannot probe for them to detect that MarkLens is installed. That is also why diagrams are only drawn in local files.
 - **No remote code**: third-party libraries are pinned in `vendor/`; nothing is fetched or auto-updated at runtime.
 
 ## Project layout
@@ -88,6 +100,7 @@ src/
     sanitize.js          allow-list HTML sanitizer
     markdown.js          markdown-it setup, ==mark==, alerts, front matter
     enhance.js           heading anchors & folding, inline grouping, task lists, code blocks, images, stats
+    mermaid.js           Mermaid diagrams, loaded on demand
     table.js             column resize, sorting, filter, copy, fullscreen, state save/restore
     toc.js               sidebar outline
     main.js              entry point: layout, toolbar, shortcuts, per-tab state, live reload, task write-back
@@ -95,6 +108,11 @@ src/
   popup/                 settings popup
 vendor/                  third-party libraries (versions in VERSIONS.md, licenses in licenses/)
 scripts/vendor.mjs       script for upgrading vendor/
+scripts/release.mjs      release helper: version check, release notes, packaging
+scripts/screenshots.mjs  regenerates docs/screenshots/ from docs/demo.md (npm run screenshots)
+docs/                    README screenshots and the demo document they are taken from
+.github/workflows/       CI tests and automated releases
+CHANGELOG.md             release notes (the source for GitHub releases)
 test/                    end-to-end tests and fixtures
 package.json             dev tooling only (tests, vendor updates); the extension itself needs no build
 ```
@@ -142,15 +160,26 @@ The suite loads the extension into Chromium and opens local and http fixtures (`
 - Folding: fold / unfold all, Ctrl+F reveal, outline markers
 - Tabs: outline and width stay per tab, appearance syncs live, new tabs use updated defaults
 - Task write-back: correct line (with front matter), blockquote and ordered lists, undo, conflict detection, CRLF and BOM preserved, unauthorized folder, feature off. Folder access is simulated with the browser's private file system (OPFS); the folder picker itself has to be tested by hand
+- Mermaid (`test/fixtures/mermaid.md`): not loaded without diagrams, drawing, syntax errors, label injection, source toggle, theme switch, no flicker on live reload, not drawn over http, setting off
 - Popup settings
 
 Screenshots go to the directory in the `SHOT_DIR` environment variable (system temp by default).
 
+## Releasing
+
+1. Add a `## [X.Y.Z] - YYYY-MM-DD` section at the top of `CHANGELOG.md` (move items from *Unreleased*).
+2. Set the same version in `manifest.json` (`version` and `version_name`) and `package.json`.
+3. Check locally: `node scripts/release.mjs check vX.Y.Z`
+4. Commit, then `git tag vX.Y.Z` and `git push origin main --tags`.
+
+The **Release** workflow verifies that the tag, `manifest.json`, `package.json` and `CHANGELOG.md` agree, runs the tests, packages `marklens-vX.Y.Z.zip` (extension files only) and publishes a GitHub release using that CHANGELOG section as the notes. Every push and pull request runs the tests through the **Tests** workflow.
+
 ## Roadmap
 
-- **Mermaid**, loaded only when a document contains a mermaid block
-- **Large files**: defer off-screen rendering and highlight code lazily for documents over 1 MB
+- First-run page that walks through enabling file access
+- UI translations
+- Chrome Web Store / Edge Add-ons listing
 
 ## License
 
-MIT. Third-party licenses are in `vendor/licenses/`.
+MIT. Third-party licenses are in `vendor/licenses/` (Mermaid's bundle also includes its own dependencies such as D3 and DOMPurify, under their respective licenses).
