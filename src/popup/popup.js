@@ -1,6 +1,9 @@
 'use strict'
 // 設定面板：表單欄位名稱與設定鍵一一對應，變更即存
 ;(async () => {
+  const { t } = MarkLens
+  await MarkLens.initI18n()
+  MarkLens.localize()
   const form = document.body
   const $ = sel => document.querySelector(sel)
   const status = $('#status')
@@ -26,6 +29,7 @@
     widthSel.value = preset ? String(s.textWidth) : 'custom'
     customRow.hidden = preset
     customInput.value = preset ? '' : String(s.textWidth)
+    $('#editor-url-row').hidden = s.editor !== 'custom'
   }
 
   function readValue(el) {
@@ -47,14 +51,25 @@
       }
       customRow.hidden = true
       await MarkLens.saveSettings({ textWidth: Number(el.value) })
+    } else if (el.name === 'editor') {
+      $('#editor-url-row').hidden = el.value !== 'custom'
+      await MarkLens.saveSettings({ editor: el.value })
+    } else if (el.name === 'editorUrl') {
+      const s = await MarkLens.saveSettings({ editorUrl: el.value.trim() })
+      if (el.value.trim() && !MarkLens.editorTemplate(s)) return say(t('editorInvalid'))
+    } else if (el.name === 'uiLang') {
+      // 介面語言：popup 立即換成新語言；閱讀頁重新整理後套用
+      await MarkLens.saveSettings({ uiLang: el.value })
+      await MarkLens.initI18n(el.value)
+      MarkLens.localize()
     } else if (el.name === 'customWidth') {
       const w = Math.min(4000, Math.max(480, Number(el.value) || 0))
       await MarkLens.saveSettings({ textWidth: w })
     } else {
-      if (el.type === 'number' && !el.checkValidity()) return say('數值超出範圍')
+      if (el.type === 'number' && !el.checkValidity()) return say(t('statusOutOfRange'))
       await MarkLens.saveSettings({ [el.name]: readValue(el) })
     }
-    say(MarkLens.LIVE_KEYS.includes(el.name) || el.name === 'enabled' ? '已儲存' : '已儲存，重新整理分頁後套用')
+    say(t(MarkLens.LIVE_KEYS.includes(el.name) || el.name === 'enabled' ? 'statusSaved' : 'statusSavedReload'))
   })
 
   // 本機檔案存取權限提示
@@ -67,6 +82,9 @@
   $('#manage-roots').addEventListener('click', () => {
     chrome.tabs.create({ url: chrome.runtime.getURL('src/grant/grant.html') })
   })
+  $('#help').addEventListener('click', () => {
+    chrome.tabs.create({ url: chrome.runtime.getURL('src/welcome/welcome.html') })
+  })
   $('#shortcuts').addEventListener('click', () => {
     chrome.tabs.create({ url: 'chrome://extensions/shortcuts' })
   })
@@ -77,7 +95,7 @@
       await chrome.tabs.sendMessage(tab.id, { type: 'command', name: 'toggle-raw' })
       window.close()
     } catch {
-      say('此分頁不是 Markdown 頁面')
+      say(t('statusNotMarkdown'))
     }
   })
 })()

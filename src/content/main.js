@@ -3,13 +3,13 @@
 var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
 
 ;(() => {
-  const { h } = MarkLens
+  const { h, t } = MarkLens
   const CONTENT_TYPES = ['text/plain', 'text/markdown', 'text/x-markdown']
   const POS_KEY = 'marklens:scroll'
   const POS_LIMIT = 300
   const VIEW_KEY = 'marklens:view' // 分頁狀態，存在 sessionStorage
   const NARROW = 900
-  const THEME_LABELS = { auto: ['◐', '自動'], light: ['☀', '淺色'], dark: ['☾', '深色'] }
+  const THEME_LABELS = { auto: ['◐', 'themeAuto'], light: ['☀', 'themeLight'], dark: ['☾', 'themeDark'] }
 
   /** 瀏覽器把純文字顯示成 <body><pre>…</pre></body>，只接管這種頁面 */
   function sourcePre() {
@@ -27,8 +27,14 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
     }
   }
 
-  /* ---------- 分頁狀態：只影響目前分頁，重新整理後保留，關閉分頁即清除 ---------- */
+  /*
+   * ---------- 分頁狀態：只影響目前分頁，重新整理後保留，關閉分頁即清除 ----------
+   * 只有本機檔案存進 sessionStorage。網頁上的 sessionStorage 屬於該網站，同分頁之後開啟的同站頁面讀得到，
+   * 網站可藉此得知裝了 MarkLens；所以網頁上的分頁狀態只留在記憶體，重新整理後回到預設值。
+   */
+  const PERSIST_VIEW = location.protocol === 'file:'
   function readView() {
+    if (!PERSIST_VIEW) return {}
     try {
       return JSON.parse(sessionStorage.getItem(VIEW_KEY)) || {}
     } catch {
@@ -36,6 +42,7 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
     }
   }
   function writeView(view) {
+    if (!PERSIST_VIEW) return
     try {
       sessionStorage.setItem(VIEW_KEY, JSON.stringify(view))
     } catch {
@@ -63,11 +70,16 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
         tocHidden: saved.tocHidden ?? settings.tocHidden,
         tocWidth: saved.tocWidth ?? settings.tocWidth,
         textWidth: saved.textWidth ?? settings.textWidth,
+        sideTab: saved.sideTab ?? 'toc', // 側邊欄分頁：toc | files
+        filesRoot: saved.filesRoot ?? null, // 檔案分頁的起點資料夾（同一分頁內切換檔案時沿用）
+        filesOpen: saved.filesOpen ?? [], // 檔案分頁已展開的子資料夾（相對起點）
       }
     }
 
     mount() {
       const root = document.documentElement
+      // 擴充功能更新後才會用到的提示，先取一次存進快取（屆時 chrome.i18n 已無法使用）
+      for (const k of ['orphanBefore', 'orphanReload', 'orphanAfter']) t(k)
       root.classList.add('marklens')
 
       this.article = h('article', { class: 'ml-body markdown-body' })
@@ -125,20 +137,29 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
     /* ---------- 工具列 ---------- */
     buildToolbar() {
       const btn = (cls, text, title, fn) => h('button', { class: `ml-tool ${cls}`, text, title, on: { click: fn } })
-      this.tocBtn = btn('ml-tool-toc', '☰ 目錄', '顯示／收合目錄（t）', () => this.toggleToc())
-      this.widthBtn = btn('ml-tool-width', '', '切換文字寬度（w）', () => this.cycleWidth())
-      this.themeBtn = btn('ml-tool-theme', '', '切換主題：自動 → 淺色 → 深色，所有分頁同步（d）', () => this.cycleTheme())
-      this.rawBtn = btn('ml-tool-raw', '</> 原始文字', '切換原始文字（r）', () => this.toggleRaw())
-      this.topBtn = btn('ml-tool-top', '↑ 頂部', '回到頂部', () => scrollTo({ top: 0 }))
+      this.tocBtn = btn('ml-tool-toc', t('toolToc'), t('toolTocTitle'), () => this.toggleToc())
+      this.widthBtn = btn('ml-tool-width', '', t('toolWidthTitle'), () => this.cycleWidth())
+      this.themeBtn = btn('ml-tool-theme', '', t('toolThemeTitle'), () => this.cycleTheme())
+      this.exportBtn = btn('ml-tool-export', '', t('toolExportTitle'), () => this.exportHtml())
+      // 窄螢幕只顯示圖示（文字部分由 CSS 隱藏）
+      this.exportBtn.append('⤓', h('span', { class: 'ml-tool-label', text: t('toolExport') }))
+      this.rawBtn = btn('ml-tool-raw', t('toolRaw'), t('toolRawTitle'), () => this.toggleRaw())
+      // 用編輯器開啟：設定中選了編輯器且為本機檔案才顯示
+      this.editBtn = btn('ml-tool-edit', '', t('toolEditTitle'), () => this.openInEditor())
+      this.editBtn.append('✎', h('span', { class: 'ml-tool-label', text: t('toolEdit') }))
+      this.editBtn.hidden = !(location.protocol === 'file:' && MarkLens.editorTemplate(this.settings))
+      this.topBtn = btn('ml-tool-top', t('toolTop'), t('toolTopTitle'), () => scrollTo({ top: 0 }))
       return h('div', { class: 'ml-toolbar', attrs: { role: 'toolbar' } }, [
         this.tocBtn,
         h('span', { class: 'ml-spacer' }),
         h('span', { class: 'ml-reading-only' }, [
-          btn('', '▸ 全部摺疊', '全部摺疊（[）', () => MarkLens.foldAll(this.article)),
-          btn('', '▾ 全部展開', '全部展開（]）', () => MarkLens.unfoldAll(this.article)),
+          btn('', t('toolFoldAll'), t('toolFoldAllTitle'), () => MarkLens.foldAll(this.article)),
+          btn('', t('toolUnfoldAll'), t('toolUnfoldAllTitle'), () => MarkLens.unfoldAll(this.article)),
           this.widthBtn,
+          this.exportBtn,
         ]),
         this.themeBtn,
+        this.editBtn,
         this.rawBtn,
         this.topBtn,
       ])
@@ -166,6 +187,10 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
       if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
       const t = e.target
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
+      if (e.key === '/') {
+        e.preventDefault()
+        return this.toc.openSearch()
+      }
       const map = { t: 'toggle-toc', r: 'toggle-raw', w: 'cycle-width', d: 'cycle-theme', '[': 'fold-all', ']': 'unfold-all' }
       const name = map[e.key]
       if (!name) return
@@ -178,7 +203,7 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
       const { frontMatter, body } = MarkLens.splitFrontMatter(src)
       // 去掉 front matter 後的行號要加回偏移，才能對應原文
       const lineOffset = (src.slice(0, src.length - body.length).match(/\n/g) || []).length
-      const frag = MarkLens.sanitize(this.md.render(body, { lineOffset }))
+      const frag = MarkLens.sanitize(this.md.render(body, { lineOffset }), this.md.marklensNonce)
       this.article.textContent = ''
       if (frontMatter != null) {
         this.article.append(
@@ -192,13 +217,22 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
       MarkLens.groupInline(this.article)
       MarkLens.setFoldMode(this.article)
 
+      // 標題的原文行號（0 起算）改存到 data 屬性
+      for (const el of this.article.querySelectorAll(`[class*="ml-line-${this.md.marklensNonce}-"]`)) {
+        const cls = [...el.classList].find(c => c.startsWith('ml-line-'))
+        el.dataset.mlLine = cls.split('-').pop()
+        el.classList.remove(cls)
+        if (!el.classList.length) el.removeAttribute('class')
+      }
       const headings = MarkLens.processHeadings(this.article)
       MarkLens.processTaskLists(this.article, this.md.marklensNonce)
       this.enableTaskBoxes()
       MarkLens.processAlerts(this.article)
       MarkLens.processCodeBlocks(this.article)
       MarkLens.renderMermaid(this.article, this.settings.mermaid)
+      MarkLens.renderMath(this.article, this.settings.math)
       MarkLens.processImages(this.article)
+      MarkLens.processLinks(this.article, this.settings.linkNewTab)
       this.tables = Array.from(this.article.querySelectorAll('table'), t => MarkLens.enhanceTable(t, this.settings))
 
       this.toc.build(headings, this.settings.tocDepth)
@@ -235,10 +269,18 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
       rs.setProperty('--ml-line-height', String(s.lineHeight))
       const dark = s.theme === 'dark' || (s.theme === 'auto' && this.darkQuery.matches)
       document.documentElement.dataset.mlTheme = dark ? 'dark' : 'light'
+      // 給下一次開檔的等待畫面用（early.js）；只寫本機檔案的儲存空間，網站讀不到
+      if (location.protocol === 'file:') {
+        try {
+          localStorage.setItem('marklens:theme', dark ? 'dark' : 'light')
+        } catch {
+          // 無法寫入時下次等待畫面跟隨系統
+        }
+      }
       if (this.themeBtn) {
         // 窄螢幕只顯示圖示（文字部分由 CSS 隱藏）
         const [icon, name] = THEME_LABELS[s.theme] || THEME_LABELS.auto
-        this.themeBtn.replaceChildren(icon, h('span', { class: 'ml-tool-label', text: ` 主題：${name}` }))
+        this.themeBtn.replaceChildren(icon, h('span', { class: 'ml-tool-label', text: t('toolTheme', t(name)) }))
       }
       if (this.article) MarkLens.rethemeMermaid(this.article)
     }
@@ -254,7 +296,7 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
       root.classList.toggle('ml-toc-hidden', v.tocHidden)
       root.classList.toggle('ml-code-wrap', this.settings.codeWrap)
       root.classList.toggle('ml-wide-blocks', this.settings.tableWidth !== 'text')
-      this.widthBtn.textContent = `⇔ 寬度：${MarkLens.widthLabel(v.textWidth)}`
+      this.widthBtn.textContent = t('toolWidth', MarkLens.widthLabel(v.textWidth))
       this.tocBtn.classList.toggle('active', !v.tocHidden)
     }
 
@@ -268,6 +310,31 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
     cycleTheme() {
       if (!MarkLens.alive()) return
       MarkLens.saveSettings({ theme: MarkLens.nextOf(MarkLens.THEME_ORDER, this.settings.theme) }).catch(() => {})
+    }
+
+    /** 以設定的編輯器開啟目前檔案；正在閱讀某個章節時跳到該標題所在行 */
+    openInEditor() {
+      const heading = this.toc.items[this.toc.activeIndex]?.heading
+      const line = heading?.dataset.mlLine != null ? Number(heading.dataset.mlLine) + 1 : 1
+      const url = MarkLens.editorUrl(this.settings, location.href, line)
+      if (!url) return MarkLens.toast(t('editorInvalid'))
+      this.editBtn.dataset.mlHref = url // 供測試確認
+      // 自訂協定由瀏覽器詢問是否開啟外部程式，不會離開目前頁面
+      const a = h('a', { href: url })
+      a.click()
+    }
+
+    async exportHtml() {
+      if (!MarkLens.alive()) return this.onOrphaned()
+      this.exportBtn.disabled = true
+      try {
+        const name = await MarkLens.exportHtml(this.article)
+        MarkLens.toast(t('exportDone', name))
+      } catch (err) {
+        MarkLens.toast(t('exportFailed', err.message))
+      } finally {
+        this.exportBtn.disabled = false
+      }
     }
 
     cycleWidth() {
@@ -292,7 +359,7 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
     /* ---------- 原始文字 ---------- */
     toggleRaw() {
       const on = document.documentElement.classList.toggle('ml-raw')
-      this.rawBtn.textContent = on ? '← 返回閱讀' : '</> 原始文字'
+      this.rawBtn.textContent = t(on ? 'toolBack' : 'toolRaw')
       this.rawBtn.classList.toggle('active', on)
       scrollTo(0, 0)
     }
@@ -350,16 +417,28 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
     }
 
     /* ---------- 任務勾選寫回 ---------- */
-    canWriteTasks() {
-      return this.settings.taskWrite && location.protocol === 'file:' && this.rawExact
+    /** 無法寫回的原因（訊息 key）；可以寫回時回傳 null */
+    taskReadonlyReason() {
+      if (location.protocol !== 'file:') return 'taskReadonlyRemote'
+      if (!this.settings.taskWrite) return 'taskReadonlyOff'
+      if (!this.rawExact) return 'taskNotUtf8' // 不是 UTF-8：寫回可能損壞原檔的文字
+      return null
     }
 
-    /** 有原文行號的勾選框改為可點擊 */
+    /**
+     * 有原文行號的勾選框改為可點擊；無法寫回時維持原狀態，點擊與滑過時說明原因，
+     * 避免看起來像壞掉（停用的 checkbox 不會觸發任何事件，所以不用 disabled）
+     */
     enableTaskBoxes() {
-      if (!this.canWriteTasks()) return
+      const reason = this.taskReadonlyReason()
       for (const box of this.article.querySelectorAll('input.ml-task-box[data-ml-line]')) {
         box.disabled = false
-        box.title = '點擊勾選／取消，並存回原檔'
+        if (reason) {
+          box.dataset.mlReadonly = reason
+          box.title = t(reason)
+        } else {
+          box.title = t('taskTitle')
+        }
       }
     }
 
@@ -369,6 +448,7 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
         if (!box || box.disabled) return
         // 先維持原狀，等寫回成功才改變勾選狀態
         e.preventDefault()
+        if (box.dataset.mlReadonly) return MarkLens.toast(t(box.dataset.mlReadonly))
         this.toggleTask(Number(box.dataset.mlLine))
       })
     }
@@ -405,24 +485,27 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
           this.pre.textContent = res.text
           box.checked = to === 'x'
           box.dataset.mlState = to
-          MarkLens.toast(to === 'x' ? '已勾選並存檔' : '已取消勾選並存檔', [{ label: '復原', fn: () => this.toggleTask(line) }])
+          MarkLens.toast(t(to === 'x' ? 'taskChecked' : 'taskUnchecked'), [{ label: t('undo'), fn: () => this.toggleTask(line) }])
           break
         }
         case 'no-root':
-          MarkLens.toast('此檔案所在的資料夾尚未授權寫回', [{ label: '授權資料夾', fn: openGrant }], 8000)
+          MarkLens.toast(t('taskNoRoot'), [{ label: t('authorizeFolder'), fn: openGrant }], 8000)
           break
         case 'permission':
-          MarkLens.toast(`需要重新確認「${res.root}」的存取權限`, [{ label: '前往確認', fn: openGrant }], 8000)
+          MarkLens.toast(t('taskPermission', res.root), [{ label: t('goConfirm'), fn: openGrant }], 8000)
           break
         case 'conflict':
           this.update(res.text)
-          MarkLens.toast('檔案已在其他地方修改，已重新載入，請再點一次')
+          MarkLens.toast(t('taskConflict'))
           break
         case 'not-utf8':
-          MarkLens.toast('此檔案不是 UTF-8 編碼，無法寫回')
+          MarkLens.toast(t('taskNotUtf8'))
+          break
+        case 'ambiguous':
+          MarkLens.toast(t('taskAmbiguous'), [{ label: t('authorizeFolder'), fn: openGrant }], 8000)
           break
         default:
-          MarkLens.toast(`寫回失敗：${res?.error || '未知錯誤'}`)
+          MarkLens.toast(t('taskError', res?.error || t('unknownError')))
       }
     }
 
@@ -436,9 +519,9 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
       clearTimeout(this.refreshTimer)
       this.toolbar.prepend(
         h('span', { class: 'ml-orphan' }, [
-          '擴充功能已更新，',
-          h('button', { class: 'ml-tool', text: '重新整理', on: { click: () => location.reload() } }),
-          '後套用',
+          t('orphanBefore'),
+          h('button', { class: 'ml-tool', text: t('orphanReload'), on: { click: () => location.reload() } }),
+          t('orphanAfter'),
         ]),
       )
     }
@@ -460,15 +543,24 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
     }
   }
 
+  /** 不接管這一頁：取消 content.css 載入期間對原始文字的隱藏，並立刻結束換頁轉場 */
+  function reveal() {
+    document.documentElement.classList.add('ml-off')
+    MarkLens.revealPage?.()
+  }
+
   async function boot() {
     const pre = sourcePre()
-    if (!pre) return
+    if (!pre) return reveal()
     const settings = await MarkLens.loadSettings()
     if (!settings.enabled) {
+      reveal()
       // 停用時仍監聽設定，重新啟用後重新整理頁面
       chrome.storage.onChanged.addListener(c => {
         if (c[MarkLens.SETTINGS_KEY]?.newValue?.enabled) location.reload()
       })
+      // 讀取設定到掛上監聽之間若剛好被重新啟用，會漏掉通知：再確認一次
+      if ((await MarkLens.loadSettings()).enabled) location.reload()
       return
     }
     let raw = pre.textContent
@@ -482,9 +574,15 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
         pre.textContent = text
       }
     }
+    await MarkLens.initI18n(settings.uiLang)
     MarkLens.app = new App(settings, pre, raw, exact)
     MarkLens.app.mount()
+    // 排版完成：結束換頁轉場，從舊畫面直接換成新頁
+    MarkLens.revealPage?.()
   }
 
-  boot().catch(err => console.error('[MarkLens]', err))
+  boot().catch(err => {
+    reveal()
+    console.error('[MarkLens]', err)
+  })
 })()

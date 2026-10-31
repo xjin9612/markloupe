@@ -31,7 +31,9 @@ section { border-top: 1px solid var(--border); padding: 8px 0; display: grid; ga
 label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 label.check { justify-content: flex-start; }
 select, input[type=number] {
-  width: 130px;
+  /* 下拉選單與數字欄位預設的寬度計算方式不同，統一以外框計算才會對齊 */
+  box-sizing: border-box;
+  width: 140px;
   padding: 3px 6px;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -56,3 +58,15 @@ button:hover { border-color: var(--accent); }
 h2 { margin: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
 h2 small { font-weight: 400; margin-left: 4px; }
 #status { flex-basis: 100%; }
+label.stack { display: grid; gap: 4px; justify-content: stretch; }
+input[type=text] {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font: 12px/1.5 Consolas, "Cascadia Code", monospace;
+}
+.hint { margin: 0; color: var(--muted); font-size: 12px; }
