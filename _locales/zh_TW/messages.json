@@ -44,56 +44,53 @@
   "themeDark": {
     "message": "深色"
   },
-  "toolToc": {
-    "message": "☰"
-  },
   "toolTocTitle": {
     "message": "顯示／收合目錄（t）"
   },
   "toolWidth": {
-    "message": "⇔ 寬度：$1"
+    "message": "寬度：$1"
   },
   "toolWidthTitle": {
-    "message": "切換文字寬度（w）"
+    "message": "文字寬度（w 鍵依序切換）"
   },
   "widthFull": {
     "message": "滿版"
   },
   "toolTheme": {
-    "message": " 主題：$1"
+    "message": "主題：$1"
   },
   "toolThemeTitle": {
-    "message": "切換主題：自動 → 淺色 → 深色，所有分頁同步（d）"
+    "message": "主題，所有分頁同步（d 鍵依序切換：自動 → 淺色 → 深色）"
   },
   "toolRaw": {
-    "message": "</> 原始文字"
+    "message": "原始文字"
   },
   "toolRawTitle": {
     "message": "切換原始文字（r）"
   },
   "toolBack": {
-    "message": "← 返回閱讀"
+    "message": "返回閱讀"
   },
   "toolTop": {
-    "message": "↑ 頂部"
+    "message": "頂部"
   },
   "toolTopTitle": {
     "message": "回到頂部"
   },
   "toolFoldAll": {
-    "message": "▸ 全部摺疊"
+    "message": "全部摺疊"
   },
   "toolFoldAllTitle": {
     "message": "全部摺疊（[）"
   },
   "toolUnfoldAll": {
-    "message": "▾ 全部展開"
+    "message": "全部展開"
   },
   "toolUnfoldAllTitle": {
     "message": "全部展開（]）"
   },
   "toolExport": {
-    "message": " 匯出 HTML"
+    "message": "匯出 HTML"
   },
   "toolExportTitle": {
     "message": "把目前畫面下載成單一 HTML 檔（不含程式碼，可離線開啟、方便分享）"
@@ -177,7 +174,7 @@
     "message": "切換圖表／原始碼"
   },
   "tableFilter": {
-    "message": "篩選列…"
+    "message": "篩選"
   },
   "tableCopyTitle": {
     "message": "複製為 TSV（可直接貼到 Excel），套用目前排序與篩選"
@@ -219,7 +216,7 @@
     "message": "關閉搜尋（Esc）"
   },
   "filesSearch": {
-    "message": "搜尋檔名…"
+    "message": "搜尋檔名"
   },
   "filesSetRoot": {
     "message": "以此資料夾為起點"
@@ -228,7 +225,7 @@
     "message": "上一層：$1"
   },
   "filesSummary": {
-    "message": "📂 $1 · $2 份"
+    "message": "$1 · $2 份"
   },
   "filesFound": {
     "message": "已展開的資料夾中找到 $1 份"
@@ -255,7 +252,7 @@
     "message": "以逗號分隔；* 代表任意字元，.* 代表以 . 開頭的名稱"
   },
   "tocSearch": {
-    "message": "搜尋標題…"
+    "message": "搜尋標題"
   },
   "tocResizeTitle": {
     "message": "拖拉調整寬度"
@@ -363,7 +360,7 @@
     "message": "編輯器"
   },
   "secEditorNote": {
-    "message": "工具列 ✎ 開啟原檔"
+    "message": "工具列的「編輯」開啟原檔"
   },
   "editor": {
     "message": "用編輯器開啟"
@@ -384,7 +381,7 @@
     "message": "編輯器網址需以編輯器自己的協定開頭（例如 vscode://），並包含 {path}"
   },
   "toolEdit": {
-    "message": " 編輯"
+    "message": "編輯"
   },
   "toolEditTitle": {
     "message": "用編輯器開啟本檔，並跳到目前閱讀的章節"
@@ -592,5 +589,26 @@
   },
   "changelog": {
     "message": "更新紀錄"
+  },
+  "toggleSidebar": {
+    "message": "顯示／收合側邊欄"
+  },
+  "filesUpLabel": {
+    "message": "上一層資料夾"
+  },
+  "imageClose": {
+    "message": "關閉圖片（Esc）"
+  },
+  "imageOpen": {
+    "message": "放大圖片"
+  },
+  "widthCustomItem": {
+    "message": "自訂：$1 px"
+  },
+  "widthMenu": {
+    "message": "文字寬度"
+  },
+  "themeMenu": {
+    "message": "主題"
   }
 }

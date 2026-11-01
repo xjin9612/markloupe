@@ -44,56 +44,53 @@
   "themeDark": {
     "message": "Dark"
   },
-  "toolToc": {
-    "message": "☰"
-  },
   "toolTocTitle": {
     "message": "Show / hide outline (t)"
   },
   "toolWidth": {
-    "message": "⇔ Width: $1"
+    "message": "Width: $1"
   },
   "toolWidthTitle": {
-    "message": "Cycle text width (w)"
+    "message": "Text width (w cycles)"
   },
   "widthFull": {
     "message": "Full"
   },
   "toolTheme": {
-    "message": " Theme: $1"
+    "message": "Theme: $1"
   },
   "toolThemeTitle": {
-    "message": "Cycle theme: auto → light → dark, all tabs (d)"
+    "message": "Theme for all tabs (d cycles: auto → light → dark)"
   },
   "toolRaw": {
-    "message": "</> Source"
+    "message": "Source"
   },
   "toolRawTitle": {
     "message": "Toggle source (r)"
   },
   "toolBack": {
-    "message": "← Back to reading"
+    "message": "Back to reading"
   },
   "toolTop": {
-    "message": "↑ Top"
+    "message": "Top"
   },
   "toolTopTitle": {
     "message": "Back to top"
   },
   "toolFoldAll": {
-    "message": "▸ Fold all"
+    "message": "Fold all"
   },
   "toolFoldAllTitle": {
     "message": "Fold all ([)"
   },
   "toolUnfoldAll": {
-    "message": "▾ Unfold all"
+    "message": "Unfold all"
   },
   "toolUnfoldAllTitle": {
     "message": "Unfold all (])"
   },
   "toolExport": {
-    "message": " Export HTML"
+    "message": "Export HTML"
   },
   "toolExportTitle": {
     "message": "Download what you see as a single HTML file (no scripts; opens offline, easy to share)"
@@ -177,7 +174,7 @@
     "message": "Toggle diagram / source"
   },
   "tableFilter": {
-    "message": "Filter rows…"
+    "message": "Filter"
   },
   "tableCopyTitle": {
     "message": "Copy as TSV (paste into Excel), using the current sort and filter"
@@ -219,7 +216,7 @@
     "message": "Close search (Esc)"
   },
   "filesSearch": {
-    "message": "Search file names…"
+    "message": "Search files"
   },
   "filesSetRoot": {
     "message": "Make this the top folder"
@@ -228,7 +225,7 @@
     "message": "Up to “$1”"
   },
   "filesSummary": {
-    "message": "📂 $1 · $2 files"
+    "message": "$1 · $2 files"
   },
   "filesFound": {
     "message": "$1 found in opened folders"
@@ -255,7 +252,7 @@
     "message": "Comma-separated; * matches anything, .* hides names starting with a dot"
   },
   "tocSearch": {
-    "message": "Search headings…"
+    "message": "Search headings"
   },
   "tocResizeTitle": {
     "message": "Drag to resize"
@@ -363,7 +360,7 @@
     "message": "Editor"
   },
   "secEditorNote": {
-    "message": "toolbar ✎ opens the file"
+    "message": "the toolbar Edit button opens the file"
   },
   "editor": {
     "message": "Open with"
@@ -384,7 +381,7 @@
     "message": "The editor URL must start with the editor's own scheme (such as vscode://) and contain {path}"
   },
   "toolEdit": {
-    "message": " Edit"
+    "message": "Edit"
   },
   "toolEditTitle": {
     "message": "Open this file in your editor, at the section you're reading"
@@ -592,5 +589,26 @@
   },
   "changelog": {
     "message": "Changelog"
+  },
+  "toggleSidebar": {
+    "message": "Show or hide sidebar"
+  },
+  "filesUpLabel": {
+    "message": "Parent folder"
+  },
+  "imageClose": {
+    "message": "Close image (Esc)"
+  },
+  "imageOpen": {
+    "message": "Enlarge image"
+  },
+  "widthCustomItem": {
+    "message": "Custom: $1 px"
+  },
+  "widthMenu": {
+    "message": "Text width"
+  },
+  "themeMenu": {
+    "message": "Theme"
   }
 }

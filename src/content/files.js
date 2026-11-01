@@ -2,11 +2,11 @@
 // 側邊欄「檔案」分頁：資料夾裡的 Markdown 與子資料夾
 // 預設只讀取一層；子資料夾點開才讀取（大型資料夾不會一次掃描全部）。
 // 樹的起點（root）在同一個分頁中保持不變：從檔案分頁點進子資料夾的檔案後，仍可回到原本的資料夾；
-// 可以用「↑」把起點往上一層，或在資料夾上按右鍵「以此資料夾為起點」。
+// 可以用「上一層」按鈕把起點往上一層，或在資料夾上按右鍵「以此資料夾為起點」。
 var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
 
 ;(() => {
-  const { h, t } = MarkLens
+  const { h, t, icon } = MarkLens
   const key = segs => segs.join('/')
 
   function decodeName(s) {
@@ -67,14 +67,15 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
       this.gen = 0 // 每次 init() 加一，用來丟棄起點變更前發出的讀取
       this.query = ''
 
-      this.upBtn = h('button', { class: 'ml-files-up', text: '↑', on: { click: () => this.goUp() } })
+      this.upBtn = h('button', { class: 'ml-files-up', attrs: { 'aria-label': t('filesUpLabel') }, on: { click: () => this.goUp() } }, [icon('arrow-up')])
       this.summary = h('span', { class: 'ml-files-summary' })
-      this.list = h('ul', { class: 'ml-files-list', attrs: { role: 'tree' } })
-      this.el = h('nav', { class: 'ml-files' }, [h('div', { class: 'ml-files-bar' }, [this.upBtn, this.summary]), this.list])
+      // 一般清單＋按鈕與連結：用 Tab 鍵逐列移動，Enter 展開資料夾（不宣告 tree，tree 需要完整的方向鍵操作）
+      this.list = h('ul', { class: 'ml-files-list' })
+      this.el = h('nav', { class: 'ml-files' }, [h('div', { class: 'ml-files-bar' }, [this.upBtn, (this.barIcon = icon('folder')), this.summary]), this.list])
       this.list.addEventListener('click', e => this.onClick(e))
       this.list.addEventListener('contextmenu', e => {
         const row = e.target.closest('[data-dir]')
-        if (row) this.showMenu(e, row.dataset.dir)
+        if (row) this.showMenu(e, row)
       })
     }
 
@@ -181,37 +182,21 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
       await this.init()
     }
 
-    /** 資料夾的右鍵選單 */
-    showMenu(e, path) {
+    /** 資料夾的右鍵選單；鍵盤（選單鍵、Shift+F10）觸發時沒有滑鼠座標，改貼在該列下方 */
+    showMenu(e, row) {
       e.preventDefault()
-      this.closeMenu()
-      const item = h('button', {
-        class: 'ml-files-menu-item',
-        text: t('filesSetRoot'),
-        on: {
-          click: () => {
-            this.closeMenu()
-            this.setRoot(path)
-          },
-        },
-      })
-      this.menu = h('div', { class: 'ml-files-menu', attrs: { role: 'menu' }, style: { left: `${e.clientX}px`, top: `${e.clientY}px` } }, [item])
-      document.body.append(this.menu)
-      item.focus()
-      const close = ev => {
-        if (ev.type === 'keydown' && ev.key !== 'Escape') return
-        if (ev.type !== 'keydown' && this.menu?.contains(ev.target)) return
-        this.closeMenu()
+      const path = row.dataset.dir
+      let { clientX: x, clientY: y } = e
+      if (!x && !y) {
+        const r = row.getBoundingClientRect()
+        x = r.left + 24
+        y = r.bottom
       }
-      this.menuClose = close
-      for (const type of ['pointerdown', 'keydown', 'scroll', 'blur']) addEventListener(type, close, true)
-    }
-
-    closeMenu() {
-      this.menu?.remove()
-      this.menu = null
-      if (this.menuClose) for (const type of ['pointerdown', 'keydown', 'scroll', 'blur']) removeEventListener(type, this.menuClose, true)
-      this.menuClose = null
+      MarkLens.openMenu({
+        anchor: row.querySelector('button') || row,
+        at: { x, y },
+        items: [{ label: t('filesSetRoot'), fn: () => this.setRoot(path) }],
+      })
     }
 
     async toggle(path) {
@@ -251,6 +236,8 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
       this.upBtn.title = parent ? t('filesUp', decodeName(parent.split('/').slice(-2, -1)[0] || '/')) : ''
       const root = this.nodes.get('')
       if (!root) return
+      // 資料夾圖示只在列出資料夾時顯示；搜尋時摘要是「找到幾份」
+      this.barIcon.style.display = this.query ? 'none' : ''
       if (this.query) return this.renderSearch()
       this.renderDir([], 0, this.list)
       this.summary.textContent = root.status === 'ok' ? t('filesSummary', this.folder, root.files.length) : this.folder
@@ -265,10 +252,12 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
         const path = key([...segs, name])
         const open = this.open.has(path)
         ul.append(
-          h('li', { class: 'ml-files-dir', attrs: { 'data-dir': path, role: 'treeitem', 'aria-expanded': String(open), style: `--depth:${depth}` } }, [
-            h('span', { class: 'ml-files-twisty', text: open ? '▾' : '▸' }),
-            h('span', { class: 'ml-files-icon', text: '📁' }),
-            h('span', { class: 'ml-files-name', text: name, title: name }),
+          h('li', { class: 'ml-files-dir', attrs: { 'data-dir': path, style: `--depth:${depth}` } }, [
+            h('button', { class: 'ml-files-row', type: 'button', title: name, attrs: { 'aria-expanded': String(open) } }, [
+              h('span', { class: 'ml-files-twisty' }, [icon(open ? 'chevron-down' : 'chevron-right')]),
+              icon('folder'),
+              h('span', { class: 'ml-files-name', text: name }),
+            ]),
           ]),
         )
         if (open) this.renderDir([...segs, name], depth + 1, ul)
@@ -278,10 +267,10 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
 
     fileItem(f, depth, label) {
       const current = this.isCurrent(f)
-      return h('li', { class: `ml-files-file${current ? ' active' : ''}`, attrs: { role: 'treeitem', style: `--depth:${depth}` } }, [
-        h('a', { href: f.url, title: label, attrs: current ? { 'aria-current': 'page' } : {} }, [
+      return h('li', { class: `ml-files-file${current ? ' active' : ''}`, attrs: { style: `--depth:${depth}` } }, [
+        h('a', { class: 'ml-files-row', href: f.url, title: label, attrs: current ? { 'aria-current': 'page' } : {} }, [
           h('span', { class: 'ml-files-twisty' }),
-          h('span', { class: 'ml-files-icon', text: '📄' }),
+          icon('file'),
           h('span', { class: 'ml-files-name' }, highlight(label, this.query)),
         ]),
       ])

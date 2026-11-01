@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="icons/icon.svg" width="96" height="96" alt="MarkLens">
+</p>
+
 # MarkLens
 
 [![Tests](https://github.com/xjin9612/marklens/actions/workflows/ci.yml/badge.svg)](https://github.com/xjin9612/marklens/actions/workflows/ci.yml)
@@ -28,8 +32,8 @@ To upgrade, replace the folder with the new release and click the reload icon on
 |---|---|
 | Pages | Renders `.md` `.markdown` `.mkd` `.mdx` over `http(s)://` and `file://`; only takes over when the browser shows the file as plain text |
 | Files | Local files: a **Files** tab lists the Markdown files and subfolders next to the document (folders first, natural sort); subfolders load when opened; ↑ goes up a folder and right-click → *Make this the top folder* goes back down. Skipped names are configurable |
-| Toolbar | Sticky top bar: sidebar (☰), fold all, unfold all, text width, export HTML, theme, raw source / back to reading, back to top |
-| Editor | Optional ✎ button opens the local file in VS Code at the section you're reading, or in any editor that has a URL scheme (custom template with `{path}` and `{line}`). Notepad and Notepad++ can't be opened from a browser |
+| Toolbar | Sticky top bar: sidebar (☰), fold all, unfold all, text width (menu), export HTML, theme (menu: auto / light / dark), raw source / back to reading, back to top |
+| Editor | Optional **Edit** button opens the local file in VS Code at the section you're reading, or in any editor that has a URL scheme (custom template with `{path}` and `{line}`). Notepad and Notepad++ can't be opened from a browser |
 | Export | Save the current view as one self-contained HTML file (styles, diagrams and math fonts embedded, sections expanded, no JavaScript) to share with people who don't have MarkLens |
 | Layout | Text column width: full / 1600 / 1200 / 960 / custom. Tables and code blocks can grow past the text column up to the page edge. Adjustable font size and line height; reading progress bar |
 | Sidebar | ☰ or `t` to show / hide. **Outline** tab: active-section highlight, heading search (`/`), resizable width, two-line titles, folded-section markers, word count and reading time. How many heading levels the outline shows is set in the popup |
@@ -106,11 +110,14 @@ src/
   shared/settings.js     settings defaults and storage (shared by all contexts)
   shared/i18n.js         interface text lookup (strings live in _locales/)
   shared/roots.js        authorized folders (extension origin only)
+  shared/tokens.css      design tokens (colors, fonts, motion) shared by the reader and extension pages
+  shared/theme.js        applies the theme setting to the popup, welcome and folder pages
   grant/                 folder authorization page
   welcome/               first-run welcome page
   content/
     early.js             runs first: keeps the previous page on screen while switching files, loading background color
     util.js              helpers, reading the page source
+    icons.js             interface line icons (SVG)
     fonts.js             CJK/ASCII width alignment for code blocks
     sanitize.js          allow-list HTML sanitizer
     markdown.js          markdown-it setup, ==mark==, alerts, front matter
@@ -132,7 +139,8 @@ scripts/manual-bigfile.mjs  generates the large file for the manual tests (npm r
 docs/                    README screenshots and the demo document they are taken from
 .github/workflows/       CI tests and automated releases
 CHANGELOG.md             release notes (the source for GitHub releases)
-test/                    end-to-end tests (e2e.mjs) and fixtures
+test/                    end-to-end tests (e2e.mjs), visual regression tests (visual.mjs) and fixtures
+test/visual/<platform>/  visual baselines, one folder per OS
 test/manual/             manual test checklist (Traditional Chinese)
 package.json             dev tooling only (tests, vendor updates); the extension itself needs no build
 ```
@@ -179,10 +187,11 @@ The suite loads the extension into Chromium and opens local and http fixtures (`
 - Layout: text column width, wide tables beyond the text column, small tables at every width, narrow-screen drawer sidebar
 - Tables: sorting (numbers / bytes / dates), column resize, filter, fullscreen and Esc, state kept across live reload
 - Folding: fold / unfold all, Ctrl+F reveal, outline markers, outline links and `#hash` URLs into folded sections
-- Sidebar: ☰ position, `/` search, Files tab (natural sort, skipped folders, lazy subfolders, top folder kept across files, ↑, folder listing restrictions)
+- Sidebar: menu button position, `/` search, Files tab (natural sort, skipped folders, lazy subfolders, top folder kept across files, parent folder button, folder listing restrictions)
 - Tabs: sidebar and width stay per tab, appearance syncs live, new tabs use updated defaults, `Alt+Shift` shortcuts, reading position remembered
 - Links: external links open in a new tab (and the setting to turn it off); editor button and its URL template restrictions
-- Task write-back: correct line (with front matter), blockquote and ordered lists, undo, conflict detection, CRLF and BOM preserved, unauthorized folder, feature off, non-UTF-8 files. Folder access is simulated with the browser's private file system (OPFS); the folder picker itself has to be tested by hand
+- Accessibility: every button has a spoken name, keyboard focus outline, controls at least 24×24 px, sorting tables and enlarging images from the keyboard
+- Task write-back: correct line (with front matter), blockquote and ordered lists, undo, conflict detection, CRLF and BOM preserved, unauthorized folder, feature off, non-UTF-8 files (including the real Big5 document from the manual tests: it renders without replacement characters and its checkboxes explain why they are read-only). Folder access is simulated with the browser's private file system (OPFS); the folder picker itself has to be tested by hand
 - Mermaid (`test/fixtures/mermaid.md`): not loaded without diagrams, drawing, syntax errors, label injection and click handlers, source toggle, theme switch, no flicker on live reload, not drawn over http, setting off
 - Math (`test/fixtures/math.md`): inline, display, ` ```math `, tables, prices and escapes left alone, errors, live reload, not drawn over http, setting off
 - Export: single file without scripts, sections expanded, styles and checkbox states kept, math fonts embedded
@@ -190,6 +199,15 @@ The suite loads the extension into Chromium and opens local and http fixtures (`
 - Welcome page on install, popup settings, notice in open tabs after the extension is reloaded
 
 Screenshots go to the directory in the `SHOT_DIR` environment variable (system temp by default).
+
+### Visual regression tests
+
+```bash
+npm run test:visual                  # compare with the baselines
+npm run test:visual -- --update      # accept the current look as the new baseline
+```
+
+Takes screenshots of a fixed set of views (reader light / dark / narrow, Files tab, Mermaid in dark mode, popup, welcome page) and compares them pixel by pixel with `test/visual/<platform>/`. Fonts differ between operating systems, so each OS keeps its own baselines; the first run on a new OS creates them. A view fails when more than 0.1% of its pixels differ (`VISUAL_TOLERANCE` to change); the diff images (changed pixels in red) go to `ml-visual/` under `SHOT_DIR`. After an intended UI change, check the diffs, then run with `--update` and commit the new baselines. Not part of CI.
 
 ### Manual tests
 
