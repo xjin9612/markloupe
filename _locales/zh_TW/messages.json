@@ -1,4 +1,11 @@
 {
+  "localeCode": {
+    "message": "zh_TW",
+    "description": "Name of this locale folder, read by the extension to load the whole file. Do not translate."
+  },
+  "extName": {
+    "message": "MarkLens – Markdown 閱讀器"
+  },
   "extDescription": {
     "message": "輕量、可稽核的 Markdown 閱讀器：目錄、摺疊、可拖拉排序的表格、Mermaid 圖表，並可直接勾選本機檔案的任務。"
   },
@@ -89,11 +96,32 @@
   "toolUnfoldAllTitle": {
     "message": "全部展開（]）"
   },
+  "toolCopyMd": {
+    "message": "複製 Markdown"
+  },
+  "toolCopyMdTitle": {
+    "message": "複製整份文件的 Markdown 原文，可直接貼給 AI"
+  },
+  "headingCopy": {
+    "message": "複製這一節的 Markdown"
+  },
+  "mdCopied": {
+    "message": "已複製 Markdown"
+  },
+  "mdCopyFailed": {
+    "message": "無法複製到剪貼簿"
+  },
   "toolExport": {
     "message": "匯出 HTML"
   },
   "toolExportTitle": {
     "message": "把目前畫面下載成單一 HTML 檔（不含程式碼，可離線開啟、方便分享）"
+  },
+  "toolPrint": {
+    "message": "列印／PDF"
+  },
+  "toolPrintTitle": {
+    "message": "列印，或在列印對話框選「另存為 PDF」。摺疊的段落會展開，並改用淺色以便印在紙上"
   },
   "exportDone": {
     "message": "已匯出 $1"
@@ -131,6 +159,9 @@
   "taskReadonlyRemote": {
     "message": "只有本機檔案的任務可以勾選寫回"
   },
+  "taskReadonlyNetwork": {
+    "message": "WSL 與網路路徑上的檔案無法勾選寫回"
+  },
   "taskReadonlyOff": {
     "message": "勾選寫回已關閉，可在 popup 開啟"
   },
@@ -164,9 +195,6 @@
   "mermaidError": {
     "message": "Mermaid 語法錯誤"
   },
-  "mermaidLocalOnly": {
-    "message": "Mermaid 圖表只在本機檔案繪製"
-  },
   "mermaidPending": {
     "message": "Mermaid 圖表繪製中…"
   },
@@ -179,11 +207,26 @@
   "tableCopyTitle": {
     "message": "複製為 TSV（可直接貼到 Excel），套用目前排序與篩選"
   },
+  "tableRows": {
+    "message": "$1 列"
+  },
   "tableFullscreen": {
     "message": "全螢幕"
   },
   "tableFullscreenTitle": {
     "message": "全螢幕檢視（Esc 離開）"
+  },
+  "mermaidFullscreenTitle": {
+    "message": "全螢幕檢視：滾輪縮放、拖曳移動、雙擊重設（Esc 離開）"
+  },
+  "zoomIn": {
+    "message": "放大"
+  },
+  "zoomOut": {
+    "message": "縮小"
+  },
+  "zoomReset": {
+    "message": "重設"
   },
   "tableExitFullscreen": {
     "message": "離開全螢幕"
@@ -235,6 +278,9 @@
   },
   "filesError": {
     "message": "無法讀取此資料夾"
+  },
+  "filesNetwork": {
+    "message": "WSL 與網路路徑上的檔案不支援檔案清單、自動更新與勾選寫回：Chrome 不允許擴充功能讀取這類路徑。"
   },
   "filesEmpty": {
     "message": "（沒有 Markdown）"
@@ -352,9 +398,6 @@
   },
   "optMath": {
     "message": "顯示數學公式（$$…$$）"
-  },
-  "localOnlyTitle": {
-    "message": "只在本機檔案繪製"
   },
   "secEditor": {
     "message": "編輯器"
@@ -585,7 +628,7 @@
     "message": "選用：程式碼區塊中英對齊"
   },
   "step4Text": {
-    "message": "程式碼中的中文與罫線表格預設已自動調整寬度；想要最佳效果可安裝免費的 <a href=\"https://github.com/be5invis/Sarasa-Gothic/releases\" target=\"_blank\" rel=\"noopener noreferrer\">更紗黑體 Sarasa Mono TC</a>，安裝後完全重新啟動 Chrome（網址列輸入 <code>chrome://restart</code>）。"
+    "message": "程式碼中的中文與框線字元表格預設已自動調整寬度；想要最佳效果可安裝免費的 <a href=\"https://github.com/be5invis/Sarasa-Gothic/releases\" target=\"_blank\" rel=\"noopener noreferrer\">更紗黑體 Sarasa Mono TC</a>，安裝後完全重新啟動 Chrome（網址列輸入 <code>chrome://restart</code>）。"
   },
   "changelog": {
     "message": "更新紀錄"
@@ -601,6 +644,9 @@
   },
   "imageOpen": {
     "message": "放大圖片"
+  },
+  "imageOpenNamed": {
+    "message": "放大圖片：$1"
   },
   "widthCustomItem": {
     "message": "自訂：$1 px"
@@ -634,5 +680,35 @@
   },
   "fontCustomItem": {
     "message": "自訂：$1 px"
+  },
+  "palette": {
+    "message": "配色"
+  },
+  "paletteGithub": {
+    "message": "GitHub"
+  },
+  "paletteSepia": {
+    "message": "米色"
+  },
+  "paletteContrast": {
+    "message": "高對比"
+  },
+  "optSync": {
+    "message": "同步設定到我的其他電腦"
+  },
+  "optSyncNote": {
+    "message": "透過瀏覽器帳號同步。授權資料夾、閱讀位置與編輯器網址只留在這台電腦。"
+  },
+  "secCustomCss": {
+    "message": "自訂 CSS"
+  },
+  "secCustomCssNote": {
+    "message": "加在閱讀頁上"
+  },
+  "customCssPlaceholder": {
+    "message": ".markdown-body h1 { color: teal; }"
+  },
+  "customCssTooLarge": {
+    "message": "自訂 CSS 超過 8 KB：已存在這台電腦，但不會同步"
   }
 }

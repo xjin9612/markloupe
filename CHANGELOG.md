@@ -5,6 +5,41 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-11-05
+
+### Added
+- Math and Mermaid diagrams are drawn on web pages too (for example a README opened on GitHub), not only in local files. Sites still can't detect MarkLens: the libraries are served from an address that changes every browser session
+- **Colors**: sepia and high-contrast palettes besides the GitHub look, for both light and dark themes (popup → **Colors**)
+- **Custom CSS** (popup → **Custom CSS**): your own styles on reading pages, applied live and kept in exported HTML
+- **Settings sync**: settings follow you to your other computers through your browser account; turn it off in the popup. Folder access, reading positions, the editor URL and the sidebar width stay on each computer
+- **Fullscreen** button on Mermaid diagrams: scroll to zoom around the pointer, drag to move, double-click or **Reset** to go back; **+** / **−** buttons for the keyboard; Esc to exit
+- Containers used by documentation sites: `::: tip`, `::: warning`, `::: danger` and the rest look like GitHub alerts (with an optional title), `::: details Title` folds, and Docusaurus `:::note` / `:::tip[Title]` work too. Definition lists (a term followed by `: description`) are supported
+- **Copy Markdown** in the toolbar copies the document's source, ready to paste into an AI chat; the copy button that appears next to a heading copies just that section, up to the next heading of the same or higher level
+- Toolbar buttons switch to icons only, least-used first, when their labels don't fit the window
+- Simplified Chinese interface. It follows the browser language, or pick **简体中文** in the popup → **Language**
+- **Print / PDF** button in the toolbar: prints the whole document, or saves it as a PDF from the print dialog. Folded sections and filtered table rows are printed, a fullscreen table goes back into the page, images that haven't loaded yet are loaded first, a dark theme switches to light colors for paper (Mermaid diagrams are redrawn in light colors before the dialog opens), and pages carry only a page number instead of Chrome's date, title and full local file path. Ctrl+P also prints folded sections and uses light colors, but diagrams keep their dark colors there — use the button for the best result
+
+### Changed
+- Tables and code blocks now stay within the text width you set, and wide ones scroll sideways, with a shadow on the side that has more. The **Table / code width** option in the popup still lets them grow past the text column; they now line up with the text on the left and grow to the right instead of being centered
+- Fullscreen tables have a full-width bar with the section title and row count on the left, the filter and buttons on the right and an Esc hint; a table narrower than the window is centered
+- The extension is named **MarkLens – Markdown Reader** (Traditional Chinese: **MarkLens – Markdown 閱讀器**) so it can be found by searching for "Markdown"; the short name stays MarkLens
+- Shorter English extension description, to fit the Chrome Web Store's 132-character limit
+- Each GitHub release also includes `marklens-vX.Y.Z-store.zip`, with `manifest.json` at the root of the zip as the Chrome Web Store and Edge Add-ons require
+- Release zips carry a build provenance attestation, so you can check that a zip was built by this repository's workflow from its tag: `gh attestation verify marklens-vX.Y.Z-store.zip --repo xjin9612/marklens`
+- Box-drawing text in code blocks also uses Sarasa Mono SC (Simplified Chinese) when it is installed, not only Sarasa Mono TC
+
+### Fixed
+- After MarkLens is updated or reloaded, pages that were already open showed message names such as `tableExitFullscreen` instead of text for buttons used for the first time; the whole language file now loads when a page opens
+- Files on WSL or a network share (`file://wsl.localhost/…`, `file://server/…`): the Files tab explains that folder lists, auto-reload and saving checked tasks aren't available there, instead of "Can't read this folder", and task checkboxes say why they can't be saved
+- On wide windows, display math blocks were laid out across the whole page instead of the text column, and a long Mermaid error message stretched its block past the text column; both now line up with the text
+- The toolbar buttons no longer jump sideways when **Top** appears: it keeps its place and only fades in after scrolling. It is also hidden when a document opens at the top, instead of showing until the first scroll
+- The outline highlighted an earlier section when the last, short sections couldn't scroll to the top of the window: after jumping to a heading from the outline or a `#link`, that heading stays highlighted, and at the end of the document the last heading on screen is highlighted
+
+### Security
+- Mermaid labels are drawn as SVG text, so diagrams contain no HTML at all
+- Saving a checked task accepts only a valid line number and the two checkbox states
+- `SECURITY.md` explains how to report a vulnerability privately
+
 ## [1.5.0] - 2026-11-02
 
 ### Added
@@ -107,7 +142,8 @@ First public release.
 ### Security
 - Allow-list HTML sanitizer, minimal permissions (`storage` only), no remote code
 
-[Unreleased]: https://github.com/xjin9612/marklens/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/xjin9612/marklens/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/xjin9612/marklens/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/xjin9612/marklens/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/xjin9612/marklens/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/xjin9612/marklens/compare/v1.2.0...v1.3.0

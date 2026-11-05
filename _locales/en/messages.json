@@ -1,6 +1,13 @@
 {
+  "localeCode": {
+    "message": "en",
+    "description": "Name of this locale folder, read by the extension to load the whole file. Do not translate."
+  },
+  "extName": {
+    "message": "MarkLens – Markdown Reader"
+  },
   "extDescription": {
-    "message": "Lightweight, auditable Markdown reader: outline, folding, resizable and sortable tables, Mermaid diagrams, and checking off tasks in local files."
+    "message": "Lightweight, auditable Markdown reader: outline, folding, resizable sortable tables, Mermaid, and task check-off in local files."
   },
   "cmdToggleToc": {
     "message": "Show / hide sidebar (current tab)"
@@ -89,11 +96,32 @@
   "toolUnfoldAllTitle": {
     "message": "Unfold all (])"
   },
+  "toolCopyMd": {
+    "message": "Copy Markdown"
+  },
+  "toolCopyMdTitle": {
+    "message": "Copy the document's Markdown source, ready to paste into an AI chat"
+  },
+  "headingCopy": {
+    "message": "Copy this section's Markdown"
+  },
+  "mdCopied": {
+    "message": "Markdown copied"
+  },
+  "mdCopyFailed": {
+    "message": "Couldn't copy to the clipboard"
+  },
   "toolExport": {
     "message": "Export HTML"
   },
   "toolExportTitle": {
     "message": "Download what you see as a single HTML file (no scripts; opens offline, easy to share)"
+  },
+  "toolPrint": {
+    "message": "Print / PDF"
+  },
+  "toolPrintTitle": {
+    "message": "Print, or choose Save as PDF in the print dialog. Folded sections are expanded and colors switch to light for paper"
   },
   "exportDone": {
     "message": "Exported $1"
@@ -131,6 +159,9 @@
   "taskReadonlyRemote": {
     "message": "Only tasks in local files can be saved"
   },
+  "taskReadonlyNetwork": {
+    "message": "Tasks in files on WSL or network paths can't be saved"
+  },
   "taskReadonlyOff": {
     "message": "Saving checkboxes is turned off — turn it on in the popup"
   },
@@ -164,9 +195,6 @@
   "mermaidError": {
     "message": "Mermaid syntax error"
   },
-  "mermaidLocalOnly": {
-    "message": "Mermaid diagrams are drawn for local files only"
-  },
   "mermaidPending": {
     "message": "Drawing Mermaid diagram…"
   },
@@ -179,11 +207,26 @@
   "tableCopyTitle": {
     "message": "Copy as TSV (paste into Excel), using the current sort and filter"
   },
+  "tableRows": {
+    "message": "$1 rows"
+  },
   "tableFullscreen": {
     "message": "Fullscreen"
   },
   "tableFullscreenTitle": {
     "message": "Fullscreen (Esc to exit)"
+  },
+  "mermaidFullscreenTitle": {
+    "message": "Fullscreen: scroll to zoom, drag to move, double-click to reset (Esc to exit)"
+  },
+  "zoomIn": {
+    "message": "Zoom in"
+  },
+  "zoomOut": {
+    "message": "Zoom out"
+  },
+  "zoomReset": {
+    "message": "Reset"
   },
   "tableExitFullscreen": {
     "message": "Exit fullscreen"
@@ -235,6 +278,9 @@
   },
   "filesError": {
     "message": "Can't read this folder"
+  },
+  "filesNetwork": {
+    "message": "Folder lists, auto-reload and saving checked tasks don't work for files on WSL or network paths: Chrome doesn't let extensions read these paths."
   },
   "filesEmpty": {
     "message": "(no Markdown files)"
@@ -352,9 +398,6 @@
   },
   "optMath": {
     "message": "Render math ($$…$$)"
-  },
-  "localOnlyTitle": {
-    "message": "Local files only"
   },
   "secEditor": {
     "message": "Editor"
@@ -602,6 +645,9 @@
   "imageOpen": {
     "message": "Enlarge image"
   },
+  "imageOpenNamed": {
+    "message": "Enlarge image: $1"
+  },
   "widthCustomItem": {
     "message": "Custom: $1 px"
   },
@@ -634,5 +680,35 @@
   },
   "fontCustomItem": {
     "message": "Custom: $1 px"
+  },
+  "palette": {
+    "message": "Colors"
+  },
+  "paletteGithub": {
+    "message": "GitHub"
+  },
+  "paletteSepia": {
+    "message": "Sepia"
+  },
+  "paletteContrast": {
+    "message": "High contrast"
+  },
+  "optSync": {
+    "message": "Sync settings to my other computers"
+  },
+  "optSyncNote": {
+    "message": "Uses your browser account. Folder access, reading positions and the editor URL stay on this computer."
+  },
+  "secCustomCss": {
+    "message": "Custom CSS"
+  },
+  "secCustomCssNote": {
+    "message": "Added to reading pages"
+  },
+  "customCssPlaceholder": {
+    "message": ".markdown-body h1 { color: teal; }"
+  },
+  "customCssTooLarge": {
+    "message": "Custom CSS is over 8 KB; it is saved here but not synced"
   }
 }

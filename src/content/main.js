@@ -12,7 +12,7 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
   const THEME_LABELS = { auto: ['auto', 'themeAuto'], light: ['sun', 'themeLight'], dark: ['moon', 'themeDark'] }
 
   /**
-   * 工具列按鈕的內容：圖示＋文字（窄螢幕時文字只在畫面上隱藏，螢幕閱讀器仍念得到）
+   * 工具列按鈕的內容：圖示＋文字（窄螢幕或放不下時文字只在畫面上隱藏，螢幕閱讀器仍念得到）
    * 會展開選單的按鈕（aria-haspopup）在最後加一個向下的小箭頭
    */
   function setTool(btn, icon, label) {
@@ -121,12 +121,21 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
       this.applyView()
       this.startRefresh()
 
+      // 工具列寬度與按鈕文字（語系、寬度與字級的數值）都會變：放不下時只顯示圖示
+      const fit = MarkLens.rafThrottle(() => this.fitToolbar())
+      new ResizeObserver(fit).observe(this.toolbar)
+      new MutationObserver(fit).observe(this.toolbar, { childList: true, subtree: true, characterData: true })
+      this.fitToolbar()
+
       this.saveScroll = MarkLens.debounce(() => this.persistScroll(), 400)
       addEventListener('scroll', MarkLens.rafThrottle(() => this.onScroll()), { passive: true })
       addEventListener('resize', MarkLens.rafThrottle(() => this.onScroll()))
       addEventListener('hashchange', () => this.scrollToHash())
       addEventListener('keydown', e => this.onKey(e))
       this.darkQuery.addEventListener('change', () => this.applyLive())
+      // Ctrl+P 也改用淺色列印；圖表來不及重繪，列印按鈕才會等圖表重繪完
+      addEventListener('beforeprint', () => this.setPrinting(true))
+      addEventListener('afterprint', () => this.setPrinting(false))
 
       // 只有外觀設定即時同步；其餘設定是新分頁的預設值
       chrome.storage.onChanged.addListener((changes, area) => {
@@ -163,27 +172,43 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
         b.setAttribute('aria-haspopup', 'menu')
         b.setAttribute('aria-expanded', 'false')
       }
+      this.copyMdBtn = btn('ml-tool-copy', 'copy', t('toolCopyMd'), t('toolCopyMdTitle'), () => this.copyMarkdown())
       this.exportBtn = btn('ml-tool-export', 'download', t('toolExport'), t('toolExportTitle'), () => this.exportHtml())
+      this.printBtn = btn('ml-tool-print', 'print', t('toolPrint'), t('toolPrintTitle'), () => this.print())
       this.rawBtn = btn('ml-tool-raw', 'code', t('toolRaw'), t('toolRawTitle'), () => this.toggleRaw())
       // 用編輯器開啟：設定中選了編輯器且為本機檔案才顯示
       this.editBtn = btn('ml-tool-edit', 'edit', t('toolEdit'), t('toolEditTitle'), () => this.openInEditor())
       this.editBtn.hidden = !(location.protocol === 'file:' && MarkLens.editorTemplate(this.settings))
       this.topBtn = btn('ml-tool-top', 'arrow-up', t('toolTop'), t('toolTopTitle'), () => scrollTo({ top: 0 }))
+      this.topBtn.classList.toggle('ml-tool-away', scrollY < 600) // 開檔時就在頂端：一開始就隱藏，不必等第一次捲動
       return h('div', { class: 'ml-toolbar', attrs: { role: 'toolbar' } }, [
         this.tocBtn,
         h('span', { class: 'ml-spacer' }),
         h('span', { class: 'ml-reading-only' }, [
-          btn('ml-tool-fold', 'fold-all', t('toolFoldAll'), t('toolFoldAllTitle'), () => MarkLens.foldAll(this.article)),
-          btn('ml-tool-unfold', 'unfold-all', t('toolUnfoldAll'), t('toolUnfoldAllTitle'), () => MarkLens.unfoldAll(this.article)),
+          (this.foldBtn = btn('ml-tool-fold', 'fold-all', t('toolFoldAll'), t('toolFoldAllTitle'), () => MarkLens.foldAll(this.article))),
+          (this.unfoldBtn = btn('ml-tool-unfold', 'unfold-all', t('toolUnfoldAll'), t('toolUnfoldAllTitle'), () => MarkLens.unfoldAll(this.article))),
           this.widthBtn,
           this.fontBtn,
+          this.copyMdBtn,
           this.exportBtn,
+          this.printBtn,
         ]),
         this.themeBtn,
         this.editBtn,
         this.rawBtn,
         this.topBtn,
       ])
+    }
+
+    /** 放不下時依序把按鈕改成只顯示圖示，次要的先收 */
+    fitToolbar() {
+      const bar = this.toolbar
+      const order = [this.unfoldBtn, this.foldBtn, this.exportBtn, this.printBtn, this.copyMdBtn, this.editBtn, this.rawBtn, this.topBtn, this.fontBtn, this.widthBtn, this.themeBtn]
+      for (const b of order) b.classList.remove('ml-tool-icon')
+      for (const b of order) {
+        if (bar.scrollWidth <= bar.clientWidth + 1) break
+        b.classList.add('ml-tool-icon')
+      }
     }
 
     /** 按鈕再按一次＝關閉選單 */
@@ -322,6 +347,17 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
         if (!el.classList.length) el.removeAttribute('class')
       }
       const headings = MarkLens.processHeadings(this.article)
+      for (const el of headings) {
+        if (el.dataset.mlLine == null) continue // 原文中以 HTML 寫的標題沒有行號，無法切出章節
+        el.querySelector('.ml-anchor').after(
+          h('button', {
+            class: 'ml-heading-copy',
+            title: t('headingCopy'),
+            attrs: { 'aria-label': t('headingCopy') },
+            on: { click: e => (e.preventDefault(), this.copyMarkdown(el)) },
+          }, [MarkLens.icon('copy')]),
+        )
+      }
       MarkLens.processTaskLists(this.article, this.md.marklensNonce)
       this.enableTaskBoxes()
       MarkLens.processAlerts(this.article)
@@ -358,7 +394,10 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
     }
 
     /* ---------- 設定 ---------- */
-    /** 即時同步的外觀設定 */
+    /**
+     * 即時同步的外觀設定
+     * @returns {Promise<void>} Mermaid 圖表依新主題重繪完成
+     */
     applyLive() {
       const s = this.settings
       const rs = document.documentElement.style
@@ -367,7 +406,11 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
       rs.setProperty('--ml-scale', String(s.fontSize / MarkLens.DEFAULTS.fontSize))
       rs.setProperty('--ml-line-height', String(s.lineHeight))
       const dark = s.theme === 'dark' || (s.theme === 'auto' && this.darkQuery.matches)
-      document.documentElement.dataset.mlTheme = dark ? 'dark' : 'light'
+      // 列印時一律淺色：紙張不印背景，深色主題的淺色文字印出來看不清楚
+      document.documentElement.dataset.mlTheme = dark && !this.printing ? 'dark' : 'light'
+      if (s.palette && s.palette !== 'github' && MarkLens.PALETTES.includes(s.palette)) document.documentElement.dataset.mlPalette = s.palette
+      else delete document.documentElement.dataset.mlPalette
+      this.applyCustomCss(s.customCss)
       // 給下一次開檔的等待畫面用（early.js）；只寫本機檔案的儲存空間，網站讀不到
       if (location.protocol === 'file:') {
         try {
@@ -381,7 +424,7 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
         setTool(this.themeBtn, icon, t('toolTheme', t(name)))
       }
       if (this.fontBtn) setTool(this.fontBtn, 'text-size', t('toolFontSize', MarkLens.fontPercent(s.fontSize)))
-      if (this.article) MarkLens.rethemeMermaid(this.article)
+      return this.article ? MarkLens.rethemeMermaid(this.article) : Promise.resolve()
     }
 
     /** 分頁狀態與只在載入時套用的設定 */
@@ -429,6 +472,26 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
       this.setFontSize(MarkLens.stepFontSize(this.settings.fontSize, dir))
     }
 
+    /** 複製 Markdown 原文：整份文件，或 heading 那一節（到下一個同級或更高的標題為止） */
+    async copyMarkdown(heading) {
+      let text = this.raw
+      if (heading) {
+        const lines = this.raw.split('\n')
+        const start = Number(heading.dataset.mlLine)
+        const level = Number(heading.dataset.mlLevel)
+        let end = lines.length
+        for (const el of this.article.querySelectorAll('[data-ml-level][data-ml-line]')) {
+          const line = Number(el.dataset.mlLine)
+          if (line > start && Number(el.dataset.mlLevel) <= level) {
+            end = line
+            break
+          }
+        }
+        text = lines.slice(start, end).join('\n').trimEnd() + '\n'
+      }
+      MarkLens.toast(t((await MarkLens.copyText(text)) ? 'mdCopied' : 'mdCopyFailed'))
+    }
+
     /** 以設定的編輯器開啟目前檔案；正在閱讀某個章節時跳到該標題所在行 */
     openInEditor() {
       const heading = this.toc.items[this.toc.activeIndex]?.heading
@@ -451,6 +514,43 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
         MarkLens.toast(t('exportFailed', err.message))
       } finally {
         this.exportBtn.disabled = false
+      }
+    }
+
+    /**
+     * 使用者自訂的 CSS：以 constructable stylesheet 套用，不受網站 CSP 的 style-src 限制；
+     * 語法錯誤的規則由瀏覽器略過，不影響其他規則
+     */
+    applyCustomCss(css) {
+      if (!this.customSheet) {
+        if (!css) return
+        this.customSheet = new CSSStyleSheet()
+        document.adoptedStyleSheets = [...document.adoptedStyleSheets, this.customSheet]
+      }
+      this.customSheet.replaceSync(css || '')
+    }
+
+    /** 進入／離開列印狀態（改用淺色）；回傳圖表重繪完成的 Promise */
+    setPrinting(on) {
+      if (this.printing === on) return Promise.resolve()
+      this.printing = on
+      return this.applyLive()
+    }
+
+    /**
+     * 列印／存成 PDF：先改用淺色並等 Mermaid 重繪、延遲載入的圖片載完，再開啟列印對話框
+     * 摺疊的段落與篩選掉的表格列由列印樣式（content.css 的 @media print）顯示
+     */
+    async print() {
+      if (this.printBtn.disabled) return
+      this.printBtn.disabled = true
+      try {
+        await this.setPrinting(true)
+        await MarkLens.loadImages(this.article)
+        window.print() // 對話框關閉後才返回；afterprint 會還原主題
+      } finally {
+        this.setPrinting(false)
+        this.printBtn.disabled = false
       }
     }
 
@@ -489,7 +589,8 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
     onScroll() {
       const max = document.documentElement.scrollHeight - innerHeight
       this.progress.style.transform = `scaleX(${max > 0 ? Math.min(1, scrollY / max) : 0})`
-      this.topBtn.hidden = scrollY < 600
+      // 保留位置、只切換可見（見 content.css）：用 hidden 移除會讓整排靠右的按鈕位移
+      this.topBtn.classList.toggle('ml-tool-away', scrollY < 600)
       this.toc.update()
       if (this.settings.rememberScroll && this.saveScroll) this.saveScroll()
     }
@@ -505,6 +606,7 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
       if (!el) return
       MarkLens.revealElement(this.article, el)
       el.scrollIntoView({ block: 'start' })
+      this.toc.setTarget(el)
     }
 
     posKey() {
@@ -541,6 +643,7 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
     /** 無法寫回的原因（訊息 key）；可以寫回時回傳 null */
     taskReadonlyReason() {
       if (location.protocol !== 'file:') return 'taskReadonlyRemote'
+      if (MarkLens.networkFile) return 'taskReadonlyNetwork'
       if (!this.settings.taskWrite) return 'taskReadonlyOff'
       if (!this.rawExact) return 'taskNotUtf8' // 不是 UTF-8：寫回可能損壞原檔的文字
       return null
@@ -651,7 +754,7 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
     startRefresh() {
       clearTimeout(this.refreshTimer)
       const mode = this.settings.autoRefresh
-      if (mode === 'off' || (mode === 'local' && location.protocol !== 'file:')) return
+      if (mode === 'off' || (mode === 'local' && location.protocol !== 'file:') || MarkLens.networkFile) return
       const tick = async () => {
         if (!MarkLens.alive()) return this.onOrphaned()
         if (!document.hidden) {
@@ -686,7 +789,7 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
     }
     let raw = pre.textContent
     let exact = false
-    if (location.protocol === 'file:') {
+    if (location.protocol === 'file:' && !MarkLens.networkFile) {
       // 以 UTF-8 重新讀取，修正瀏覽器猜錯編碼的情況
       const text = await MarkLens.fetchSource()
       if (text != null) {

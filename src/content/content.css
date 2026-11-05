@@ -55,16 +55,19 @@ html.marklens pre.ml-source { display: none; }
 html.marklens.ml-noscroll, html.marklens.ml-noscroll body { overflow: hidden; }
 html.marklens.ml-dragging, html.marklens.ml-dragging * { cursor: col-resize !important; user-select: none !important; }
 html.marklens [hidden]:not([hidden="until-found"]) { display: none !important; }
-/* 大檔的摺疊（fast 模式）：直接不顯示，見 enhance.js setFoldMode */
-html.marklens .markdown-body[data-ml-fold-mode="fast"] > [data-ml-fold] { display: none !important; }
-/* 摺疊的內容：hidden=until-found 只隱藏內容不移除方塊，把外距與高度歸零 */
-html.marklens .markdown-body > [hidden="until-found"] {
-  margin-block: 0 !important;
-  padding-block: 0 !important;
-  border: 0 !important;
-  height: 0 !important;
-  min-height: 0 !important;
-  overflow: hidden !important;
+/* 摺疊只作用在螢幕上；列印時全部展開（見下方 @media print） */
+@media screen {
+  /* 大檔的摺疊（fast 模式）：直接不顯示，見 enhance.js setFoldMode */
+  html.marklens .markdown-body[data-ml-fold-mode="fast"] > [data-ml-fold] { display: none !important; }
+  /* 摺疊的內容：hidden=until-found 只隱藏內容不移除方塊，把外距與高度歸零 */
+  html.marklens .markdown-body > [hidden="until-found"] {
+    margin-block: 0 !important;
+    padding-block: 0 !important;
+    border: 0 !important;
+    height: 0 !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
 }
 
 /* ---------- 鍵盤焦點：所有可操作元素統一外框（只在鍵盤操作時出現） ---------- */
@@ -143,6 +146,9 @@ html.marklens .ml-tool.active { color: var(--accent); }
 /* 選單開著時，觸發的按鈕維持按下的樣子 */
 html.marklens .ml-tool[aria-expanded="true"] { background: var(--hover); color: var(--fg); }
 html.marklens .ml-spacer { flex: 1; }
+/* 回到頂部：捲動前看不見、點不到、鍵盤也移不到，但保留位置，出現時其他按鈕不會位移 */
+html.marklens .ml-tool-top { transition: opacity var(--ml-dur) var(--ml-ease); }
+html.marklens .ml-tool-top.ml-tool-away { opacity: 0; visibility: hidden; transition: opacity var(--ml-dur) var(--ml-ease), visibility 0s var(--ml-dur); }
 html.marklens .ml-orphan { margin-left: 8px; color: var(--alert-warning); white-space: nowrap; }
 /* 只有圖示的按鈕：正方形 */
 html.marklens :is(.ml-tool-toc, .ml-side-menu, .ml-side-icon) { width: 28px; padding: 0; justify-content: center; }
@@ -361,11 +367,13 @@ html.marklens .markdown-body > * {
   margin-left: auto;
   margin-right: auto;
 }
-/* 表格與程式碼：可超出文字欄，依內容撐開直到版面邊緣，置中對齊 */
+/* 表格與程式碼可超出文字欄（設定）：左緣對齊文字欄，依內容往右撐開到版面右緣，再寬就橫向捲動 */
 html.marklens.ml-wide-blocks .markdown-body > :is(.ml-table, .ml-code) {
-  max-width: 100%;
   width: fit-content;
   min-width: var(--ml-text-min);
+  max-width: calc(100% - (100% - var(--ml-text-min)) / 2);
+  margin-left: calc((100% - var(--ml-text-min)) / 2);
+  margin-right: 0;
 }
 
 /* 窄螢幕：目錄改成抽屜 */
@@ -377,18 +385,15 @@ html.marklens.ml-wide-blocks .markdown-body > :is(.ml-table, .ml-code) {
   html.marklens .ml-body { padding: 16px 16px 80px 36px; }
   html.marklens .ml-toc-resizer { display: none; }
   html.marklens .ml-tool-width { display: none; }
-  /* 只在畫面上隱藏文字，螢幕閱讀器仍以文字作為按鈕名稱 */
-  html.marklens .ml-toolbar .ml-tool-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
   html.marklens .ml-toolbar { overflow-x: auto; padding: 0 4px; }
   html.marklens .ml-tool { padding: 0 7px; }
 }
+/* 窄螢幕，或按鈕文字放不下（main.js 的 fitToolbar 加上 .ml-tool-icon）：只在畫面上隱藏文字，螢幕閱讀器仍以文字作為按鈕名稱 */
+@media (max-width: 900px) {
+  html.marklens .ml-toolbar .ml-tool-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+html.marklens .ml-tool-icon .ml-tool-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html.marklens .ml-tool-icon { padding: 0 7px; }
 
 /* ---------- Markdown 內容 ---------- */
 /* 只設定上下外距，左右交給文字欄置中 */
@@ -458,6 +463,23 @@ html.marklens .markdown-body .ml-anchor {
 html.marklens .markdown-body :is(h1, h2, h3, h4, h5, h6):hover .ml-anchor { opacity: .6; }
 html.marklens .markdown-body .ml-anchor:focus-visible { opacity: 1; }
 html.marklens .markdown-body .ml-folded .ml-anchor { display: none; }
+/* 複製這一節：跟錨點一樣滑過標題才顯示 */
+html.marklens .markdown-body .ml-heading-copy {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-left: .25em;
+  padding: 2px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  opacity: 0;
+  cursor: pointer;
+}
+html.marklens .markdown-body .ml-heading-copy .ml-icon { width: .7em; height: .7em; min-width: 12px; min-height: 12px; }
+html.marklens .markdown-body :is(h1, h2, h3, h4, h5, h6):hover .ml-heading-copy { opacity: .6; }
+html.marklens .markdown-body .ml-heading-copy:is(:hover, :focus-visible) { opacity: 1; background: var(--hover); color: var(--fg); }
+html.marklens .markdown-body .ml-folded .ml-heading-copy { display: none; }
 
 html.marklens .markdown-body ul,
 html.marklens .markdown-body ol { padding-left: 2em; }
@@ -514,7 +536,7 @@ html.marklens .markdown-body pre {
   margin: 0;
   padding: 16px;
   overflow: auto;
-  /* 行距略收緊，罫線字元（│ ┃）上下較能連成直線 */
+  /* 行距略收緊，框線字元（│ ┃）上下較能連成直線 */
   /* 13.6px @16px；以設定的字體大小為基準（不用 em：放在 front matter、腳註等縮小的區塊裡也一樣大） */
   font: calc(var(--ml-font-size) * .85)/1.35 var(--ml-mono);
   background: var(--code-bg);
@@ -617,6 +639,25 @@ html.marklens .ml-table-filter {
 html.marklens .ml-table-count { color: var(--muted); padding: 0 4px; }
 html.marklens .ml-table-count:empty { display: none; }
 html.marklens .ml-table-scroll { overflow-x: auto; }
+/* 橫向還有內容時，左右邊緣顯示淡出的陰影（table.js 依捲動位置切換 class） */
+html.marklens .ml-table-view { position: relative; }
+html.marklens .ml-table-view::before,
+html.marklens .ml-table-view::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 3;
+  width: 16px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--ml-dur-fast) var(--ml-ease);
+}
+html.marklens .ml-table-view::before { left: 0; background: linear-gradient(to right, color-mix(in srgb, var(--fg) 14%, transparent), transparent); }
+html.marklens .ml-table-view::after { right: 0; background: linear-gradient(to left, color-mix(in srgb, var(--fg) 14%, transparent), transparent); }
+html.marklens .ml-table-view.ml-more-left::before,
+html.marklens .ml-table-view.ml-more-right::after { opacity: 1; }
+html.marklens :is(.ml-table-title, .ml-table-esc) { display: none; }
 html.marklens .markdown-body table {
   border-collapse: collapse;
   border-spacing: 0;
@@ -681,7 +722,7 @@ html.marklens .ml-col-resizer:hover,
 html.marklens .ml-resizing .ml-col-resizer:active { background: var(--accent); opacity: .35; }
 html.marklens .ml-resizing { cursor: col-resize; user-select: none; }
 
-/* 全螢幕表格：可捲動、表頭固定、工具列常駐 */
+/* 全螢幕表格：頂部整列工具列（表格所在章節、列數、篩選與按鈕），表格比畫面窄時置中，表頭固定 */
 html.marklens .markdown-body > .ml-table.ml-table-full {
   position: fixed;
   inset: 0;
@@ -690,15 +731,47 @@ html.marklens .markdown-body > .ml-table.ml-table-full {
   max-width: none;
   min-width: 0;
   margin: 0;
-  padding: 12px 16px;
   display: flex;
   flex-direction: column;
-  background: var(--bg);
+  background: var(--subtle);
 }
-html.marklens .ml-table-full .ml-table-inner { display: flex; flex-direction: column; flex: 1; min-height: 0; width: auto; }
-html.marklens .ml-table-full .ml-table-bar { position: static; opacity: 1; pointer-events: auto; justify-content: flex-end; margin-bottom: 8px; border: 0; }
-html.marklens .ml-table-full .ml-table-scroll { flex: 1; overflow: auto; }
-html.marklens .ml-table-full thead th { position: sticky; top: 0; z-index: 2; }
+html.marklens .ml-table-full .ml-table-inner { display: flex; flex-direction: column; flex: 1; min-height: 0; width: auto; max-width: none; }
+html.marklens .ml-table-full .ml-table-bar {
+  position: static;
+  gap: 8px;
+  height: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-bottom: 1px solid var(--border-soft);
+  border-radius: 0;
+  font-size: 13px;
+  opacity: 1;
+  pointer-events: auto;
+}
+html.marklens .ml-table-full .ml-table-title {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+}
+html.marklens .ml-table-full .ml-table-filter { width: 220px; min-height: 28px; }
+html.marklens .ml-table-full .ml-table-esc::before { content: "Esc"; }
+html.marklens .ml-table-full .ml-table-esc {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--muted);
+  font: 11px var(--ml-mono);
+}
+html.marklens .ml-table-full .ml-table-view { display: flex; flex: 1; min-height: 0; }
+html.marklens .ml-table-full .ml-table-scroll { flex: 1; overflow: auto; padding: 24px; }
+html.marklens .ml-table-full .ml-table-scroll table { margin: 0 auto; background: var(--bg); box-shadow: var(--shadow); }
+html.marklens .ml-table-full thead th { position: sticky; top: -24px; z-index: 2; }
 
 /* ---------- 圖片檢視 ---------- */
 html.marklens .ml-viewer {
@@ -732,8 +805,36 @@ html.marklens .ml-viewer-close .ml-icon { width: 18px; height: 18px; }
 html.marklens .ml-viewer :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 /* ---------- 列印 ---------- */
+/*
+ * 列印的頁邊：只印頁碼。頁面定義了頁邊方塊，Chrome 就不再印預設的頁首頁尾（日期、標題、完整的本機路徑），
+ * 分享出去的 PDF 不會帶著使用者電腦的資料夾路徑。頂部與底部要分別定義才會各自生效
+ */
+@page {
+  @top-center { content: ""; }
+  @bottom-center {
+    content: counter(page) " / " counter(pages);
+    font: 9pt -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif;
+    color: #59636e;
+  }
+}
+
 @media print {
-  html.marklens :is(.ml-toc, .ml-toolbar, .ml-progress, .ml-table-bar, .ml-code-bar, .ml-anchor, .ml-fold, .ml-col-resizer) { display: none !important; }
+  html.marklens :is(.ml-toc, .ml-toolbar, .ml-progress, .ml-table-bar, .ml-code-bar, .ml-anchor, .ml-heading-copy, .ml-fold, .ml-col-resizer) { display: none !important; }
+  /* 與匯出 HTML 相同：摺疊的段落與篩選掉的表格列都印出來 */
+  /* hidden=until-found 由瀏覽器以 content-visibility 隱藏內容 */
+  html.marklens .markdown-body > [hidden="until-found"] { content-visibility: visible !important; }
+  html.marklens .markdown-body .ml-folded::after { content: none; }
+  html.marklens .markdown-body tr[hidden] { display: table-row !important; }
+  /* 表頭的 position: relative 是給拖拉欄寬的把手用的；列印時 Chrome 畫不出定位儲存格的合併框線 */
+  html.marklens .markdown-body th { position: static; }
+  /* 全螢幕表格回到文件中的位置，不然只印得出這張表 */
+  html.marklens .markdown-body > .ml-table.ml-table-full { position: static; display: block; padding: 0; }
+  html.marklens .markdown-body > .ml-mermaid.ml-mermaid-full { position: static; }
+  html.marklens .ml-mermaid-full .ml-mermaid-view svg { transform: none; height: auto; }
+  html.marklens .ml-table-full .ml-table-scroll { overflow: visible; padding: 0; }
+  html.marklens .ml-table-full .ml-table-scroll table { margin: 0; box-shadow: none; }
+  html.marklens .ml-table-view::before, html.marklens .ml-table-view::after { content: none; }
+  html.marklens.ml-noscroll, html.marklens.ml-noscroll body { overflow: visible; }
   html.marklens .ml-main { margin: 0 !important; }
   html.marklens .ml-body { padding: 0; }
   html.marklens .markdown-body > * { max-width: none !important; }
@@ -807,16 +908,52 @@ html.marklens .markdown-body .ml-mermaid.ml-mermaid-source .ml-mermaid-view:not(
 html.marklens .markdown-body .ml-mermaid-pending { color: var(--muted); font-size: calc(var(--ml-font-size) * .8125); }
 /* 顯示圖表時「換行」按鈕沒有作用 */
 html.marklens .markdown-body .ml-mermaid:not(.ml-mermaid-source) .ml-code-wrap-btn { display: none; }
+/* 錯誤訊息不參與區塊寬度的計算：區塊寬度只看原始碼，訊息在這個寬度內換行，不會把區塊撐出文字欄 */
 html.marklens .markdown-body .ml-mermaid .ml-mermaid-view.ml-mermaid-error {
+  contain: inline-size;
   text-align: left;
   color: var(--fg);
   border-left: 4px solid var(--danger);
   margin-bottom: 8px;
 }
+/* Mermaid 全螢幕：圖表填滿畫面，縮放與平移由 mermaid.js 設定的 CSS 變數控制 */
+html.marklens .markdown-body .ml-mermaid .ml-mermaid-zoom { display: none; }
+html.marklens .markdown-body .ml-mermaid-source .ml-mermaid-full-btn { display: none; }
+html.marklens .markdown-body > .ml-mermaid.ml-mermaid-full {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  max-width: none;
+  width: auto;
+  margin: 0;
+  background: var(--bg);
+}
+html.marklens .ml-mermaid-full .ml-code-bar { opacity: 1; z-index: 1; top: 12px; right: 16px; }
+html.marklens .markdown-body .ml-mermaid-full .ml-mermaid-zoom { display: inline-flex; }
+html.marklens .ml-mermaid-full .ml-mermaid-view:not(.ml-mermaid-error) {
+  height: 100%;
+  box-sizing: border-box;
+  padding: 56px 24px 24px;
+  border-radius: 0;
+  overflow: hidden;
+  zoom: 1;
+  cursor: grab;
+  touch-action: none;
+}
+html.marklens .ml-mermaid-full .ml-mermaid-view.ml-panning { cursor: grabbing; }
+html.marklens .ml-mermaid-full .ml-mermaid-view svg {
+  width: 100%;
+  height: 100%;
+  max-width: none !important;
+  transform-origin: 50% 50%; /* SVG 預設以左上角為原點，mermaid.js 的縮放計算以中心為準 */
+  transform: translate(var(--ml-pan-x, 0), var(--ml-pan-y, 0)) scale(var(--ml-zoom, 1));
+}
+
 html.marklens .markdown-body .ml-mermaid-error pre { padding: 8px 0 0; background: none; white-space: pre-wrap; text-align: left; }
 
 /* 數學公式（KaTeX） */
-html.marklens .markdown-body .math-display { display: block; overflow-x: auto; overflow-y: hidden; text-align: center; margin: 0 0 16px; }
+/* 外距只設上下：左右維持文字欄的置中（.markdown-body > *） */
+html.marklens .markdown-body .math-display { display: block; overflow-x: auto; overflow-y: hidden; text-align: center; margin-block: 0 16px; }
 html.marklens .markdown-body .math-display .katex-display { margin: .5em 0; }
 html.marklens .markdown-body .katex { font-size: 1.1em; }
 html.marklens .markdown-body .katex-error { color: var(--danger); }
@@ -825,7 +962,7 @@ html.marklens .markdown-body .katex-error { color: var(--danger); }
 html.marklens.ml-export .ml-main { margin: 0; }
 html.marklens.ml-export .ml-body { padding-top: 32px; }
 
-/* 下拉選單（menu.js）：工具列的寬度與主題、檔案分頁的右鍵選單 */
+/* 下拉選單（menu.js）：工具列的寬度、字級與主題、檔案分頁的右鍵選單 */
 html.marklens .ml-menu {
   position: fixed;
   z-index: 60;

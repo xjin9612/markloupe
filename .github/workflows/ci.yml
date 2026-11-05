@@ -12,24 +12,50 @@ permissions:
 
 jobs:
   e2e:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: npm
 
+      # 版本一致、商店欄位長度、manifest 引用的檔案；不必等推送標籤才發現
+      - name: 檢查發版條件
+        run: node scripts/release.mjs check "v$(node -p "require('./package.json').version")"
+
       - name: 安裝相依套件
         run: npm ci
 
-      # 罫線表格對齊的測試需要中日韓字型，GitHub 的 Linux 機器預設沒有
+      # 相依套件都要有 npm registry 的簽章，有來源證明的一併驗證
+      - name: 驗證相依套件簽章
+        run: npm audit signatures
+
+      # Chromium 與 apt 下載的套件（Playwright 的系統相依套件、中日韓字型）存進快取：Ubuntu 套件鏡像站常常很慢
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/apt-cache
+          key: browser-apt-ubuntu-26.04-${{ hashFiles('package-lock.json') }}
+
+      # 框線字元表格對齊的測試需要中日韓字型，GitHub 的 Linux 機器預設沒有
       - name: 安裝 Chromium 與中日韓字型
+        timeout-minutes: 10 # 第一次建立快取時仍要從鏡像站下載
         run: |
+          # apt 下載的 .deb 放在快取的資料夾，已有相同版本時不再下載；partial 要讓 apt 的下載帳號 _apt 寫入
+          mkdir -p ~/apt-cache/partial
+          sudo chown _apt ~/apt-cache/partial
+          echo "Dir::Cache::Archives \"$HOME/apt-cache\";" | sudo tee /etc/apt/apt.conf.d/99marklens-cache >/dev/null
           npx playwright install --with-deps chromium
           sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          # apt 留下的 lock 只有 root 能讀，快取存檔時會讀不到
+          sudo rm -f ~/apt-cache/lock
+          sudo chmod -R a+rX ~/apt-cache
 
       - name: 執行測試
         run: |
@@ -40,8 +66,31 @@ jobs:
 
       - name: 上傳測試截圖（失敗時）
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: screenshots
           path: ${{ runner.temp }}/shots
           if-no-files-found: ignore
+
+  # vendor/ 的每個檔案都要能由 npm 上的官方套件加上 vendor.mjs 的轉換重現（npm pack 會比對 registry 的雜湊）
+  vendor:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: 重現第三方程式庫
+        run: |
+          node scripts/vendor.mjs
+          changed=$(git status --porcelain -- vendor)
+          if [ -n "$changed" ]; then
+            echo "::error::vendor/ 與官方套件重新產生的結果不同"
+            echo "$changed"
+            exit 1
+          fi

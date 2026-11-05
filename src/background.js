@@ -1,10 +1,19 @@
 'use strict'
-// Service worker：快捷鍵、代讀本機檔案、任務勾選寫回
-importScripts('/src/shared/settings.js', '/src/shared/i18n.js', '/src/shared/roots.js')
+// Service worker：content script 無權或不該自己做的事（讀本機檔案與資料夾、寫回任務、讀擴充功能內的檔案），以及快捷鍵與設定同步
+importScripts('/src/shared/settings.js', '/src/shared/i18n.js', '/src/shared/roots.js', '/src/shared/hash.js')
 
 // 首次安裝：開啟引導頁（說明如何開啟「允許存取檔案網址」）；更新時不打擾
 chrome.runtime.onInstalled.addListener(({ reason }) => {
   if (reason === 'install') chrome.tabs.create({ url: chrome.runtime.getURL('src/welcome/welcome.html') })
+})
+
+// 跨裝置同步：其他電腦改了設定，寫回這台的 storage.local，已開的分頁照常由 storage.onChanged 套用
+chrome.storage.onChanged.addListener(async (changes, area) => {
+  if (area !== 'sync' || !(MarkLens.SETTINGS_KEY in changes || MarkLens.SYNC_CSS_KEY in changes)) return
+  if (await MarkLens.isSyncEnabled()) await MarkLens.pullSync()
+})
+chrome.runtime.onStartup.addListener(async () => {
+  if (await MarkLens.isSyncEnabled()) await MarkLens.pullSync()
 })
 
 /** 瀏覽器快捷鍵（manifest 的 commands）；具名函式方便測試直接呼叫 */
@@ -15,7 +24,6 @@ async function onCommand(command, tab) {
     await MarkLens.saveSettings({ theme: MarkLens.nextOf(MarkLens.THEME_ORDER, s.theme) })
     return
   }
-  // 其餘指令只作用於目前分頁
   if (tab?.id != null) await chrome.tabs.sendMessage(tab.id, { type: 'command', name: command }).catch(() => {})
 }
 chrome.commands.onCommand.addListener(onCommand)
@@ -52,7 +60,7 @@ const HANDLERS = {
    */
   async 'read-self'(msg, sender) {
     const url = (sender.url || '').split('#')[0]
-    if (!url.startsWith('file:')) return { text: null }
+    if (!url.startsWith('file:') || !isLocalFile(url)) return { text: null }
     // 快取以分頁區分：同一個檔案開在兩個分頁時，各自都要拿到變更
     const cacheKey = `${sender.tab?.id}:${sender.frameId}:${url}`
     let bytes
@@ -136,7 +144,7 @@ const HANDLERS = {
     return { status: 'ok', dirs, files }
   },
 
-  /** 介面語言設定為指定語言時，content script 透過這裡取得語系檔（content script 無權直接讀取） */
+  /** content script 透過這裡取得整份語系檔（content script 無權直接讀取擴充功能內的檔案） */
   async 'read-messages'(msg) {
     if (!MarkLens.UI_LANGS.includes(msg.lang)) return { status: 'error', error: 'unknown language' }
     const res = await fetch(chrome.runtime.getURL(`_locales/${msg.lang}/messages.json`))
@@ -158,6 +166,16 @@ const HANDLERS = {
     for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
     return { status: 'ok', base64: btoa(bin) }
   },
+}
+
+/** 沒有主機名稱的 file:// 網址。WSL（file://wsl.localhost/…）與網路共用的網址 Chrome 一律拒絕讀取，不必發出請求 */
+function isLocalFile(url) {
+  try {
+    const u = new URL(url)
+    return u.host === '' && !u.pathname.startsWith('//')
+  } catch {
+    return false
+  }
 }
 
 /** 本機資料夾網址：file:///X/…/，沒有主機名稱、不是 //主機 開頭的網路路徑、不含 . 或 .. 段落 */
@@ -197,22 +215,24 @@ const ASSET_RE = /^(?:src\/shared\/tokens\.css|src\/content\/content\.css|vendor
 /* ---------- 任務勾選寫回 ---------- */
 
 // 任務清單行：可有引用前綴（>）、縮排，無序（- * +）或有序（1. 1)）清單，後接 [ ] / [x]
-const TASK_LINE_RE = /^((?:[ \t]*>[ \t]?)*[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+\[)([ xX])(\])/
-
-async function sha256(text) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
-  return Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('')
-}
+// > 之後的空白只由下一段的 [ \t]* 比對：同一段空白有兩種切法時，對不上的長行會指數回溯（ReDoS）
+const TASK_LINE_RE = /^((?:[ \t]*>)*[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+\[)([ xX])(\])/
 
 /**
  * 切換原文第 line 行（0 起算）的勾選狀態
  * @param {{line:number, from:' '|'x', to:' '|'x', hash:string}} msg
  *   from：頁面認為目前的狀態；hash：頁面持有的原文 SHA-256，用來偵測檔案是否已被其他地方修改
- * @returns {{status:'ok'|'no-root'|'permission'|'conflict'|'not-utf8'|'unsupported'|'error', text?:string, root?:string}}
+ * @returns {{status:'ok'|'no-root'|'permission'|'ambiguous'|'conflict'|'not-utf8'|'unsupported'|'error', text?:string, root?:string, path?:string}}
+ *   ambiguous：多個授權資料夾都有這個路徑，且無法從內容判斷是哪一份；path：寫入的檔案（授權資料夾名稱起算）
  */
 async function toggleTask(msg, sender) {
   const url = (sender.url || '').split('#')[0]
   if (!url.startsWith('file:')) return { status: 'unsupported' }
+  // to 會原樣寫進檔案：只接受勾選框的兩種狀態與非負整數行號
+  const STATES = [' ', 'x']
+  if (!Number.isInteger(msg.line) || msg.line < 0 || !STATES.includes(msg.from) || !STATES.includes(msg.to) || typeof msg.hash !== 'string') {
+    return { status: 'error', error: 'invalid message' }
+  }
 
   const candidates = await MarkLens.Roots.locate(url)
   if (!candidates.length) return { status: 'no-root' }
@@ -255,7 +275,7 @@ async function toggleTask(msg, sender) {
   }
 
   // 檔案已被其他地方修改（例如編輯器剛存檔）：不寫入，回傳最新內容讓頁面更新
-  if ((await sha256(text)) !== msg.hash) return { status: 'conflict', text }
+  if ((await MarkLens.sha256(text)) !== msg.hash) return { status: 'conflict', text }
 
   // 保留每行原本的換行字元（LF / CRLF）
   const lines = text.split(/(?<=\n)/)
@@ -266,7 +286,7 @@ async function toggleTask(msg, sender) {
   lines[msg.line] = m[1] + msg.to + m[3] + line.slice(m[0].length)
   const updated = lines.join('')
   const writable = await found.file.createWritable()
-  await writable.write((hasBom ? '﻿' : '') + updated)
+  await writable.write((hasBom ? '\uFEFF' : '') + updated)
   await writable.close()
   return { status: 'ok', text: updated, path: found.path }
 }

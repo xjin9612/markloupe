@@ -30,11 +30,19 @@
         <option value="dark" data-i18n="themeDark"></option>
       </select>
     </label>
+    <label><span data-i18n="palette"></span>
+      <select name="palette">
+        <option value="github" data-i18n="paletteGithub"></option>
+        <option value="sepia" data-i18n="paletteSepia"></option>
+        <option value="contrast" data-i18n="paletteContrast"></option>
+      </select>
+    </label>
     <label><span data-i18n="uiLang"></span>
       <select name="uiLang">
         <option value="auto" data-i18n="langAuto"></option>
         <option value="en">English</option>
         <option value="zh_TW">繁體中文</option>
+        <option value="zh_CN">简体中文</option>
       </select>
     </label>
     <label><span data-i18n="fontSize"></span>
@@ -61,8 +69,8 @@
     </label>
     <label><span data-i18n="tableWidth"></span>
       <select name="tableWidth">
-        <option value="full" data-i18n="tableWidthFull"></option>
         <option value="text" data-i18n="tableWidthText"></option>
+        <option value="full" data-i18n="tableWidthFull"></option>
       </select>
     </label>
     <label><span data-i18n="tocDepth"></span>
@@ -79,9 +87,21 @@
     <label class="check"><input type="checkbox" name="codeWrap"> <span data-i18n="optCodeWrap"></span></label>
     <label class="check"><input type="checkbox" name="rememberScroll"> <span data-i18n="optRememberScroll"></span></label>
     <label class="check"><input type="checkbox" name="linkNewTab"> <span data-i18n="optLinkNewTab"></span></label>
-    <label class="check" data-i18n-title="localOnlyTitle"><input type="checkbox" name="mermaid"> <span data-i18n="optMermaid"></span></label>
-    <label class="check" data-i18n-title="localOnlyTitle"><input type="checkbox" name="math"> <span data-i18n="optMath"></span></label>
+    <label class="check"><input type="checkbox" name="mermaid"> <span data-i18n="optMermaid"></span></label>
+    <label class="check"><input type="checkbox" name="math"> <span data-i18n="optMath"></span></label>
   </section>
+
+  <section>
+    <label class="check"><input type="checkbox" name="syncEnabled"> <span data-i18n="optSync"></span></label>
+    <p class="hint" data-i18n="optSyncNote"></p>
+  </section>
+
+  <details class="sec" data-sec="css">
+    <summary><span data-i18n="secCustomCss"></span> <small data-i18n="secCustomCssNote"></small></summary>
+    <div class="sec-body">
+      <textarea name="customCss" rows="6" spellcheck="false" data-i18n-placeholder="customCssPlaceholder"></textarea>
+    </div>
+  </details>
 
   <details class="sec" data-sec="files">
     <summary><span data-i18n="secFiles"></span> <small data-i18n="secFilesNote"></small></summary>

@@ -18,6 +18,8 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
     'unfold-all': ['M5 5.5l3-3 3 3', 'M5 10.5l3 3 3-3'],
     width: ['M2 8h12', 'M4.5 5.5 2 8l2.5 2.5', 'M11.5 5.5 14 8l-2.5 2.5'],
     download: ['M8 2.5v8', 'M4.5 7 8 10.5 11.5 7', 'M3 13.5h10'],
+    // 印表機：上方進紙、機身、下方出紙
+    print: ['M4.5 6V2.5h7V6', 'M4.5 11.5H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v3.5a1 1 0 0 1-1 1h-1.5', 'M4.5 9.5h7v4h-7z'],
     sun: [
       ['circle', { cx: 8, cy: 8, r: 2.75 }],
       'M8 1.5V3M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.06 1.06M11.54 11.54l1.06 1.06M3.4 12.6l1.06-1.06M11.54 4.46l1.06-1.06',
@@ -30,6 +32,7 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
     'text-size': ['M1.5 13 5.5 3l4 10', 'M3 9.5h5', 'M10 13l2.5-6 2.5 6', 'M10.9 11h3.2'],
     plus: ['M8 3v10', 'M3 8h10'],
     minus: ['M3 8h10'],
+    copy: ['M5.5 5.5h8v8h-8z', 'M3 10.5H2.5v-8h8V3'],
     edit: ['M10.5 2.5l3 3-8 8H2.5v-3z', 'M9 4l3 3'],
     'arrow-up': ['M8 13.5v-11', 'M4 6.5l4-4 4 4'],
     'arrow-left': ['M13.5 8h-11', 'M6.5 4l-4 4 4 4'],

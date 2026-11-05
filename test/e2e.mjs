@@ -26,7 +26,10 @@ const localMermaid = join(work, 'mermaid.md')
 copyFileSync(mermaidFixture, localMermaid)
 
 const server = createServer((req, res) => {
-  res.writeHead(200, { 'content-type': 'text/markdown; charset=utf-8' })
+  const headers = { 'content-type': 'text/markdown; charset=utf-8' }
+  // /strict/…：仿 raw.githubusercontent.com 的 CSP（不允許任何外部資源，且頁面在沙箱中）
+  if (req.url.startsWith('/strict/')) headers['content-security-policy'] = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+  res.writeHead(200, headers)
   const name = ['mermaid', 'math'].find(n => req.url.includes(n))
   res.end(readFileSync(name ? join(root, `test/fixtures/${name}.md`) : fixture))
 }).listen(0)
@@ -45,6 +48,11 @@ const ctx = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'm
 })
 
 const results = []
+/** 這個環境做不到的檢查：列出原因，不算通過也不算失敗 */
+function skip(name, reason) {
+  results.push(`－ ${name}（略過：${reason}）`)
+}
+
 async function check(name, fn) {
   try {
     await fn()
@@ -103,7 +111,9 @@ try {
     const t = await page.locator('.markdown-body p', { hasText: 'Emoji：' }).innerText()
     assert.equal(t, 'Emoji：🎉 👍 :)，程式碼 :tada: 與時間 10:30:45 不轉換。')
   })
-  await check('front matter 顯示為可收合區塊', async () => {
+  await check('front matter 顯示為預設收合的區塊', async () => {
+    assert.equal(await page.$eval('.ml-frontmatter', el => el.tagName), 'DETAILS')
+    assert.equal(await page.$eval('.ml-frontmatter', el => el.open), false, '預設收合')
     assert.ok((await page.textContent('.ml-frontmatter pre')).includes('title: MarkLens 測試文件'))
   })
   await check('刪除線與表格對齊', async () => {
@@ -127,7 +137,7 @@ try {
     assert.ok((await page.locator('.ml-code .hljs-keyword').count()) > 0)
     assert.equal(await page.textContent('.ml-code-lang'), 'js')
   })
-  await check('程式碼區塊中英對齊（罫線表格每列等寬）', async () => {
+  await check('程式碼區塊中英對齊（框線字元表格每列等寬）', async () => {
     await page.waitForFunction(() => document.documentElement.dataset.mlCodeFont)
     const info = JSON.parse(await page.evaluate(() => document.documentElement.dataset.mlCodeFont))
     const widths = await page.$eval('.ml-code code.language-text', code => {
@@ -146,7 +156,15 @@ try {
     const spread = Math.max(...widths) - Math.min(...widths)
     assert.ok(spread < 0.5, `各列寬度差 ${spread.toFixed(2)}px：${widths.map(w => w.toFixed(1)).join(', ')}；${JSON.stringify(info)}`)
   })
-  await check('腳註', async () => {
+  await check('腳註：正文的上標連到底部的說明，說明的返回連結指回正文', async () => {
+    const r = await page.evaluate(() => {
+      const ref = document.querySelector('.markdown-body sup.footnote-ref a')
+      const note = ref && document.getElementById(decodeURIComponent(ref.hash.slice(1)))
+      const back = note?.querySelector('a.footnote-backref')
+      return { note: note?.textContent ?? null, backTo: back ? document.getElementById(decodeURIComponent(back.hash.slice(1))) === ref : false }
+    })
+    assert.ok(r.note?.includes('這是腳註內容'), JSON.stringify(r))
+    assert.equal(r.backTo, true, '返回連結應指向正文的上標')
     assert.equal(await page.locator('.footnotes li').count(), 1)
   })
   await check('XSS 全部被過濾', async () => {
@@ -171,12 +189,29 @@ try {
   })
 
   /* ---------- 版面：文字欄與寬表格 ---------- */
-  await check('文字欄限制 1200px，表格可超出文字欄', async () => {
+  await check('文字欄限制 1200px；寬表格預設留在文字欄內橫向捲動，右側顯示陰影', async () => {
     const p = await page.$eval('.markdown-body > p', el => el.getBoundingClientRect().width)
-    const t = await page.locator('.markdown-body > .ml-table').nth(2).evaluate(el => el.getBoundingClientRect().width)
-    const art = await page.$eval('.ml-body', el => el.clientWidth - 80)
+    const wide = page.locator('.markdown-body > .ml-table').nth(2)
     assert.ok(p <= 1200, `p=${p}`)
-    assert.ok(t > 1200 && t <= art + 1, `table=${t} article=${art}`)
+    assert.equal(Math.round(await wide.evaluate(el => el.getBoundingClientRect().width)), 1200)
+    await wide.locator('.ml-table-view.ml-more-right').waitFor({ timeout: 2000 })
+    assert.equal(await wide.locator('.ml-table-view.ml-more-left').count(), 0)
+  })
+  await check('設定「可超出文字欄」：寬表格左緣對齊文字欄，往右撐開到版面右緣', async () => {
+    await page.evaluate(() => document.documentElement.classList.add('ml-wide-blocks'))
+    try {
+      const r = await page.evaluate(() => {
+        const p = document.querySelector('.markdown-body > p').getBoundingClientRect()
+        const t = document.querySelectorAll('.markdown-body > .ml-table')[2].getBoundingClientRect()
+        const body = document.querySelector('.ml-body')
+        const right = body.getBoundingClientRect().right - parseFloat(getComputedStyle(body).paddingRight)
+        return { pLeft: p.left, tLeft: t.left, tRight: t.right, width: t.width, right }
+      })
+      assert.equal(Math.round(r.tLeft), Math.round(r.pLeft), JSON.stringify(r))
+      assert.ok(r.width > 1200 && r.tRight <= r.right + 1, JSON.stringify(r))
+    } finally {
+      await page.evaluate(() => document.documentElement.classList.remove('ml-wide-blocks'))
+    }
   })
   await check('小表格對齊文字欄寬度', async () => {
     const t = await page.locator('.markdown-body > .ml-table').nth(1).evaluate(el => el.getBoundingClientRect().width)
@@ -318,6 +353,7 @@ try {
     await page.keyboard.press('Escape')
     assert.equal(await visible(page, '.ml-viewer.open'), false)
     assert.equal(await page.evaluate(() => document.activeElement.classList.contains('ml-zoomable')), true)
+    assert.equal(await page.getAttribute('img[alt="示意圖"]', 'aria-label'), '放大圖片：示意圖')
   })
   await check('原始文字：快捷鍵 r 來回切換', async () => {
     await page.keyboard.press('r')
@@ -360,6 +396,72 @@ try {
   await check('目錄標示被摺疊的段落', async () => {
     assert.ok((await page.locator('.ml-toc-folded').count()) >= 3)
     assert.ok((await page.locator('.ml-toc-inside-fold').count()) >= 1)
+  })
+  await check('目錄高亮：頁尾的短章節捲不到頂端，跳轉的目標與捲到底時仍標示正確', async () => {
+    const demoUrl = pathToFileURL(join(root, 'docs/demo.md')).href
+    const tp = await openDoc(`${demoUrl}#glossary`)
+    const active = () => tp.locator('.ml-toc-list li.active').textContent()
+    const activeIs = text => tp.waitForFunction(t => document.querySelector('.ml-toc-list li.active')?.textContent === t, text)
+    try {
+      // 網址 #glossary 開啟：捲到底，Glossary 到不了頂端
+      await activeIs('Glossary')
+      // 從目錄點 Contacts：同樣在頁尾，要標示 Contacts 而不是最後一個標題
+      await tp.click('.ml-toc-list a:text-is("Contacts")')
+      await activeIs('Contacts')
+      // 網址改成 #rollback：一般的章節照樣標示
+      await tp.evaluate(() => (location.hash = '#rollback'))
+      await activeIs('Rollback')
+      // 自己捲到底（沒有跳轉目標）：標示畫面內最後一個標題
+      await tp.mouse.move(800, 500)
+      await tp.mouse.wheel(0, 5000)
+      await activeIs('Glossary')
+      // 往上捲回開頭：恢復一般規則
+      await tp.mouse.wheel(0, -50000)
+      await activeIs('Release Plan — v2.4')
+    } catch (e) {
+      throw new Error(`${e.message.split('\n')[0]}；目前標示：${await active().catch(() => '無')}`)
+    } finally {
+      await tp.close()
+    }
+  })
+  await check('回到頂部按鈕：捲動後才出現，出現前保留位置，其他按鈕不位移', async () => {
+    const tp = await openDoc(pathToFileURL(join(root, 'docs/demo.md')).href)
+    try {
+      const xs = () => tp.$$eval('.ml-toolbar .ml-tool', els => els.filter(el => !el.classList.contains('ml-tool-top')).map(el => Math.round(el.getBoundingClientRect().left)))
+      // 同一份文件會還原上次的捲動位置（其他檢查可能捲過），先回到頂端
+      await tp.evaluate(() => scrollTo(0, 0))
+      await tp.waitForFunction(() => getComputedStyle(document.querySelector('.ml-tool-top')).visibility === 'hidden')
+      const before = await xs()
+      await tp.evaluate(() => scrollTo(0, 1200))
+      await tp.waitForFunction(() => getComputedStyle(document.querySelector('.ml-tool-top')).visibility === 'visible')
+      assert.deepEqual(await xs(), before, '其他按鈕的位置不變')
+      await tp.click('.ml-tool-top')
+      await tp.waitForFunction(() => scrollY === 0)
+    } finally {
+      await tp.close()
+    }
+  })
+  await check('寬視窗下對齊文字欄：數學公式區塊、Mermaid 錯誤訊息不會超出或偏離文字欄', async () => {
+    const edges = async (file, sel) => {
+      const p = await openDoc(pathToFileURL(join(root, file)).href)
+      try {
+        await p.setViewportSize({ width: 1900, height: 900 })
+        await p.waitForSelector(sel, { timeout: 15000 })
+        return await p.evaluate(sel => {
+          const box = el => [Math.round(el.getBoundingClientRect().left), Math.round(el.getBoundingClientRect().right)]
+          const target = document.querySelector(sel)
+          return { text: box(document.querySelector('.markdown-body > h1')), block: box(target.closest('.markdown-body > *')) }
+        }, sel)
+      } finally {
+        await p.close()
+      }
+    }
+    // 外距簡寫（margin: 0 0 16px）會蓋掉文字欄置中用的左右 auto
+    const math = await edges('test/fixtures/math.md', '.markdown-body > .math-display')
+    assert.deepEqual(math.block, math.text, '數學公式區塊應與文字欄同寬同位置')
+    // 很長的錯誤訊息不應把區塊撐出文字欄
+    const err = await edges('test/fixtures/mermaid.md', '.ml-mermaid-error')
+    assert.ok(err.block[0] >= err.text[0] && err.block[1] <= err.text[1], `Mermaid 錯誤區塊 ${err.block} 應在文字欄 ${err.text} 內`)
   })
   await check('再按全部摺疊不會卡住；全部展開恢復', async () => {
     await page.click('text=全部摺疊')
@@ -768,9 +870,12 @@ try {
     await page.bringToFront()
     const wrap = page.locator('.ml-table').first()
     await wrap.hover()
+    assert.equal(await wrap.locator('.ml-table-esc').isVisible(), false, '一般模式不顯示 Esc 提示')
     await wrap.locator('.ml-table-bar button:text("全螢幕")').click()
     assert.equal(await wrap.evaluate(el => el.classList.contains('ml-table-full')), true)
     assert.equal(await page.evaluate(() => document.documentElement.classList.contains('ml-noscroll')), true)
+    assert.match(await wrap.locator('.ml-table-title').textContent(), /^.+ · \d+ 列$/, '標題是章節名稱與列數')
+    assert.ok(await wrap.locator('.ml-table-esc').isVisible())
     await page.keyboard.press('Escape')
     assert.equal(await wrap.evaluate(el => el.classList.contains('ml-table-full')), false)
     assert.equal(await page.evaluate(() => document.documentElement.classList.contains('ml-noscroll')), false)
@@ -900,6 +1005,68 @@ try {
       await mp.waitForFunction(() => document.documentElement.style.getPropertyValue('--ml-scale') === '1')
     }
   })
+  await check('Mermaid：全螢幕檢視，滾輪縮放、拖曳平移、雙擊重設，Esc 離開', async () => {
+    const wrap = mp.locator('.ml-mermaid').first()
+    const vars = () =>
+      wrap.evaluate(el => ['--ml-zoom', '--ml-pan-x', '--ml-pan-y'].map(v => el.style.getPropertyValue(v)))
+    await wrap.hover()
+    await wrap.locator('.ml-mermaid-full-btn').click()
+    try {
+      assert.ok(await wrap.evaluate(el => el.classList.contains('ml-mermaid-full')))
+      const box = await wrap.boundingBox()
+      const vp = mp.viewportSize()
+      assert.ok(box.x === 0 && box.y === 0 && box.width === vp.width && box.height === vp.height, `填滿畫面：${JSON.stringify(box)}`)
+      assert.ok(await mp.evaluate(() => document.documentElement.classList.contains('ml-noscroll')), '鎖住頁面捲動')
+      assert.ok(await wrap.locator('.ml-mermaid-zoom').first().isVisible(), '全螢幕時顯示縮放按鈕')
+      const view = await wrap.locator('.ml-mermaid-view').boundingBox()
+      // 滾輪以游標為中心縮放：游標下的節點留在原處
+      const node = wrap.locator('.ml-mermaid-view .node').first()
+      const n0 = await node.boundingBox()
+      await mp.mouse.move(n0.x + n0.width / 2, n0.y + n0.height / 2)
+      await mp.mouse.wheel(0, -300)
+      await mp.waitForFunction(() => parseFloat(document.querySelector('.ml-mermaid-full').style.getPropertyValue('--ml-zoom')) > 1)
+      const n1 = await node.boundingBox()
+      const shift = Math.hypot(n1.x + n1.width / 2 - n0.x - n0.width / 2, n1.y + n1.height / 2 - n0.y - n0.height / 2)
+      assert.ok(n1.width > n0.width * 1.3 && shift < 3, `節點放大 ${(n1.width / n0.width).toFixed(2)} 倍、位移 ${shift.toFixed(1)}px`)
+      const [, xBefore] = await vars()
+      await mp.mouse.move(view.x + view.width / 2, view.y + view.height / 2)
+      await mp.mouse.down()
+      await mp.mouse.move(view.x + view.width / 2 + 120, view.y + view.height / 2 + 40, { steps: 5 })
+      await mp.mouse.up()
+      const [, xAfter] = await vars()
+      assert.equal(parseFloat(xAfter) - parseFloat(xBefore), 120, `拖曳平移：${xBefore} → ${xAfter}`)
+      await mp.mouse.dblclick(view.x + view.width / 2, view.y + view.height / 2)
+      assert.deepEqual(await vars(), ['1', '0px', '0px'], '雙擊重設')
+      await wrap.locator('.ml-mermaid-zoom', { hasText: '+' }).click()
+      assert.ok(parseFloat((await vars())[0]) > 1, '放大按鈕')
+      await mp.keyboard.press('Escape')
+      assert.equal(await wrap.evaluate(el => el.classList.contains('ml-mermaid-full')), false)
+      assert.equal(await mp.evaluate(() => document.documentElement.classList.contains('ml-noscroll')), false)
+      assert.equal(await mp.evaluate(() => document.activeElement?.className), 'ml-btn ml-mermaid-full-btn', '焦點回到全螢幕按鈕')
+      assert.equal(await wrap.locator('.ml-mermaid-zoom').first().isVisible(), false, '離開後隱藏縮放按鈕')
+    } finally {
+      // 失敗時也離開全螢幕，以免蓋住工具列影響後面的檢查
+      await wrap.evaluate(el => {
+        if (el.classList.contains('ml-mermaid-full')) el.querySelector('.ml-mermaid-full-btn').click()
+      })
+    }
+  })
+  await check('配色：米色與高對比套用到閱讀頁，Mermaid 依配色重繪，GitHub 不設屬性', async () => {
+    const bg = () => mp.evaluate(() => getComputedStyle(document.body).backgroundColor)
+    try {
+      await sw.evaluate(() => MarkLens.saveSettings({ theme: 'light', palette: 'sepia' }))
+      await mp.waitForFunction(() => document.documentElement.dataset.mlPalette === 'sepia')
+      assert.equal(await bg(), 'rgb(246, 239, 227)')
+      await mp.waitForFunction(() => [...document.querySelectorAll('.ml-mermaid[data-ml-mermaid-theme]')].every(el => el.dataset.mlMermaidTheme === 'default-sepia'))
+      await sw.evaluate(() => MarkLens.saveSettings({ theme: 'dark', palette: 'contrast' }))
+      await mp.waitForFunction(() => document.documentElement.dataset.mlPalette === 'contrast' && document.documentElement.dataset.mlTheme === 'dark')
+      assert.equal(await bg(), 'rgb(0, 0, 0)')
+      await sw.evaluate(() => MarkLens.saveSettings({ palette: 'github' }))
+      await mp.waitForFunction(() => !('mlPalette' in document.documentElement.dataset))
+    } finally {
+      await sw.evaluate(() => MarkLens.saveSettings({ theme: 'auto', palette: 'github' }))
+    }
+  })
   await check('Mermaid：切換主題後重繪', async () => {
     const before = (await sw.evaluate(() => MarkLens.loadSettings())).theme
     await sw.evaluate(() => MarkLens.saveSettings({ theme: 'dark' }))
@@ -907,6 +1074,30 @@ try {
     assert.deepEqual(await mermaidThemes(), ['dark', 'dark', 'none'])
     await sw.evaluate(t => MarkLens.saveSettings({ theme: t }), before)
     await mp.waitForFunction(() => document.querySelector('.ml-mermaid').dataset.mlMermaidTheme !== 'dark')
+  })
+  await check('列印：深色主題改用淺色（Ctrl+P 與列印按鈕），圖表以淺色重繪，結束後還原', async () => {
+    const before = (await sw.evaluate(() => MarkLens.loadSettings())).theme
+    const themeIs = t => mp.waitForFunction(t => document.documentElement.dataset.mlTheme === t, t)
+    // Mermaid 的淺色主題叫 default
+    const mermaidIs = t => mp.waitForFunction(t => [...document.querySelectorAll('.ml-mermaid[data-ml-mermaid-theme]')].every(el => el.dataset.mlMermaidTheme === t), t)
+    try {
+      await sw.evaluate(() => MarkLens.saveSettings({ theme: 'dark' }))
+      await mermaidIs('dark')
+      // Ctrl+P：瀏覽器在開啟對話框前送出 beforeprint，關閉後送出 afterprint
+      await mp.evaluate(() => dispatchEvent(new Event('beforeprint')))
+      await themeIs('light')
+      await mermaidIs('default')
+      await mp.evaluate(() => dispatchEvent(new Event('afterprint')))
+      await themeIs('dark')
+      await mermaidIs('dark')
+      // 列印按鈕：對話框關閉後還原深色，按鈕可再按
+      await mp.click('.ml-tool-print')
+      await themeIs('dark')
+      await mp.waitForFunction(() => !document.querySelector('.ml-tool-print').disabled)
+      assert.equal(await mp.evaluate(() => localStorage.getItem('marklens:theme')), 'dark', '等待畫面記住的仍是深色')
+    } finally {
+      await sw.evaluate(t => MarkLens.saveSettings({ theme: t }), before)
+    }
   })
   await check('工具列主題按鈕與 d 鍵：自動 → 淺色 → 深色，圖表跟著重繪', async () => {
     const theme = () => sw.evaluate(async () => (await MarkLens.loadSettings()).theme)
@@ -938,13 +1129,34 @@ try {
     assert.equal(await pending.jsonValue(), 1)
   })
   await mp.close()
-  await check('Mermaid：http:// 頁面不載入，保留程式碼', async () => {
-    const hp = await openDoc(`http://127.0.0.1:${port}/docs/mermaid.md`)
-    await hp.waitForTimeout(500)
-    assert.equal(await hp.locator('.ml-mermaid').count(), 0)
-    assert.equal(await hp.locator('code.language-mermaid').count(), 3)
-    assert.equal(await hp.evaluate(() => document.documentElement.dataset.mlMermaid), undefined)
-    await hp.close()
+  await check('Mermaid：http(s) 頁面也繪製（含嚴格 CSP 的網站）', async () => {
+    for (const path of ['docs/mermaid.md', 'strict/docs/mermaid.md']) {
+      // 不用 openDoc：它的 addStyleTag 在 sandbox CSP 的頁面上等不到載入事件，會一直卡住
+      const hp = await ctx.newPage()
+      hp.on('pageerror', e => errors.push(e.message))
+      try {
+        await hp.goto(`http://127.0.0.1:${port}/${path}`)
+        // waitForFunction 的輪詢在 sandbox CSP 的頁面上不會執行，第一次檢查不成立就只能等到逾時；改用 evaluate 自己輪詢
+        await (async () => {
+          const done = () => hp.evaluate(() => document.querySelectorAll('.ml-mermaid-view svg').length === 2 && document.querySelectorAll('.ml-mermaid-error').length === 1)
+          for (const end = Date.now() + 15000; !(await done()); await hp.waitForTimeout(200)) {
+            if (Date.now() > end) throw new Error('Timeout 15000ms exceeded.')
+          }
+        })().catch(async e => {
+          const state = await hp.evaluate(() => ({
+            svg: document.querySelectorAll('.ml-mermaid-view svg').length,
+            errors: [...document.querySelectorAll('.ml-mermaid-error')].map(el => el.textContent.slice(0, 120)),
+            mermaid: document.documentElement.dataset.mlMermaid,
+          }))
+          throw new Error(`${path}：${e.message.split('\n')[0]} ${JSON.stringify(state)}`)
+        })
+        // 圖表內的 <style> 生效：節點填色取自主題變數，不是瀏覽器預設的黑色
+        const fill = await hp.evaluate(() => getComputedStyle(document.querySelector('.ml-mermaid-view svg .node rect, .ml-mermaid-view svg .node polygon')).fill)
+        assert.notEqual(fill, 'rgb(0, 0, 0)', `${path}：圖表樣式沒有套用`)
+      } finally {
+        await hp.close()
+      }
+    }
   })
   await check('Mermaid：關閉設定後不繪製', async () => {
     await sw.evaluate(() => MarkLens.saveSettings({ mermaid: false }))
@@ -1038,6 +1250,90 @@ try {
     assert.deepEqual(xerr, [])
     await xp.close()
   })
+  await check('列印樣式：摺疊的段落照樣印出，工具列、側邊欄與摺疊按鈕不印', async () => {
+    await page.bringToFront()
+    await page.click('.ml-toolbar button:has-text("全部摺疊")')
+    try {
+      await page.emulateMedia({ media: 'print' })
+      const folded = await page.$$eval('.markdown-body > [data-ml-fold]', els =>
+        els.map(el => ({ cv: getComputedStyle(el).contentVisibility, h: el.getBoundingClientRect().height })),
+      )
+      assert.ok(folded.length > 0, '應有摺疊的內容')
+      assert.ok(folded.every(f => f.cv !== 'hidden'), '摺疊的內容不應以 content-visibility 隱藏')
+      assert.ok(folded.some(f => f.h > 0), '摺疊的內容應有高度')
+      assert.ok(await page.locator('.markdown-body h2', { hasText: '安全性' }).isVisible())
+      for (const sel of ['.ml-toolbar', '.ml-toc', '.ml-fold']) assert.equal(await page.locator(sel).first().isVisible(), false, `${sel} 不應印出`)
+    } finally {
+      await page.emulateMedia({ media: null })
+      await page.click('.ml-toolbar button:has-text("全部展開")')
+    }
+  })
+  await check('自訂 CSS：即時套用到閱讀頁，匯出檔也帶上，且不能提前結束 <style>', async () => {
+    await page.bringToFront()
+    const color = () => page.$eval('.markdown-body h1', el => getComputedStyle(el).color)
+    try {
+      await sw.evaluate(() => MarkLens.saveSettings({ customCss: '.markdown-body h1 { color: rgb(1, 2, 3) }' }))
+      await page.waitForFunction(() => getComputedStyle(document.querySelector('.markdown-body h1')).color === 'rgb(1, 2, 3)')
+      await sw.evaluate(() => MarkLens.saveSettings({ customCss: '.markdown-body h1 { color: rgb(4, 5, 6) } </style><b id="ml-injected">x</b>' }))
+      await page.waitForFunction(() => getComputedStyle(document.querySelector('.markdown-body h1')).color === 'rgb(4, 5, 6)')
+      const { html, file } = await exportFrom(page)
+      assert.ok(html.includes('color: rgb(4, 5, 6)'), '匯出檔含自訂 CSS')
+      const xp = await ctx.newPage()
+      await xp.goto(pathToFileURL(file).href)
+      assert.equal(await xp.locator('#ml-injected').count(), 0, '自訂 CSS 不能跳出 <style> 產生元素')
+      assert.equal(await xp.$eval('.markdown-body h1', el => getComputedStyle(el).color), 'rgb(4, 5, 6)', '匯出檔套用自訂 CSS')
+      await xp.close()
+      await sw.evaluate(() => MarkLens.saveSettings({ customCss: '' }))
+      await page.waitForFunction(() => getComputedStyle(document.querySelector('.markdown-body h1')).color !== 'rgb(4, 5, 6)')
+      assert.notEqual(await color(), 'rgb(4, 5, 6)')
+    } finally {
+      await sw.evaluate(() => MarkLens.saveSettings({ customCss: '' }))
+    }
+  })
+  await check('設定同步：寫入 storage.sync、套用其他電腦的變更；關閉後兩者都停止；裝置專屬設定不同步', async () => {
+    const local = () => sw.evaluate(() => MarkLens.loadSettings())
+    const remote = () => sw.evaluate(async () => (await chrome.storage.sync.get('marklens:settings'))['marklens:settings'] || {})
+    try {
+      assert.equal(await sw.evaluate(() => MarkLens.isSyncEnabled()), true, '預設開啟')
+      await sw.evaluate(() => MarkLens.saveSettings({ lineHeight: 1.9, tocWidth: 300, editorUrl: 'vscode://file/{path}' }))
+      const r = await remote()
+      assert.equal(r.lineHeight, 1.9)
+      assert.ok(r._from, '標示寫入的電腦')
+      // 自己寫入的變更通知不會被當成其他電腦的變更：連續快速修改後本機仍是最後的值
+      for (const v of [1.8, 1.85, 1.95]) await sw.evaluate(v => MarkLens.saveSettings({ lineHeight: v }), v)
+      await new Promise(r => setTimeout(r, 500))
+      assert.equal((await local()).lineHeight, 1.95, '自己的舊通知不會蓋回較新的設定')
+      assert.ok(!('tocWidth' in r) && !('editorUrl' in r) && !('enabled' in r), `不同步的鍵：${Object.keys(r)}`)
+      // 模擬其他電腦改了設定
+      await sw.evaluate(async () => {
+        const k = 'marklens:settings'
+        const cur = (await chrome.storage.sync.get(k))[k]
+        await chrome.storage.sync.set({ [k]: { ...cur, lineHeight: 2.1, _from: 'other-computer' } })
+      })
+      await until(async () => (await local()).lineHeight === 2.1)
+      assert.equal((await local()).tocWidth, 300, '裝置專屬設定不被覆蓋')
+      // 關閉同步：本機變更不再上傳，其他電腦的變更也不再套用
+      await sw.evaluate(() => MarkLens.setSyncEnabled(false))
+      await sw.evaluate(() => MarkLens.saveSettings({ lineHeight: 1.5 }))
+      assert.equal((await remote()).lineHeight, 2.1, '關閉後不上傳')
+      await sw.evaluate(async () => {
+        const k = 'marklens:settings'
+        const cur = (await chrome.storage.sync.get(k))[k]
+        await chrome.storage.sync.set({ [k]: { ...cur, lineHeight: 2.3, _from: 'other-computer' } })
+      })
+      await new Promise(r => setTimeout(r, 500))
+      assert.equal((await local()).lineHeight, 1.5, '關閉後不套用')
+      // 重新開啟：雲端已有設定，套用到這台
+      await sw.evaluate(() => MarkLens.setSyncEnabled(true))
+      assert.equal((await local()).lineHeight, 2.3)
+    } finally {
+      await sw.evaluate(async () => {
+        await MarkLens.setSyncEnabled(true)
+        await chrome.storage.sync.clear()
+        await MarkLens.saveSettings({ lineHeight: 1.7, tocWidth: 260, editorUrl: '' })
+      })
+    }
+  })
   await check('匯出 HTML：數學公式的字型內嵌，離線開啟也能顯示', async () => {
     await mt.bringToFront()
     const { file, html } = await exportFrom(mt)
@@ -1063,12 +1359,93 @@ try {
       await sw.evaluate(() => MarkLens.saveSettings({ math: true }))
     }
   })
-  await check('數學公式：http:// 頁面不載入 KaTeX，保留 $ 原文', async () => {
-    const hp = await openDoc(`http://127.0.0.1:${port}/docs/math.md`)
-    await hp.waitForTimeout(300)
-    assert.equal(await hp.locator('.katex').count(), 0)
-    assert.ok((await hp.textContent('.markdown-body')).includes('行內公式 $E = mc^2$'))
-    await hp.close()
+  await check('數學公式：http(s) 頁面也繪製，字型載入成功（含嚴格 CSP 的網站）', async () => {
+    for (const path of ['docs/math.md', 'strict/docs/math.md']) {
+      // 不用 openDoc：它的 addStyleTag 在 sandbox CSP 的頁面上等不到載入事件，會一直卡住
+      const hp = await ctx.newPage()
+      hp.on('pageerror', e => errors.push(e.message))
+      await hp.goto(`http://127.0.0.1:${port}/${path}`)
+      await hp.waitForSelector('#ml-root .markdown-body h1', { timeout: 5000 })
+      try {
+        const state = () =>
+          hp.evaluate(() => ({
+            display: document.querySelectorAll('.katex-display').length,
+            math: document.documentElement.dataset.mlMath,
+            fonts: [...document.fonts].filter(f => f.family.startsWith('KaTeX_Main')).map(f => f.status),
+          }))
+        try {
+          await hp.waitForFunction(() => document.querySelectorAll('.katex-display').length === 2, null, { timeout: 10000 })
+          // 主動載入字型並等完成；載入失敗（被擋）時回傳空陣列
+          const loaded = await hp.evaluate(() => document.fonts.load('16px KaTeX_Main').then(f => f.length))
+          assert.ok(loaded > 0, 'KaTeX_Main 字型載入失敗')
+        } catch (e) {
+          throw new Error(`${path}：${e.message.split('\n')[0]} ${JSON.stringify(await state())}`)
+        }
+      } finally {
+        await hp.close()
+      }
+    }
+  })
+  await check('網站無法以固定的擴充功能網址探測 MarkLens 的資源', async () => {
+    const pp = await ctx.newPage()
+    try {
+      await pp.goto(`http://127.0.0.1:${port}/probe`)
+      const extId = sw.url().split('/')[2]
+      const results = await pp.evaluate(async id => {
+        // 不開放的資源有時不回應而非拒絕：逾時也算讀不到
+        const probe = async path =>
+          fetch(`chrome-extension://${id}/${path}`, { signal: AbortSignal.timeout(3000) }).then(r => `可讀取 ${r.status}`, () => '無法讀取')
+        return [await probe('vendor/katex/katex.min.css'), await probe('vendor/mermaid/mermaid.mjs')]
+      }, extId)
+      assert.deepEqual(results, ['無法讀取', '無法讀取'])
+    } finally {
+      await pp.close()
+    }
+  })
+
+  await check('擴充語法：容器區塊套用提示框樣式、details 可摺疊、定義清單', async () => {
+    const ep = await openDoc(pathToFileURL(join(root, 'test/fixtures/extended.md')).href)
+    try {
+      const alerts = await ep.$$eval('.markdown-body blockquote.markdown-alert', els =>
+        els.map(el => [el.className.replace('markdown-alert ', ''), el.querySelector('.markdown-alert-title')?.textContent]),
+      )
+      assert.deepEqual(alerts, [
+        ['markdown-alert-tip', 'Tip'],
+        ['markdown-alert-warning', '自訂標題'],
+        ['markdown-alert-caution', 'Caution'],
+        ['markdown-alert-note', '方括號標題'],
+      ])
+      assert.equal(await ep.locator('blockquote.markdown-alert-warning li').count(), 1, '容器內的 Markdown 照常解析')
+      assert.equal(await ep.textContent('.markdown-body details > summary'), '點我展開')
+      assert.equal(await ep.locator('.markdown-body details[open]').count(), 0, 'details 預設收合')
+      assert.ok((await ep.textContent('.markdown-body')).includes('::: unknown'), '未知的容器保留原文')
+      assert.deepEqual(await ep.$$eval('.markdown-body dl > *', els => els.map(el => el.tagName)), ['DT', 'DD', 'DT', 'DD', 'DD'])
+    } finally {
+      await ep.close()
+    }
+  })
+
+  await check('複製 Markdown：整份文件的原文，以及單一章節（到下一個同級標題為止）', async () => {
+    await ctx.grantPermissions(['clipboard-read', 'clipboard-write'])
+    const cp = await openDoc()
+    try {
+      await cp.bringToFront()
+      // Windows 的剪貼簿會把 \n 存成 \r\n，讀回時統一換行再比對
+      const read = async () => (await cp.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n')
+      await cp.click('.ml-tool-copy')
+      await cp.waitForSelector('.ml-toast')
+      assert.equal(await read(), readFileSync(localMd, 'utf8'))
+      const heading = cp.locator('.markdown-body h2', { hasText: /^任務清單/ }).first()
+      await heading.hover()
+      await heading.locator('.ml-heading-copy').click()
+      await cp.waitForFunction(() => document.querySelector('.ml-toast')?.textContent.includes('Markdown'))
+      const section = await read()
+      assert.ok(section.startsWith('## 任務清單\n'), JSON.stringify(section.slice(0, 40)))
+      assert.ok(!section.includes('## 寬表格'), '不應包含下一節')
+      assert.ok(section.includes('- [ ]'), '應包含任務清單內容')
+    } finally {
+      await cp.close()
+    }
   })
 
   /* ---------- 安全性：攻擊樣本（test/fixtures/security.md） ---------- */
@@ -1091,6 +1468,14 @@ try {
     )
     await sp.waitForFunction(() => document.documentElement.dataset.mlMath === 'loaded')
     await sp.waitForTimeout(200)
+  })
+  await check('安全性：Mermaid 圖表不含 foreignObject 與任何 HTML 元素', async () => {
+    const html = await inSec(() =>
+      Array.from(Document.prototype.querySelectorAll.call(document, '.ml-mermaid-view svg *'))
+        .filter(el => el.namespaceURI !== 'http://www.w3.org/2000/svg' || el.localName === 'foreignObject')
+        .map(el => el.localName),
+    )
+    assert.deepEqual(html, [])
   })
   await check('安全性：攻擊碼在載入與點擊後都沒有執行', async () => {
     const targets = sp.locator('.markdown-body a, .markdown-body summary, .markdown-body p, .ml-mermaid-view .node, .ml-mermaid-view .edgeLabel')
@@ -1123,7 +1508,9 @@ try {
         // KaTeX 輸出（含 MathML 與錯誤提示的紅字樣式）另外檢查
         const inMath = !!el.closest('.katex, .katex-error')
         const tag = el.tagName.toUpperCase()
-        if (!inDiagram && !(inMath && tag === 'MATH') && /^(SCRIPT|IFRAME|OBJECT|EMBED|FORM|INPUT|TEXTAREA|META|BASE|LINK|STYLE|SVG|MATH|TEMPLATE|NOSCRIPT|FRAME|FRAMESET)$/.test(tag)) out.push(tag)
+        // 介面的「複製這一節」按鈕圖示（文件中的 HTML 不能使用 ml- 開頭的 class，無法冒用）
+        const inUi = !!el.closest('.ml-heading-copy')
+        if (!inDiagram && !inUi && !(inMath && tag === 'MATH') && /^(SCRIPT|IFRAME|OBJECT|EMBED|FORM|INPUT|TEXTAREA|META|BASE|LINK|STYLE|SVG|MATH|TEMPLATE|NOSCRIPT|FRAME|FRAMESET)$/.test(tag)) out.push(tag)
         if (!inDiagram && tag === 'BUTTON' && !/\bml-/.test(el.className)) out.push('BUTTON')
         if (inDiagram && /^(SCRIPT|IFRAME|OBJECT|EMBED)$/.test(tag)) out.push(`mermaid ${tag}`)
         if (inMath && /^(A|IMG|SCRIPT)$/.test(tag)) out.push(`katex ${tag}`)
@@ -1174,7 +1561,8 @@ try {
     assert.deepEqual(hrefs, ['http://www.example.com', 'https://example.com/a', 'mailto:a@example.com'])
   })
   await sp.close()
-  await check('安全性：檔名中的 HTML 不會被執行', async () => {
+  if (process.platform === 'win32') skip('安全性：檔名中的 HTML 不會被執行', 'Windows 檔名不能含 < >，CI 在 Linux 上檢查')
+  else await check('安全性：檔名中的 HTML 不會被執行', async () => {
     const evilName = '<img src=x onerror=document.body.dataset.xss=1>.md'
     writeFileSync(join(work, evilName), '沒有標題的文件，頁面標題取自檔名。\n')
     const fp = await ctx.newPage()
@@ -1512,18 +1900,40 @@ try {
     await g.close()
   })
   await tp.close()
+  await check('勾選寫回：背景程式拒絕不合法的行號與勾選狀態，不會寫入檔案', async () => {
+    const base = { line: 0, from: ' ', to: 'x', hash: '' }
+    const bad = [{ to: '<script>' }, { from: 'y' }, { line: -1 }, { line: 1.5 }, { line: '0' }, { hash: 1 }]
+    const results = await sw.evaluate(
+      ([base, bad, url]) => Promise.all(bad.map(b => toggleTask({ ...base, ...b }, { url }))),
+      [base, bad, pathToFileURL(localMd).href],
+    )
+    for (const r of results) assert.deepEqual(r, { status: 'error', error: 'invalid message' })
+  })
+  await check('勾選寫回：任務行的比對不會因大量引用符號而回溯過久（ReDoS）', async () => {
+    const ms = await sw.evaluate(() => {
+      const line = '> '.repeat(30) + '!'
+      const start = performance.now()
+      TASK_LINE_RE.exec(line)
+      return performance.now() - start
+    })
+    assert.ok(ms < 100, `比對花了 ${Math.round(ms)}ms`)
+  })
   await check('勾選寫回過程沒有 JS 錯誤', async () => {
     assert.deepEqual(errors.filter(e => !e.includes('ERR_FILE_NOT_FOUND') && !e.includes('404')), [])
   })
 
   /* ---------- 介面多語系 ---------- */
-  await check('語系檔：en 與 zh_TW 的鍵與 $1 參數一致，程式與頁面用到的鍵都存在', async () => {
+  await check('語系檔：各語系的鍵與 $1 參數都與 en 一致，程式與頁面用到的鍵都存在', async () => {
     const load = loc => JSON.parse(readFileSync(join(root, `_locales/${loc}/messages.json`), 'utf8'))
     const en = load('en')
-    const zh = load('zh_TW')
-    assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort())
+    const locales = readdirSync(join(root, '_locales')).filter(l => l !== 'en')
+    assert.deepEqual(locales.sort(), ['zh_CN', 'zh_TW'])
     const params = m => (m.message.match(/\$\d/g) || []).sort().join()
-    for (const k of Object.keys(en)) assert.equal(params(zh[k]), params(en[k]), k)
+    for (const loc of locales) {
+      const other = load(loc)
+      assert.deepEqual(Object.keys(other).sort(), Object.keys(en).sort(), loc)
+      for (const k of Object.keys(en)) assert.equal(params(other[k]), params(en[k]), `${loc} ${k}`)
+    }
     // 掃描原始碼中的 t('key')、data-i18n="key"、__MSG_key__
     const used = new Set()
     const scan = (file, re) => {
@@ -1537,6 +1947,23 @@ try {
     }
     const missing = [...used].filter(k => !(k in en))
     assert.deepEqual(missing, [])
+  })
+  await check('介面語言設定：指定简体中文，閱讀頁與 popup 改為簡體中文', async () => {
+    await sw.evaluate(() => MarkLens.saveSettings({ uiLang: 'zh_CN' }))
+    try {
+      const lp = await openDoc()
+      const tools = (await lp.locator('.ml-toolbar').innerText()).replace(/\s+/g, ' ')
+      assert.ok(tools.includes('全部折叠') && tools.includes('导出 HTML'), tools)
+      assert.equal(await lp.locator('.ml-toc-search').getAttribute('placeholder'), '搜索标题')
+      await lp.close()
+      const pp = await ctx.newPage()
+      await pp.goto(`chrome-extension://${extId}/src/popup/popup.html`)
+      await pp.waitForFunction(() => document.querySelector('[data-i18n="uiLang"]')?.textContent === '界面语言')
+      assert.equal(await pp.locator('select[name="uiLang"]').inputValue(), 'zh_CN')
+      await pp.close()
+    } finally {
+      await sw.evaluate(() => MarkLens.saveSettings({ uiLang: 'auto' }))
+    }
   })
   await check('介面語言設定：中文瀏覽器下指定 English，閱讀頁、popup、引導頁改為英文', async () => {
     await sw.evaluate(() => MarkLens.saveSettings({ uiLang: 'en' }))
@@ -1579,6 +2006,7 @@ try {
       const tools = (await ep.locator('.ml-toolbar').innerText()).replace(/\s+/g, ' ')
       assert.ok(tools.includes('Fold all') && tools.includes('Unfold all') && tools.includes('Theme: Auto'), tools)
       assert.match(await ep.textContent('.ml-toc-stats'), /^About [\d,]+ words · \d+ min$/)
+      assert.equal(await ep.getAttribute('img[alt="示意圖"]', 'aria-label'), 'Enlarge image: 示意圖')
       const pp = await enCtx.newPage()
       await pp.goto(`chrome-extension://${enSw.url().split('/')[2]}/src/popup/popup.html`)
       await pp.waitForFunction(() => document.body.textContent.includes('Layout defaults'), null, { timeout: 3000 })
@@ -1603,6 +2031,11 @@ try {
     await page.waitForSelector('.ml-orphan', { timeout: 8000 })
     await page.waitForTimeout(800)
     assert.deepEqual(errors.slice(before), [])
+    const wrap = page.locator('.ml-table').first()
+    await wrap.hover()
+    await wrap.locator('.ml-table-bar button').last().click()
+    assert.equal(await wrap.locator('.ml-table-bar button').last().textContent(), '離開全螢幕', '失聯後才用到的文字應是翻譯而不是 key')
+    assert.match(await wrap.locator('.ml-table-title').textContent(), / · \d+ 列$/, '失聯後才用到的文字應是翻譯而不是 key')
   })
 } finally {
   console.log(results.join('\n'))
@@ -1610,5 +2043,6 @@ try {
   server.close()
 }
 const failed = results.filter(r => r.startsWith('✘')).length
-console.log(`\n${results.length - failed} 通過，${failed} 失敗`)
+const skipped = results.filter(r => r.startsWith('－')).length
+console.log(`\n${results.length - failed - skipped} 通過，${failed} 失敗${skipped ? `，${skipped} 略過` : ''}`)
 process.exit(failed ? 1 : 0)

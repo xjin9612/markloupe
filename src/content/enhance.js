@@ -305,7 +305,7 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
       // 鍵盤也能放大：Tab 移到圖片，Enter 或空白鍵
       img.tabIndex = 0
       img.setAttribute('role', 'button')
-      img.setAttribute('aria-label', img.alt ? `${MarkLens.t('imageOpen')}：${img.alt}` : MarkLens.t('imageOpen'))
+      img.setAttribute('aria-label', img.alt ? MarkLens.t('imageOpenNamed', img.alt) : MarkLens.t('imageOpen'))
       img.addEventListener('click', () => openViewer(img.currentSrc || img.src, img.alt))
       img.addEventListener('keydown', e => {
         if (e.key !== 'Enter' && e.key !== ' ') return
@@ -321,6 +321,7 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
     for (const bq of article.querySelectorAll('blockquote.markdown-alert')) {
       const kind = (bq.className.match(/markdown-alert-(\w+)/) || [])[1]
       if (!kind || !ALERT_TITLE[kind]) continue
+      if (bq.firstElementChild?.classList.contains('markdown-alert-title')) continue // 容器區塊自訂的標題
       bq.prepend(h('p', { class: 'markdown-alert-title', text: ALERT_TITLE[kind] }))
     }
   }

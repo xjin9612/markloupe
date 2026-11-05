@@ -8,7 +8,7 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
     "default-src 'none'; img-src * data: blob: file:; media-src * data: blob: file:; style-src 'unsafe-inline'; font-src data:"
 
   // 閱讀頁才有用的互動元件
-  const REMOVE = '.ml-fold, .ml-anchor, .ml-code-bar, .ml-table-bar, .ml-col-resizer, .ml-mermaid-toggle, .ml-mermaid-pending'
+  const REMOVE = '.ml-fold, .ml-anchor, .ml-heading-copy, .ml-code-bar, .ml-table-bar, .ml-col-resizer, .ml-mermaid-toggle, .ml-mermaid-pending'
 
   /** 由背景程式讀取擴充功能內的檔案（content script 無法直接讀取未開放的擴充功能檔案） */
   async function asset(path) {
@@ -39,6 +39,11 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
       delete el.dataset.mlFold
     }
     for (const el of clone.querySelectorAll('.ml-folded')) el.classList.remove('ml-folded')
+    // 全螢幕中的圖表回到文件裡，縮放與位移不帶進匯出檔
+    for (const el of clone.querySelectorAll('.ml-mermaid-full')) {
+      el.classList.remove('ml-mermaid-full')
+      el.removeAttribute('style')
+    }
     for (const tr of clone.querySelectorAll('tr[hidden]')) tr.hidden = false
     // 畫好的 Mermaid 圖顯示圖本身，不是原始碼
     for (const el of clone.querySelectorAll('.ml-mermaid-source')) {
@@ -79,6 +84,9 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
     if (article.querySelector('.katex')) css += `\n${await katexCss()}`
     // 程式碼區塊中英對齊（fonts.js 依本機字型算出的設定）
     if (MarkLens.codeFontCss) css += `\n${MarkLens.codeFontCss}`
+    // 使用者自訂的 CSS 放在最後，與閱讀頁相同可覆蓋前面的樣式
+    const custom = (await MarkLens.loadSettings()).customCss
+    if (custom) css += `\n${custom.replace(/<\/style/gi, '<\\/style')}` // 不能提前結束 <style>
 
     // 沿用目前的主題、字體、行高與文字寬度
     const vars = Array.from(root.style)
@@ -90,7 +98,7 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
     const version = chrome.runtime.getManifest().version
 
     return `<!doctype html>
-<html lang="${escapeHtml(root.lang || '')}" class="${classes.join(' ')}" data-ml-theme="${escapeHtml(root.dataset.mlTheme || 'light')}" style="${escapeHtml(vars)}">
+<html lang="${escapeHtml(root.lang || '')}" class="${classes.join(' ')}" data-ml-theme="${escapeHtml(root.dataset.mlTheme || 'light')}"${root.dataset.mlPalette ? ` data-ml-palette="${escapeHtml(root.dataset.mlPalette)}"` : ''} style="${escapeHtml(vars)}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

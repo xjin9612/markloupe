@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "MarkLens",
+  "name": "__MSG_extName__",
   "short_name": "MarkLens",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "__MSG_extDescription__",
   "default_locale": "en",
   "icons": {
@@ -113,9 +113,12 @@
         "vendor/markdown-it.min.js",
         "vendor/markdown-it-footnote.min.js",
         "vendor/markdown-it-emoji.min.js",
+        "vendor/markdown-it-container.min.js",
+        "vendor/markdown-it-deflist.min.js",
         "vendor/highlight.min.js",
         "src/shared/settings.js",
         "src/shared/i18n.js",
+        "src/shared/hash.js",
         "src/content/util.js",
         "src/content/icons.js",
         "src/content/menu.js",
@@ -168,17 +171,18 @@
     {
       "resources": [
         "vendor/mermaid/*",
-        "vendor/mermaid/chunks/mermaid.esm.min/*",
         "vendor/katex/*",
         "vendor/katex/fonts/*"
       ],
       "matches": [
-        "file:///*"
-      ]
+        "file:///*",
+        "*://*/*"
+      ],
+      "use_dynamic_url": true
     }
   ],
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'none'"
   },
-  "version_name": "1.5.0"
+  "version_name": "1.6.0"
 }

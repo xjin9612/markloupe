@@ -60,6 +60,25 @@ MarkLens.debounce = function (fn, ms) {
   }
 }
 
+/**
+ * 讓延遲載入的圖片立刻載入，等全部載完（或失敗）再繼續；列印前用，否則還沒捲到的圖片印出來是空白
+ * 最多等 ms 毫秒，避免一張很慢的遠端圖片卡住列印
+ */
+MarkLens.loadImages = function (root, ms = 5000) {
+  const waits = []
+  for (const img of root.querySelectorAll('img')) {
+    if (img.loading === 'lazy') img.loading = 'eager'
+    if (img.complete) continue
+    waits.push(
+      new Promise(done => {
+        img.addEventListener('load', done, { once: true })
+        img.addEventListener('error', done, { once: true })
+      }),
+    )
+  }
+  return Promise.race([Promise.all(waits), new Promise(r => setTimeout(r, ms))])
+}
+
 /** 複製文字；非安全環境（一般 http）退回 execCommand */
 MarkLens.copyText = async function (text) {
   try {
@@ -86,16 +105,19 @@ MarkLens.flash = function (btn, text, ms = 1000) {
   }, ms)
 }
 
-/**
- * 讀取目前頁面的原始內容
- * - file://：content script 無法直接讀（CORS），交給 background 讀 bytes 並以 UTF-8 嚴格解碼，
- *   同時修正 Chrome 對無 BOM 檔案猜錯編碼造成的中文亂碼
- * - http(s)：fetch（同源，不需額外權限）
- * 失敗回傳 null
- */
 MarkLens.UNCHANGED = Symbol('unchanged')
 
 /**
+ * WSL（file://wsl.localhost/…）與網路共用（file://主機/…）上的檔案：Chrome 不讓擴充功能讀取帶主機名稱的 file:// 網址，
+ * 只能顯示頁面上已有的內容；檔案清單、自動更新與勾選寫回都無法使用
+ */
+MarkLens.networkFile = location.protocol === 'file:' && (location.host !== '' || location.pathname.startsWith('//'))
+
+/**
+ * 讀取目前頁面的原始內容；失敗回傳 null
+ * - file://：content script 無法直接讀（CORS），交給 background 讀 bytes 並以 UTF-8 嚴格解碼，
+ *   同時修正 Chrome 對無 BOM 檔案猜錯編碼造成的中文亂碼
+ * - http(s)：fetch（同源，不需額外權限）
  * @param {{ifChanged?: boolean}} [opts] ifChanged：本機檔案若與上次讀取時相同，回傳 MarkLens.UNCHANGED，
  *   不必把整份內容傳回頁面（自動更新每秒檢查一次，大檔時可省下大量傳輸與比對）
  */
@@ -113,12 +135,6 @@ MarkLens.fetchSource = async function (opts = {}) {
   return fetch(url, { cache: 'no-store', credentials: 'include' })
     .then(r => (r.ok ? r.text() : null))
     .catch(() => null)
-}
-
-/** 文字的 SHA-256（十六進位），用來與背景程式比對原文是否一致 */
-MarkLens.sha256 = async function (text) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
-  return Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('')
 }
 
 /**

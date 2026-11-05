@@ -1,15 +1,15 @@
 'use strict'
 // 介面文字：來自 _locales/<語系>/messages.json
-// 預設跟隨瀏覽器語言（chrome.i18n，找不到時用 en）；設定中指定語言時改讀該語系檔，不必更改 Chrome 的語言
+// 預設跟隨瀏覽器語言（Chrome 選用的語系檔，找不到時用 en）；設定中指定語言時改用該語系檔，不必更改 Chrome 的語言
 var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
 
 ;(() => {
-  MarkLens.UI_LANGS = ['en', 'zh_TW'] // 與 _locales/ 的資料夾一致
+  MarkLens.UI_LANGS = ['en', 'zh_TW', 'zh_CN'] // 與 _locales/ 的資料夾一致
 
-  // 不帶參數的訊息會快取：擴充功能被重新載入後，舊分頁的 chrome.* 會失效，快取讓已用過的文字仍可顯示
-  const cache = new Map()
-  let dict = null // 指定語言時的訊息表 { key: { message } }
-  let lang = null
+  const cache = new Map() // 不帶參數的訊息
+  // 目前語系的整份訊息表 { key: { message } }。開頁時就載入：擴充功能更新或重新載入後舊分頁的 chrome.* 會失效，之後才用到的文字仍能顯示
+  let dict = null
+  let lang = null // 使用者指定的語言；跟隨瀏覽器時為 null
 
   /** 依 Chrome 規則替換：$1…$9 為參數，$$ 為 $ 字元 */
   function format(message, subs) {
@@ -28,7 +28,7 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
 
   /**
    * 套用介面語言設定，需在 t() 之前呼叫
-   * @param {string} [setting] 'auto' | 'en' | 'zh_TW'；省略時從設定讀取
+   * @param {string} [setting] 'auto' | 'en' | 'zh_TW' | 'zh_CN'；省略時從設定讀取
    */
   MarkLens.initI18n = async function (setting) {
     try {
@@ -39,10 +39,20 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
     cache.clear()
     dict = null
     lang = null
-    if (!MarkLens.UI_LANGS.includes(setting)) return
+    const chosen = MarkLens.UI_LANGS.includes(setting)
+    let code = setting
+    if (!chosen) {
+      // 跟隨瀏覽器：localeCode 是各語系檔自己的資料夾名稱，可知道 Chrome 選了哪一個
+      try {
+        code = chrome.i18n.getMessage('localeCode')
+      } catch {
+        return
+      }
+      if (!MarkLens.UI_LANGS.includes(code)) return
+    }
     try {
-      dict = await readMessages(setting)
-      lang = setting
+      dict = await readMessages(code)
+      if (chosen) lang = code
     } catch {
       // 讀不到就退回瀏覽器語言
     }
