@@ -42,7 +42,12 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
     const p = url.protocol
     if (p === 'http:' || p === 'https:') return v
     if (p === 'mailto:' && attr === 'href') return v
-    if (p === 'file:' && location.protocol === 'file:') return v
+    // 只放行與頁面同主機的本機檔案。file://主機/… 與 file:////主機/… 是網路共用路徑（RFC 8089 附錄 E.3）；
+    // Linux 版 Chrome 把後者解析成本機路徑，所以另以原字串判斷
+    if (p === 'file:' && location.protocol === 'file:') {
+      const unc = /^(?:file:)?[\\/]{4,}/i.test(compact) || url.pathname.startsWith('//')
+      return url.host === location.host && !unc ? v : null
+    }
     return null
   }
 
@@ -124,8 +129,8 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
    * @param {string} [nonce] 本次渲染的 nonce；只有帶正確 nonce 的任務 class 會保留（見 markdown.js）
    */
   MarkLens.sanitize = function (html, nonce) {
-    const taskClass = nonce ? new RegExp(`^ml-(?:task|line)-${nonce}-\\d+$`) : null
-    // 渲染器自己產生的 ml- class：任務清單與標題的行號（帶本次渲染的 nonce）
+    const taskClass = nonce ? new RegExp(`^ml-(?:task-${nonce}-\\d+|line-${nonce}-\\d+-\\d+)$`) : null
+    // 渲染器自己產生的 ml- class：任務清單與區塊的原文行號（帶本次渲染的 nonce）
     const allowClass = c => taskClass != null && taskClass.test(c)
     const tpl = document.createElement('template')
     tpl.innerHTML = html

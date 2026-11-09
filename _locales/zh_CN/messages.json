@@ -75,6 +75,9 @@
   "toolRawTitle": {
     "message": "切换原始文本（r）"
   },
+  "rawLineTitle": {
+    "message": "点击行号复制该行的位置"
+  },
   "toolBack": {
     "message": "返回阅读"
   },
@@ -97,13 +100,37 @@
     "message": "全部展开（]）"
   },
   "toolCopyMd": {
-    "message": "复制 Markdown"
+    "message": "复制"
   },
   "toolCopyMdTitle": {
-    "message": "复制整份文档的 Markdown 原文，可直接粘贴给 AI"
+    "message": "复制整份文档的内容，或文件位置"
   },
   "headingCopy": {
-    "message": "复制这一节的 Markdown"
+    "message": "复制这一节"
+  },
+  "copyMenu": {
+    "message": "复制"
+  },
+  "copyContent": {
+    "message": "复制内容（Markdown）"
+  },
+  "copyLocation": {
+    "message": "复制位置（路径与行号）"
+  },
+  "locationCopied": {
+    "message": "已复制 $1"
+  },
+  "locationUnknown": {
+    "message": "选中的内容无法对应到原文的行号"
+  },
+  "selectBar": {
+    "message": "复制选中的内容"
+  },
+  "selectCopySource": {
+    "message": "复制原文"
+  },
+  "selectCopyLocation": {
+    "message": "复制位置"
   },
   "mdCopied": {
     "message": "已复制 Markdown"
@@ -583,7 +610,7 @@
     "message": "打开一份 Markdown"
   },
   "step2Text": {
-    "message": "把任一 <code>.md</code> 文件拖进 Chrome 窗口，或在地址栏输入它的路径（例如 <code>D:\\Projects\\README.md</code>）。网络上的 <code>.md</code> 纯文本页面也会自动接管。"
+    "message": "把任一 <code>.md</code> 文件拖进 Chrome 窗口，或在地址栏输入它的路径（例如 <code>D:\\Projects\\README.md</code>）。要阅读网络上的 <code>.md</code>，请开启下方选项。"
   },
   "step2Tip": {
     "message": "建议把 MarkLens 固定在工具栏：按右上角拼图图标 → MarkLens 旁的图钉。点图标可以调整主题、字体与默认布局。"
@@ -619,7 +646,7 @@
     "message": "<b>勾选任务</b>：本机文件的 <code>- [ ]</code> 可直接点击存回原文件（第一次会请你授权文件夹）"
   },
   "featDiagrams": {
-    "message": "<b>图表与公式</b>：本机文件的 <code>```mermaid</code> 区块与 <code>$$…$$</code> 公式自动绘制"
+    "message": "<b>图表与公式</b>：<code>```mermaid</code> 区块与 <code>$$…$$</code> 公式自动绘制"
   },
   "featReload": {
     "message": "<b>自动更新</b>：用编辑器存盘后，画面约一秒内更新，保留滚动位置与折叠"
@@ -692,6 +719,12 @@
   },
   "paletteContrast": {
     "message": "高对比"
+  },
+  "optWebAccess": {
+    "message": "也在网页上的 .md 文件启用"
+  },
+  "optWebAccessNote": {
+    "message": "Chrome 会询问是否允许读取和更改所有网站上的数据。MarkLens 仍只在网址以 .md、.markdown、.mkd 或 .mdx 结尾时运行。已打开的标签页需要刷新。"
   },
   "optSync": {
     "message": "同步设置到我的其他电脑"

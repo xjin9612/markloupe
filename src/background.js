@@ -1,11 +1,44 @@
 'use strict'
 // Service worker：content script 無權或不該自己做的事（讀本機檔案與資料夾、寫回任務、讀擴充功能內的檔案），以及快捷鍵與設定同步
-importScripts('/src/shared/settings.js', '/src/shared/i18n.js', '/src/shared/roots.js', '/src/shared/hash.js')
+importScripts('/src/shared/settings.js', '/src/shared/i18n.js', '/src/shared/roots.js', '/src/shared/hash.js', '/src/shared/lines.js', '/src/shared/web-access.js')
 
 // 首次安裝：開啟引導頁（說明如何開啟「允許存取檔案網址」）；更新時不打擾
 chrome.runtime.onInstalled.addListener(({ reason }) => {
   if (reason === 'install') chrome.tabs.create({ url: chrome.runtime.getURL('src/welcome/welcome.html') })
+  syncWebScripts()
 })
+
+/*
+ * ---------- 網頁上的 .md ----------
+ * manifest 的 content script 只處理本機檔案，安裝時不必要求「所有網站」的權限。
+ * 使用者授予網站權限後，以 manifest 中同樣的兩組腳本動態註冊到網頁網址；撤銷權限時移除。
+ * 擴充功能更新後腳本清單可能改變，所以 onInstalled 也重新註冊。
+ */
+let webSync = Promise.resolve()
+/** 依目前的網站權限註冊或移除網頁用的 content script；依序執行，避免同時註冊同一個 id */
+function syncWebScripts() {
+  const run = async () => {
+    const granted = await chrome.permissions.contains({ origins: MarkLens.WEB_ORIGINS })
+    const groups = chrome.runtime.getManifest().content_scripts
+    const ids = groups.map((_, i) => `web-${i}`)
+    const existing = (await chrome.scripting.getRegisteredContentScripts({ ids })).map(s => s.id)
+    if (existing.length) await chrome.scripting.unregisterContentScripts({ ids: existing })
+    if (!granted) return
+    await chrome.scripting.registerContentScripts(
+      groups.map((g, i) => ({
+        id: ids[i],
+        matches: g.matches.map(m => m.replace(/^file:\/\/\//, '*://*/')),
+        js: g.js,
+        css: g.css,
+        runAt: g.run_at,
+      })),
+    )
+  }
+  webSync = webSync.then(run, run)
+  return webSync
+}
+chrome.permissions.onAdded.addListener(syncWebScripts)
+chrome.permissions.onRemoved.addListener(syncWebScripts)
 
 // 跨裝置同步：其他電腦改了設定，寫回這台的 storage.local，已開的分頁照常由 storage.onChanged 套用
 chrome.storage.onChanged.addListener(async (changes, area) => {
@@ -223,7 +256,8 @@ const TASK_LINE_RE = /^((?:[ \t]*>)*[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+\[)([ xX])(
  * @param {{line:number, from:' '|'x', to:' '|'x', hash:string}} msg
  *   from：頁面認為目前的狀態；hash：頁面持有的原文 SHA-256，用來偵測檔案是否已被其他地方修改
  * @returns {{status:'ok'|'no-root'|'permission'|'ambiguous'|'conflict'|'not-utf8'|'unsupported'|'error', text?:string, root?:string, path?:string}}
- *   ambiguous：多個授權資料夾都有這個路徑，且無法從內容判斷是哪一份；path：寫入的檔案（授權資料夾名稱起算）
+ *   no-root：授權資料夾中沒有這個路徑，或同路徑的檔案內容與頁面不同（是別處的同名檔案）
+ *   ambiguous：多個授權資料夾都有內容相同的這個檔案，無法判斷是哪一份；path：寫入的檔案（授權資料夾名稱起算）
  */
 async function toggleTask(msg, sender) {
   const url = (sender.url || '').split('#')[0]
@@ -246,26 +280,24 @@ async function toggleTask(msg, sender) {
   }
   if (!granted.length) return { status: 'permission', root: candidates[0].root.handle.name }
 
-  // 同名的授權資料夾可能不只一個：與頁面實際所在的檔案內容一致的才是同一個檔案
+  // 授權資料夾只以名稱對應到網址路徑，可能對到別處的同名檔案（例如授權 D:\notes，開的是 E:\backup\notes\todo.md）：
+  // 與頁面實際所在的檔案內容一致的才是同一個檔案
   const read = async c => new Uint8Array(await (await c.file.getFile()).arrayBuffer())
-  let found = granted[0]
-  let bytes = await read(found)
-  if (granted.length > 1) {
-    let pageBytes
-    try {
-      pageBytes = new Uint8Array(await (await fetch(url, { cache: 'no-store' })).arrayBuffer())
-    } catch {
-      return { status: 'ambiguous' }
-    }
-    const same = []
-    for (const c of granted) {
-      const b = await read(c)
-      if (sameBytes(b, pageBytes)) same.push([c, b])
-    }
-    // 找不到或有兩份內容完全相同的副本：無法確定是哪一個檔案，不寫入
-    if (same.length !== 1) return { status: 'ambiguous' }
-    ;[found, bytes] = same[0]
+  let pageBytes
+  try {
+    pageBytes = new Uint8Array(await (await fetch(url, { cache: 'no-store' })).arrayBuffer())
+  } catch (err) {
+    return { status: 'error', error: `${err.name}: ${err.message}` }
   }
+  const same = []
+  for (const c of granted) {
+    const b = await read(c)
+    if (sameBytes(b, pageBytes)) same.push([c, b])
+  }
+  if (!same.length) return { status: 'no-root' }
+  // 兩份內容完全相同的副本：無法確定是哪一個檔案，不寫入
+  if (same.length > 1) return { status: 'ambiguous' }
+  const [found, bytes] = same[0]
   const hasBom = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf
   let text
   try {
@@ -277,8 +309,8 @@ async function toggleTask(msg, sender) {
   // 檔案已被其他地方修改（例如編輯器剛存檔）：不寫入，回傳最新內容讓頁面更新
   if ((await MarkLens.sha256(text)) !== msg.hash) return { status: 'conflict', text }
 
-  // 保留每行原本的換行字元（LF / CRLF）
-  const lines = text.split(/(?<=\n)/)
+  // 保留每行原本的換行字元（LF / CRLF / CR）
+  const lines = MarkLens.splitLines(text)
   const line = lines[msg.line]
   const m = line != null && TASK_LINE_RE.exec(line)
   if (!m || m[2].toLowerCase() !== msg.from) return { status: 'conflict', text }

@@ -33,6 +33,10 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
   function staticArticle(article) {
     const clone = article.cloneNode(true)
     for (const el of clone.querySelectorAll(REMOVE)) el.remove()
+    for (const el of clone.querySelectorAll('[data-ml-line]')) {
+      delete el.dataset.mlLine
+      delete el.dataset.mlEnd
+    }
     // 全部展開、顯示被篩選掉的表格列
     for (const el of clone.querySelectorAll('[data-ml-fold]')) {
       el.removeAttribute('hidden')
@@ -63,18 +67,33 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
     }
     for (const th of clone.querySelectorAll('th.ml-sortable')) th.removeAttribute('tabindex')
     // 相對路徑改成絕對路徑，檔案搬到別處後圖片與連結仍有效；頁內錨點維持原樣
+    // 原文的網址可能不合法（例如主機名稱含控制字元），轉換失敗就維持原樣，不中斷匯出
+    const absolute = url => {
+      try {
+        return new URL(url, location.href).href
+      } catch {
+        return url
+      }
+    }
     for (const img of clone.querySelectorAll('img[src], source[src], video[src], audio[src]')) {
-      img.setAttribute('src', new URL(img.getAttribute('src'), location.href).href)
+      img.setAttribute('src', absolute(img.getAttribute('src')))
     }
     for (const a of clone.querySelectorAll('a[href]')) {
       const href = a.getAttribute('href')
-      if (!href.startsWith('#')) a.setAttribute('href', new URL(href, location.href).href)
+      if (!href.startsWith('#')) a.setAttribute('href', absolute(href))
     }
     return clone
   }
 
   function escapeHtml(s) {
     return s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+  }
+
+  /** 部分內容（例如一個章節）整理成靜態 HTML，供複製到剪貼簿 */
+  MarkLens.staticHtml = function (nodes) {
+    const box = document.createElement('article')
+    for (const n of nodes) box.append(n.cloneNode(true))
+    return staticArticle(box).innerHTML
   }
 
   /** 產生匯出用的完整 HTML 字串 */

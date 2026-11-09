@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "__MSG_extName__",
   "short_name": "MarkLens",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "__MSG_extDescription__",
   "default_locale": "en",
   "icons": {
@@ -12,7 +12,11 @@
     "128": "icons/icon128.png"
   },
   "permissions": [
-    "storage"
+    "storage",
+    "scripting"
+  ],
+  "optional_host_permissions": [
+    "*://*/*"
   ],
   "background": {
     "service_worker": "src/background.js"
@@ -28,24 +32,6 @@
   "content_scripts": [
     {
       "matches": [
-        "*://*/*.md",
-        "*://*/*.md?*",
-        "*://*/*.markdown",
-        "*://*/*.markdown?*",
-        "*://*/*.mkd",
-        "*://*/*.mkd?*",
-        "*://*/*.mdx",
-        "*://*/*.mdx?*",
-        "*://*/*.MD",
-        "*://*/*.MD?*",
-        "*://*/*.Markdown",
-        "*://*/*.Markdown?*",
-        "*://*/*.MARKDOWN",
-        "*://*/*.MARKDOWN?*",
-        "*://*/*.MKD",
-        "*://*/*.MKD?*",
-        "*://*/*.MDX",
-        "*://*/*.MDX?*",
         "file:///*.md",
         "file:///*.md?*",
         "file:///*.markdown",
@@ -72,24 +58,6 @@
     },
     {
       "matches": [
-        "*://*/*.md",
-        "*://*/*.md?*",
-        "*://*/*.markdown",
-        "*://*/*.markdown?*",
-        "*://*/*.mkd",
-        "*://*/*.mkd?*",
-        "*://*/*.mdx",
-        "*://*/*.mdx?*",
-        "*://*/*.MD",
-        "*://*/*.MD?*",
-        "*://*/*.Markdown",
-        "*://*/*.Markdown?*",
-        "*://*/*.MARKDOWN",
-        "*://*/*.MARKDOWN?*",
-        "*://*/*.MKD",
-        "*://*/*.MKD?*",
-        "*://*/*.MDX",
-        "*://*/*.MDX?*",
         "file:///*.md",
         "file:///*.md?*",
         "file:///*.markdown",
@@ -119,6 +87,7 @@
         "src/shared/settings.js",
         "src/shared/i18n.js",
         "src/shared/hash.js",
+        "src/shared/lines.js",
         "src/content/util.js",
         "src/content/icons.js",
         "src/content/menu.js",
@@ -131,6 +100,7 @@
         "src/content/export.js",
         "src/content/table.js",
         "src/content/files.js",
+        "src/content/source.js",
         "src/content/toc.js",
         "src/content/main.js"
       ],
@@ -184,5 +154,5 @@
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'none'"
   },
-  "version_name": "1.6.0"
+  "version_name": "1.7.0"
 }

@@ -2,7 +2,7 @@
 // 用法：node test/e2e.mjs（需要 playwright；截圖輸出到 SHOT_DIR，預設為系統暫存目錄）
 import { createRequire } from 'node:module'
 import { createServer } from 'node:http'
-import { readFileSync, mkdtempSync, writeFileSync, copyFileSync, mkdirSync, readdirSync } from 'node:fs'
+import { readFileSync, mkdtempSync, writeFileSync, copyFileSync, mkdirSync, readdirSync, cpSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -35,12 +35,21 @@ const server = createServer((req, res) => {
 }).listen(0)
 const port = server.address().port
 
+// 網站權限是選用權限，測試無法按下 Chrome 的權限對話框：載入一份改成安裝時就授予的副本，其餘檔案與 repo 相同
+const extDir = mkdtempSync(join(tmpdir(), 'ml-ext-'))
+for (const d of ['src', 'vendor', '_locales', 'icons']) cpSync(join(root, d), join(extDir, d), { recursive: true })
+const realManifest = JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8'))
+writeFileSync(
+  join(extDir, 'manifest.json'),
+  JSON.stringify({ ...realManifest, host_permissions: realManifest.optional_host_permissions, optional_host_permissions: undefined }),
+)
+
 const ctx = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'ml-prof-')), {
   headless: true,
   channel: 'chromium', // 新版 headless 才支援擴充功能
   args: [
-    `--disable-extensions-except=${root}`,
-    `--load-extension=${root}`,
+    `--disable-extensions-except=${extDir}`,
+    `--load-extension=${extDir}`,
     '--disable-extensions-file-access-check', // 等同使用者開啟「允許存取檔案網址」
     '--lang=zh-TW', // 介面語言；以下檢查以繁體中文文字為準，英文另有一組檢查
   ],
@@ -98,6 +107,30 @@ try {
     await wp.setViewportSize({ width: 1000, height: 1400 })
     await wp.screenshot({ path: join(shotDir, 'ml-welcome.png'), fullPage: true })
     await wp.close()
+  })
+  await check('網頁上的 .md：manifest 只處理本機檔案、網站權限為選用；授予後以相同腳本註冊到網頁網址', async () => {
+    assert.ok(realManifest.content_scripts.every(c => c.matches.every(m => m.startsWith('file:///'))), '固定注入只限本機檔案')
+    assert.deepEqual(realManifest.optional_host_permissions, ['*://*/*'])
+    assert.equal(realManifest.host_permissions, undefined, '安裝時不要求網站權限')
+    const warnings = await sw.evaluate(m => chrome.management.getPermissionWarningsByManifest(m), JSON.stringify(realManifest))
+    assert.deepEqual(warnings, [], '安裝時沒有權限警告')
+    const regs = () => sw.evaluate(async () => (await chrome.scripting.getRegisteredContentScripts()).sort((a, b) => a.id.localeCompare(b.id)))
+    await until(async () => (await regs()).length === 2)
+    // 同時觸發多次同步（例如安裝與授權事件一起發生）也不會重複註冊或失敗
+    await sw.evaluate(() => Promise.all([syncWebScripts(), syncWebScripts(), syncWebScripts()]))
+    const r = await regs()
+    assert.equal(r.length, 2)
+    realManifest.content_scripts.forEach((c, i) => {
+      assert.deepEqual(r[i].js, c.js)
+      assert.deepEqual(r[i].css || [], c.css || [])
+      assert.equal(r[i].runAt, c.run_at)
+      // Chrome 回傳的比對網址順序與註冊時不同
+      assert.deepEqual([...r[i].matches].sort(), c.matches.map(m => m.replace('file:///', '*://*/')).sort())
+    })
+    const pp = await ctx.newPage()
+    await pp.goto(`chrome-extension://${sw.url().split('/')[2]}/src/popup/popup.html`)
+    await pp.waitForFunction(() => document.querySelector('#web-access').checked)
+    await pp.close()
   })
 
   /* ---------- 渲染 ---------- */
@@ -299,12 +332,12 @@ try {
   /* ---------- 原始文字 ---------- */
   await check('原始文字：工具列可返回', async () => {
     await page.click('.ml-tool-raw')
-    assert.equal(await visible(page, 'pre.ml-source'), true)
+    assert.equal(await visible(page, '.ml-source-view'), true)
     assert.equal(await visible(page, '.ml-body'), false)
     assert.equal(await page.textContent('.ml-tool-raw'), '返回閱讀')
     await page.click('.ml-tool-raw')
     assert.equal(await visible(page, '.ml-body'), true)
-    assert.equal(await visible(page, 'pre.ml-source'), false)
+    assert.equal(await visible(page, '.ml-source-view'), false)
   })
   /* ---------- 無障礙 ---------- */
   await check('無障礙：按鈕都有可念的名稱，不宣告未實作方向鍵的 tree／tablist', async () => {
@@ -357,7 +390,7 @@ try {
   })
   await check('原始文字：快捷鍵 r 來回切換', async () => {
     await page.keyboard.press('r')
-    assert.equal(await visible(page, 'pre.ml-source'), true)
+    assert.equal(await visible(page, '.ml-source-view'), true)
     await page.keyboard.press('r')
     assert.equal(await visible(page, '.ml-body'), true)
   })
@@ -811,6 +844,9 @@ try {
     const path = encodeURI(decodeURIComponent(new URL(localUrl).pathname).replace(/^\/+/, ''))
     assert.equal(href, `vscode://file/${path}:${line}`)
     await ep.close()
+    // 檔名中的 # ? 要編碼，磁碟代號的冒號保留
+    const special = await sw.evaluate(() => MarkLens.editorUrl({ editor: 'vscode' }, 'file:///D:/a%20b/c%23d%3F.md', 3))
+    assert.equal(special, 'vscode://file/D:/a%20b/c%23d%3F.md:3')
     await sw.evaluate(() => MarkLens.saveSettings({ editor: 'custom', editorUrl: 'javascript:alert("{path}")' }))
     const bp = await openDoc()
     assert.equal(await bp.locator('.ml-tool-edit').isVisible(), false, '不合法的網址不顯示按鈕')
@@ -1425,26 +1461,133 @@ try {
     }
   })
 
-  await check('複製 Markdown：整份文件的原文，以及單一章節（到下一個同級標題為止）', async () => {
+  // Windows 的剪貼簿會把 \n 存成 \r\n，讀回時統一換行再比對
+  const clip = pg => pg.evaluate(() => navigator.clipboard.readText()).then(t => t.replace(/\r\n/g, '\n'))
+  async function copyVia(pg, button, item) {
+    await pg.evaluate(() => document.querySelector('.ml-toast')?.classList.remove('show'))
+    await button.click()
+    await pg.click(`.ml-menu-item:has-text("${item}")`)
+    await pg.waitForSelector('.ml-toast.show')
+  }
+  await check('複製：工具列與章節的選單，複製內容附 HTML 格式，複製位置為路徑與行號', async () => {
     await ctx.grantPermissions(['clipboard-read', 'clipboard-write'])
     const cp = await openDoc()
     try {
       await cp.bringToFront()
-      // Windows 的剪貼簿會把 \n 存成 \r\n，讀回時統一換行再比對
-      const read = async () => (await cp.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n')
-      await cp.click('.ml-tool-copy')
-      await cp.waitForSelector('.ml-toast')
-      assert.equal(await read(), readFileSync(localMd, 'utf8'))
+      const src = readFileSync(localMd, 'utf8')
+      await copyVia(cp, cp.locator('.ml-tool-copy'), '複製內容')
+      assert.equal(await clip(cp), src)
+      const html = await cp.evaluate(async () => {
+        const [item] = await navigator.clipboard.read()
+        return (await item.getType('text/html')).text()
+      })
+      assert.ok(html.includes('<h1') && html.includes('任務清單'), 'HTML 含渲染後的內容')
+      assert.ok(!/ml-(fold|anchor|heading-copy|code-bar)|data-ml-line/.test(html), 'HTML 不含閱讀介面元件與行號屬性')
+
+      await copyVia(cp, cp.locator('.ml-tool-copy'), '複製位置')
+      assert.equal(await clip(cp), localMd, '整份文件的位置是檔案路徑')
+
       const heading = cp.locator('.markdown-body h2', { hasText: /^任務清單/ }).first()
       await heading.hover()
-      await heading.locator('.ml-heading-copy').click()
-      await cp.waitForFunction(() => document.querySelector('.ml-toast')?.textContent.includes('Markdown'))
-      const section = await read()
+      await copyVia(cp, heading.locator('.ml-heading-copy'), '複製內容')
+      const section = await clip(cp)
       assert.ok(section.startsWith('## 任務清單\n'), JSON.stringify(section.slice(0, 40)))
       assert.ok(!section.includes('## 寬表格'), '不應包含下一節')
       assert.ok(section.includes('- [ ]'), '應包含任務清單內容')
+
+      const lines = src.split('\n')
+      const from = lines.indexOf('## 任務清單')
+      let to = lines.indexOf('## 寬表格')
+      while (!lines[to - 1].trim()) to--
+      await heading.hover()
+      await copyVia(cp, heading.locator('.ml-heading-copy'), '複製位置')
+      assert.equal(await clip(cp), `${localMd}:${from + 1}-${to} (任務清單)`)
     } finally {
       await cp.close()
+    }
+  })
+  const nestedMd = join(work, 'nested.md')
+  writeFileSync(
+    nestedMd,
+    ['# 巢狀', '', '## A', '', '> ## 引用中的標題', '> 引用內容', '', 'A 的後續段落', '', '[ref]: https://example.com', '', '## B', '', 'B 的內容', ''].join('\n'),
+  )
+  await check('複製：引用中的標題只複製到引用結尾；章節不會被引用中的同級標題截斷，並含連結定義', async () => {
+    const np = await openDoc(pathToFileURL(nestedMd).href)
+    try {
+      await np.bringToFront()
+      const a = np.locator('.markdown-body > h2', { hasText: /^A/ })
+      await a.hover()
+      await copyVia(np, a.locator('.ml-heading-copy'), '複製內容')
+      assert.equal(await clip(np), '## A\n\n> ## 引用中的標題\n> 引用內容\n\nA 的後續段落\n\n[ref]: https://example.com\n')
+      const q = np.locator('blockquote h2')
+      await q.hover()
+      await copyVia(np, q.locator('.ml-heading-copy'), '複製內容')
+      assert.equal(await clip(np), '> ## 引用中的標題\n> 引用內容\n')
+      await q.hover()
+      await copyVia(np, q.locator('.ml-heading-copy'), '複製位置')
+      assert.equal(await clip(np), `${nestedMd}:5-6 (引用中的標題)`)
+    } finally {
+      await np.close()
+    }
+  })
+  await check('複製：選取文字後可複製對應的原文與位置', async () => {
+    const np = await openDoc(pathToFileURL(nestedMd).href)
+    try {
+      await np.bringToFront()
+      // 從引用內容選到「A 的後續段落」，跨兩個區塊
+      const select = (fromSel, toSel, from = 1, to = 2) =>
+        np.evaluate(([f, t, a, b]) => {
+          const r = document.createRange()
+          r.setStart(document.querySelector(f).firstChild, a)
+          r.setEnd(document.querySelector(t).firstChild, b)
+          getSelection().removeAllRanges()
+          getSelection().addRange(r)
+          document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
+        }, [fromSel, toSel, from, to])
+      await select('.markdown-body blockquote p', '.markdown-body > p')
+      await np.waitForSelector('.ml-select-bar:not([hidden])')
+      await np.click('.ml-select-btn:has-text("複製位置")')
+      await np.waitForSelector('.ml-toast.show')
+      assert.equal(await clip(np), `${nestedMd}:6-8`)
+      await select('.markdown-body > p', '.markdown-body > p', 0, 3)
+      await np.waitForSelector('.ml-select-bar:not([hidden])')
+      await np.click('.ml-select-btn:has-text("複製原文")')
+      await np.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent.includes('Markdown'))
+      assert.equal(await clip(np), 'A 的後續段落\n')
+      await np.evaluate(() => getSelection().removeAllRanges())
+      await np.waitForSelector('.ml-select-bar[hidden]', { state: 'attached' })
+    } finally {
+      await np.close()
+    }
+  })
+  await check('原始文字：顯示行號，點行號複製該行位置，選取時只能複製位置', async () => {
+    const np = await openDoc(pathToFileURL(nestedMd).href)
+    try {
+      await np.bringToFront()
+      await np.keyboard.press('r')
+      const view = np.locator('.ml-source-view')
+      assert.equal(await view.locator('.ml-src-line').count(), 14)
+      assert.equal(await view.textContent(), readFileSync(nestedMd, 'utf8'), '畫面上的文字與原文相同，不含行號')
+      await view.locator('.ml-src-line').nth(2).click({ position: { x: 4, y: 4 } })
+      await np.waitForSelector('.ml-toast.show')
+      assert.equal(await clip(np), `${nestedMd}:3`)
+      await np.evaluate(() => {
+        const ls = document.querySelectorAll('.ml-src-line')
+        const r = document.createRange()
+        r.setStart(ls[4].firstChild, 0)
+        r.setEnd(ls[7].firstChild, 3)
+        getSelection().removeAllRanges()
+        getSelection().addRange(r)
+        document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
+      })
+      await np.waitForSelector('.ml-select-bar:not([hidden])')
+      assert.equal(await np.locator('.ml-select-btn:has-text("複製原文")').isVisible(), false)
+      await np.evaluate(() => document.querySelector('.ml-toast')?.classList.remove('show'))
+      await np.click('.ml-select-btn:has-text("複製位置")')
+      await np.waitForSelector('.ml-toast.show')
+      assert.equal(await clip(np), `${nestedMd}:5-8`)
+    } finally {
+      await np.close()
     }
   })
 
@@ -1541,6 +1684,17 @@ try {
     await sp.click('.ml-toolbar button:has-text("全部摺疊")', { timeout: 2000 })
     assert.ok((await inSec(() => Document.prototype.querySelectorAll.call(document, '.ml-folded').length)) > 0)
     await sp.click('.ml-toolbar button:has-text("全部展開")', { timeout: 2000 })
+  })
+  await check('安全性：指向其他主機的 file:// 網址移除，同主機的保留', async () => {
+    const src = id => sp.evaluate(i => Document.prototype.getElementById.call(document, i)?.getAttribute('src'), id)
+    assert.equal(await src('unc-host'), null)
+    assert.equal(await src('unc-slashes'), null)
+    assert.equal(await src('same-host-file'), 'file:///marklens-not-exist/x.png')
+  })
+  await check('匯出 HTML：原文有不合法的網址時仍能匯出，該網址維持原樣', async () => {
+    const { html } = await exportFrom(sp)
+    assert.ok(html.includes('src="http://a\u0001b/x.png"'), '不合法的網址維持原樣')
+    assert.ok(html.includes('本段應正常顯示'), '匯出完整內容')
   })
   await check('安全性：name 屬性無法覆蓋 document 的方法（DOM clobbering）', async () => {
     const r = await inSec(() => [typeof document.getElementById, typeof document.querySelector, typeof document.createElement, String(document.documentElement)])
@@ -1663,16 +1817,20 @@ try {
   /* ---------- 任務勾選寫回 ---------- */
   // 資料夾選擇視窗無法自動化：改用 OPFS（瀏覽器私有檔案系統）裡同名的「work」資料夾當作已授權資料夾，
   // 網址路徑中的 work/ 會對應到它，寫回的結果從 OPFS 讀出驗證。授權視窗本身需手動測試。
+  // 背景程式只寫入內容與頁面所在檔案相同的那一份：每次寫回後以 opfs.mirror() 把 OPFS 的內容同步到實體檔，兩者才會一致
   await sw.evaluate(() => MarkLens.saveSettings({ autoRefresh: 'off' })) // 避免自動更新以實體檔覆蓋 OPFS 的寫回結果
   const tasksSrc = readFileSync(join(root, 'test/fixtures/tasks.md'), 'utf8')
   const crlfSrc = tasksSrc.replace(/\n/g, '\r\n')
+  // 單獨的 \r 也是換行（markdown-it 與舊版 Mac 的換行）：「一」在第 2 行
+  const crSrc = '# CR\r\r- [ ] 一\n- [ ] 二\n'
   const taskDir = join(work, 'work')
   mkdirSync(taskDir)
   writeFileSync(join(taskDir, 'tasks.md'), tasksSrc)
   writeFileSync(join(taskDir, 'tasks-crlf.md'), Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(crlfSrc)]))
+  writeFileSync(join(taskDir, 'cr.md'), crSrc)
   const opfs = {
     async setup() {
-      await sw.evaluate(async ([a, b]) => {
+      await sw.evaluate(async ([a, b, c]) => {
         const rootDir = await navigator.storage.getDirectory()
         await rootDir.removeEntry('work', { recursive: true }).catch(() => {})
         const dir = await rootDir.getDirectoryHandle('work', { create: true })
@@ -1683,9 +1841,18 @@ try {
         }
         await put('tasks.md', a)
         await put('tasks-crlf.md', new Uint8Array([0xef, 0xbb, 0xbf, ...new TextEncoder().encode(b)]))
+        await put('cr.md', c)
         for (const r of await MarkLens.Roots.list()) await MarkLens.Roots.remove(r.id)
         await MarkLens.Roots.add(dir)
-      }, [tasksSrc, crlfSrc])
+      }, [tasksSrc, crlfSrc, crSrc])
+    },
+    /** 把 OPFS 的檔案內容寫回實體檔（模擬寫回的是頁面所在的那個檔案） */
+    async mirror(name = 'tasks.md') {
+      const bytes = await sw.evaluate(async n => {
+        const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('work')
+        return Array.from(new Uint8Array(await (await (await dir.getFileHandle(n)).getFile()).arrayBuffer()))
+      }, name)
+      writeFileSync(join(taskDir, name), Buffer.from(bytes))
     },
     read(name) {
       return sw.evaluate(async n => {
@@ -1718,6 +1885,7 @@ try {
   await check('勾選寫回：寫入正確的行（含 front matter 偏移）', async () => {
     await box('第一項').click()
     await tp.waitForSelector('.ml-toast.show')
+    await opfs.mirror()
     assert.equal(await toast(), '已勾選並存檔復原')
     assert.equal(await box('第一項').isChecked(), true)
     assert.equal((await opfs.read('tasks.md')).text, tasksSrc.replace('- [ ] 第一項', '- [x] 第一項'))
@@ -1725,10 +1893,13 @@ try {
   await check('勾選寫回：引用區塊、有序清單、巢狀清單', async () => {
     await box('引用中的任務').click()
     await tp.waitForFunction(() => document.querySelectorAll('input.ml-task-box:checked').length === 3)
+    await opfs.mirror()
     await box('有序清單任務').click()
     await tp.waitForFunction(() => document.querySelectorAll('input.ml-task-box:checked').length === 4)
+    await opfs.mirror()
     await tp.locator('li li', { hasText: '巢狀任務' }).locator('input').click()
     await tp.waitForFunction(() => document.querySelectorAll('input.ml-task-box:checked').length === 5)
+    await opfs.mirror()
     const t = (await opfs.read('tasks.md')).text
     assert.ok(t.includes('> - [x] 引用中的任務') && t.includes('1. [x] 有序清單任務') && t.includes('  - [x] 巢狀任務'), t)
     assert.ok(t.includes('- [x] 第二項\n'), '巢狀項目不應改到父項目')
@@ -1737,13 +1908,16 @@ try {
   await check('勾選寫回：取消勾選與復原', async () => {
     await box('第二項').click()
     await tp.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent.startsWith('已取消勾選'))
+    await opfs.mirror()
     assert.ok((await opfs.read('tasks.md')).text.includes('- [ ] 第二項'))
     await tp.click('.ml-toast-btn:text("復原")')
     await tp.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent.startsWith('已勾選'))
+    await opfs.mirror()
     assert.ok((await opfs.read('tasks.md')).text.includes('- [x] 第二項'))
   })
   await check('勾選寫回：檔案被其他地方修改時不寫入並重新載入', async () => {
     await opfs.append('tasks.md', '\n- [ ] 編輯器新增的項目\n')
+    await opfs.mirror()
     const before = (await opfs.read('tasks.md')).text
     await box('第一項').click()
     await tp.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent.includes('其他地方修改'))
@@ -1751,6 +1925,7 @@ try {
     assert.equal(await box('編輯器新增的項目').count(), 1)
     await box('編輯器新增的項目').click()
     await tp.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent.startsWith('已勾選'))
+    await opfs.mirror()
     assert.ok((await opfs.read('tasks.md')).text.includes('- [x] 編輯器新增的項目'))
   })
   await check('勾選寫回：保留 CRLF 與 BOM', async () => {
@@ -1760,6 +1935,13 @@ try {
     const r = await opfs.read('tasks-crlf.md')
     assert.equal(r.bom, true)
     assert.equal(r.text.replace(/^\ufeff/, ''), crlfSrc.replace('1. [ ] 有序清單任務', '1. [x] 有序清單任務'))
+    await cp.close()
+  })
+  await check('勾選寫回：單獨的 \\r 換行，寫入點的那一行', async () => {
+    const cp = await openDoc(pathToFileURL(join(taskDir, 'cr.md')).href)
+    await cp.locator('.task-list-item', { hasText: '一' }).locator('input').click()
+    await cp.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent.startsWith('已勾選'))
+    assert.equal((await opfs.read('cr.md')).text, crSrc.replace('- [ ] 一', '- [x] 一'))
     await cp.close()
   })
   await check('勾選寫回：未授權時提示授權', async () => {
@@ -1831,13 +2013,14 @@ try {
       await p4.close()
     }
   })
-  await check('勾選寫回：多個授權資料夾都有這個路徑時，寫入內容與頁面相同的那一份；分不出來就不寫', async () => {
+  await check('勾選寫回：多個授權資料夾都有這個路徑時，寫入內容與頁面相同的那一份；分不出來或只有別處的同名檔案就不寫', async () => {
     // OPFS：<暫存目錄名>/work/tasks.md（與頁面相同）、copy/work/tasks.md（另一份同名檔案）
     // 授權 <暫存目錄名>、<暫存目錄名>/work（巢狀，指向同一個檔案）與 copy/work
     const base = work.split(/[\\/]/).pop()
-    const setup = copySrc =>
+    writeFileSync(join(taskDir, 'tasks.md'), tasksSrc) // 前面的檢查已把勾選結果同步到實體檔
+    const setup = (copySrc, onlyCopy = false) =>
       sw.evaluate(
-        async ([b, a, c]) => {
+        async ([b, a, c, only]) => {
           const top = await navigator.storage.getDirectory()
           for (const n of [b, 'copy']) await top.removeEntry(n, { recursive: true }).catch(() => {})
           const put = async (dir, text) => {
@@ -1851,9 +2034,9 @@ try {
           await put(mine, a)
           await put(other, c)
           for (const r of await MarkLens.Roots.list()) await MarkLens.Roots.remove(r.id)
-          for (const d of [baseDir, mine, other]) await MarkLens.Roots.add(d)
+          for (const d of only ? [other] : [baseDir, mine, other]) await MarkLens.Roots.add(d)
         },
-        [base, tasksSrc, copySrc],
+        [base, tasksSrc, copySrc, onlyCopy],
       )
     const readOpfs = path =>
       sw.evaluate(async p => {
@@ -1880,6 +2063,13 @@ try {
       await p6.close()
       assert.equal(await readOpfs([base, 'work', 'tasks.md']), tasksSrc)
       assert.equal(await readOpfs(['copy', 'work', 'tasks.md']), tasksSrc)
+      // 只授權了別處的同名檔案（copy/work），內容與頁面不同：不寫入，頁面也不換成那份的內容
+      await setup(other, true)
+      const p7 = await openDoc(pathToFileURL(join(taskDir, 'tasks.md')).href)
+      await click(p7, '此檔案所在的資料夾尚未授權')
+      assert.equal(await p7.locator('.task-list-item', { hasText: '另一份檔案' }).count(), 0, '頁面維持原內容')
+      await p7.close()
+      assert.equal(await readOpfs(['copy', 'work', 'tasks.md']), other, '別處的同名檔案不動')
     } finally {
       // 回到前一項檢查之後的狀態：沒有授權資料夾
       await sw.evaluate(async () => {
@@ -1919,7 +2109,8 @@ try {
     assert.ok(ms < 100, `比對花了 ${Math.round(ms)}ms`)
   })
   await check('勾選寫回過程沒有 JS 錯誤', async () => {
-    assert.deepEqual(errors.filter(e => !e.includes('ERR_FILE_NOT_FOUND') && !e.includes('404')), [])
+    const left = errors.filter(e => !e.includes('ERR_FILE_NOT_FOUND') && !e.includes('404'))
+    assert.deepEqual(left, [], left.join(' | '))
   })
 
   /* ---------- 介面多語系 ---------- */
@@ -1996,7 +2187,7 @@ try {
     const enCtx = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'ml-prof-en-')), {
       headless: true,
       channel: 'chromium',
-      args: [`--disable-extensions-except=${root}`, `--load-extension=${root}`, '--disable-extensions-file-access-check', '--lang=en-US'],
+      args: [`--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`, '--disable-extensions-file-access-check', '--lang=en-US'],
     })
     try {
       const enSw = enCtx.serviceWorkers()[0] || (await enCtx.waitForEvent('serviceworker'))

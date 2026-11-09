@@ -75,6 +75,9 @@
   "toolRawTitle": {
     "message": "Toggle source (r)"
   },
+  "rawLineTitle": {
+    "message": "Click a line number to copy its location"
+  },
   "toolBack": {
     "message": "Back to reading"
   },
@@ -97,13 +100,37 @@
     "message": "Unfold all (])"
   },
   "toolCopyMd": {
-    "message": "Copy Markdown"
+    "message": "Copy"
   },
   "toolCopyMdTitle": {
-    "message": "Copy the document's Markdown source, ready to paste into an AI chat"
+    "message": "Copy the whole document's content, or its file location"
   },
   "headingCopy": {
-    "message": "Copy this section's Markdown"
+    "message": "Copy this section"
+  },
+  "copyMenu": {
+    "message": "Copy"
+  },
+  "copyContent": {
+    "message": "Copy content (Markdown)"
+  },
+  "copyLocation": {
+    "message": "Copy location (path and lines)"
+  },
+  "locationCopied": {
+    "message": "Copied $1"
+  },
+  "locationUnknown": {
+    "message": "Can't map the selection to lines in the source"
+  },
+  "selectBar": {
+    "message": "Copy the selection"
+  },
+  "selectCopySource": {
+    "message": "Copy source"
+  },
+  "selectCopyLocation": {
+    "message": "Copy location"
   },
   "mdCopied": {
     "message": "Markdown copied"
@@ -583,7 +610,7 @@
     "message": "Open a Markdown file"
   },
   "step2Text": {
-    "message": "Drag any <code>.md</code> file into a Chrome window, or type its path in the address bar (for example <code>D:\\Projects\\README.md</code>). Plain-text <code>.md</code> pages on the web are picked up too."
+    "message": "Drag any <code>.md</code> file into a Chrome window, or type its path in the address bar (for example <code>D:\\Projects\\README.md</code>). To read <code>.md</code> files on websites, turn on the option below."
   },
   "step2Tip": {
     "message": "Tip: pin MarkLens to the toolbar (puzzle icon → pin). Its button opens theme, font and layout settings."
@@ -619,7 +646,7 @@
     "message": "<b>Check off tasks</b>: click <code>- [ ]</code> in a local file to save it (you'll authorize the folder the first time)"
   },
   "featDiagrams": {
-    "message": "<b>Diagrams and math</b>: <code>```mermaid</code> blocks and <code>$$…$$</code> formulas in local files are drawn automatically"
+    "message": "<b>Diagrams and math</b>: <code>```mermaid</code> blocks and <code>$$…$$</code> formulas are drawn automatically"
   },
   "featReload": {
     "message": "<b>Live reload</b>: save in your editor and the page updates within a second, keeping scroll position and folds"
@@ -692,6 +719,12 @@
   },
   "paletteContrast": {
     "message": "High contrast"
+  },
+  "optWebAccess": {
+    "message": "Also open .md files on websites"
+  },
+  "optWebAccessNote": {
+    "message": "Chrome will ask to read and change your data on all websites. MarkLens still runs only on addresses that end in .md, .markdown, .mkd or .mdx. Reload tabs that are already open."
   },
   "optSync": {
     "message": "Sync settings to my other computers"

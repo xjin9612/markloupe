@@ -75,6 +75,9 @@
   "toolRawTitle": {
     "message": "切換原始文字（r）"
   },
+  "rawLineTitle": {
+    "message": "點行號複製該行的位置"
+  },
   "toolBack": {
     "message": "返回閱讀"
   },
@@ -97,13 +100,37 @@
     "message": "全部展開（]）"
   },
   "toolCopyMd": {
-    "message": "複製 Markdown"
+    "message": "複製"
   },
   "toolCopyMdTitle": {
-    "message": "複製整份文件的 Markdown 原文，可直接貼給 AI"
+    "message": "複製整份文件的內容，或檔案位置"
   },
   "headingCopy": {
-    "message": "複製這一節的 Markdown"
+    "message": "複製這一節"
+  },
+  "copyMenu": {
+    "message": "複製"
+  },
+  "copyContent": {
+    "message": "複製內容（Markdown）"
+  },
+  "copyLocation": {
+    "message": "複製位置（路徑與行號）"
+  },
+  "locationCopied": {
+    "message": "已複製 $1"
+  },
+  "locationUnknown": {
+    "message": "選取的內容無法對應到原文的行號"
+  },
+  "selectBar": {
+    "message": "複製選取的內容"
+  },
+  "selectCopySource": {
+    "message": "複製原文"
+  },
+  "selectCopyLocation": {
+    "message": "複製位置"
   },
   "mdCopied": {
     "message": "已複製 Markdown"
@@ -583,7 +610,7 @@
     "message": "打開一份 Markdown"
   },
   "step2Text": {
-    "message": "把任一 <code>.md</code> 檔拖進 Chrome 視窗，或在網址列輸入它的路徑（例如 <code>D:\\Projects\\README.md</code>）。網路上的 <code>.md</code> 純文字頁面也會自動接管。"
+    "message": "把任一 <code>.md</code> 檔拖進 Chrome 視窗，或在網址列輸入它的路徑（例如 <code>D:\\Projects\\README.md</code>）。要閱讀網路上的 <code>.md</code>，請開啟下方選項。"
   },
   "step2Tip": {
     "message": "建議把 MarkLens 釘選在工具列：按右上角拼圖圖示 → MarkLens 旁的圖釘。點圖示可以調整主題、字體與預設版面。"
@@ -619,7 +646,7 @@
     "message": "<b>勾選任務</b>：本機檔案的 <code>- [ ]</code> 可直接點擊存回原檔（第一次會請你授權資料夾）"
   },
   "featDiagrams": {
-    "message": "<b>圖表與公式</b>：本機檔案的 <code>```mermaid</code> 區塊與 <code>$$…$$</code> 數學式自動繪製"
+    "message": "<b>圖表與公式</b>：<code>```mermaid</code> 區塊與 <code>$$…$$</code> 數學式自動繪製"
   },
   "featReload": {
     "message": "<b>自動更新</b>：用編輯器存檔後，畫面約一秒內更新，保留捲動位置與摺疊"
@@ -692,6 +719,12 @@
   },
   "paletteContrast": {
     "message": "高對比"
+  },
+  "optWebAccess": {
+    "message": "也在網頁上的 .md 檔案啟用"
+  },
+  "optWebAccessNote": {
+    "message": "Chrome 會詢問是否允許讀取及變更所有網站上的資料。MarkLens 仍只在網址以 .md、.markdown、.mkd 或 .mdx 結尾時執行。已開啟的分頁要重新整理。"
   },
   "optSync": {
     "message": "同步設定到我的其他電腦"
