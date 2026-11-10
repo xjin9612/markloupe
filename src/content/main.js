@@ -72,6 +72,9 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
       this.raw = raw
       this.rawExact = exact
       this.taskBusy = false
+      this.emptySince = 0 // 自動更新開始讀到空檔案的時間；0 表示沒有
+      this.liveWrites = new Map() // 本分頁還沒寫完的全域外觀設定：鍵 → 寫入數
+      this.liveEpoch = 0 // 套用設定通知的次數；讀取期間有變動，讀到的值就可能比通知舊
       this.md = MarkLens.createMarkdown()
       this.tables = []
       this.refreshTimer = null
@@ -114,10 +117,6 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
         this.onScroll()
       })
 
-      // 程式碼區塊中英對齊（非同步，字型加入後瀏覽器會自動重排）
-      MarkLens.alignCodeFont().then(info => {
-        if (info) root.dataset.mlCodeFont = JSON.stringify(info)
-      })
       this.render(this.raw)
       this.applyLive()
       this.applyView()
@@ -145,7 +144,12 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
         if (!c) return
         const next = { ...MarkLens.DEFAULTS, ...c.newValue }
         if (!next.enabled) return location.reload()
-        for (const k of MarkLens.LIVE_KEYS) this.settings[k] = next[k]
+        for (const k of MarkLens.LIVE_KEYS) {
+          // 本分頁還有這個鍵沒寫完時，通知帶的是較舊的值
+          if (this.liveWrites.get(k)) continue
+          this.settings[k] = next[k]
+        }
+        this.liveEpoch++
         this.applyLive()
       })
       chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
@@ -372,6 +376,7 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
 
     /** 自動更新時重新渲染，保留捲動位置、摺疊狀態與表格狀態 */
     update(src) {
+      this.emptySince = 0
       const y = scrollY
       const folded = Array.from(this.article.querySelectorAll(':scope > .ml-folded'), el => el.id)
       const tableStates = this.tables.map(t => t.getState())
@@ -421,6 +426,13 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
         setTool(this.themeBtn, icon, t('toolTheme', t(name)))
       }
       if (this.fontBtn) setTool(this.fontBtn, 'text-size', t('toolFontSize', MarkLens.fontPercent(s.fontSize)))
+      if (s.fontSize !== this.alignedFontSize) {
+        this.alignedFontSize = s.fontSize
+        // 程式碼區塊中英對齊（非同步，字型換好後瀏覽器會自動重排）；程式碼字級是 content.css 的內文 .85 倍
+        MarkLens.alignCodeFont(s.fontSize * 0.85).then(info => {
+          if (info) document.documentElement.dataset.mlCodeFont = JSON.stringify(info)
+        })
+      }
       return this.article ? MarkLens.rethemeMermaid(this.article) : Promise.resolve()
     }
 
@@ -445,24 +457,46 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
       this.applyView()
     }
 
-    /** 主題是全域設定：寫入後由 storage.onChanged 同步套用到所有分頁（含本分頁） */
-    setTheme(theme) {
-      if (!MarkLens.alive()) return this.onOrphaned()
-      MarkLens.saveSettings({ theme }).catch(() => {})
+    /** 全域外觀設定（LIVE_KEYS）：本分頁立即套用，寫入後由 storage.onChanged 同步到其他分頁 */
+    saveLive(patch) {
+      Object.assign(this.settings, patch)
+      this.applyLive()
+      const keys = Object.keys(patch)
+      for (const k of keys) this.liveWrites.set(k, (this.liveWrites.get(k) || 0) + 1)
+      MarkLens.saveSettings(patch)
+        .catch(() => {})
+        .finally(() => {
+          for (const k of keys) this.liveWrites.set(k, this.liveWrites.get(k) - 1)
+          this.syncLive(keys)
+        })
     }
 
-    /** 字體大小同主題，是全域設定：所有分頁一起縮放 */
+    /** 寫入期間略過的通知可能來自其他頁面：這些鍵都寫完後，改以儲存的值為準 */
+    async syncLive(keys) {
+      if (keys.some(k => this.liveWrites.get(k)) || !MarkLens.alive()) return
+      const epoch = this.liveEpoch
+      const stored = await MarkLens.loadSettings().catch(() => null)
+      if (epoch !== this.liveEpoch) return
+      const changed = stored && keys.filter(k => !this.liveWrites.get(k) && stored[k] !== this.settings[k])
+      if (!changed?.length) return
+      for (const k of changed) this.settings[k] = stored[k]
+      this.applyLive()
+    }
+
+    setTheme(theme) {
+      if (!MarkLens.alive()) return this.onOrphaned()
+      this.saveLive({ theme })
+    }
+
     setFontSize(px) {
       if (!MarkLens.alive()) return this.onOrphaned()
       const fontSize = Math.min(MarkLens.FONT_MAX, Math.max(MarkLens.FONT_MIN, Math.round(px)))
       if (fontSize === this.settings.fontSize) return
       // 以目前閱讀位置為錨點：縮放後頁面高度改變，捲回同一個比例的位置
       const ratio = scrollY / Math.max(1, document.documentElement.scrollHeight)
-      this.settings.fontSize = fontSize
-      this.applyLive()
+      this.saveLive({ fontSize })
       scrollTo(0, ratio * document.documentElement.scrollHeight)
       this.onScroll()
-      MarkLens.saveSettings({ fontSize }).catch(() => {})
     }
 
     stepFont(dir) {
@@ -832,7 +866,8 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
           MarkLens.toast(t('taskPermission', res.root), [{ label: t('goConfirm'), fn: openGrant }], 8000)
           break
         case 'conflict':
-          this.update(res.text)
+          // 讀到空檔案可能是編輯器寫入中途：不重繪，交給自動更新等內容穩定
+          if (res.text !== '' || this.raw === '') this.update(res.text)
           MarkLens.toast(t('taskConflict'))
           break
         case 'not-utf8':
@@ -871,13 +906,42 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
       const tick = async () => {
         if (!MarkLens.alive()) return this.onOrphaned()
         if (!document.hidden) {
-          const src = await MarkLens.fetchSource({ ifChanged: true })
-          if (src !== MarkLens.UNCHANGED && src != null && src !== this.raw) this.update(src)
+          let src = await MarkLens.fetchSource({ ifChanged: true })
+          // 背景程式記住空內容後只回傳 UNCHANGED：仍在等空內容持續時，視為又讀到空的
+          if (src === MarkLens.UNCHANGED) src = this.emptySince ? '' : this.raw
+          else if (typeof src === 'string' && src !== this.raw && location.protocol === 'file:') src = await settledSource(src)
+          if (typeof src !== 'string') {
+            // 讀取失敗：維持目前畫面
+          } else if (src === '' && this.raw !== '') {
+            // 編輯器先清空再寫入：空內容持續 2 秒才套用，期間保留目前畫面
+            this.emptySince ||= Date.now()
+            if (Date.now() - this.emptySince >= 2000) {
+              this.emptySince = 0
+              this.update('')
+            }
+          } else {
+            this.emptySince = 0
+            if (src !== this.raw) this.update(src)
+          }
         }
         this.refreshTimer = setTimeout(tick, Math.max(300, this.settings.refreshInterval))
       }
       this.refreshTimer = setTimeout(tick, this.settings.refreshInterval)
     }
+  }
+
+  /**
+   * 本機檔案寫入中途可能讀到寫到一半的內容：每隔 100ms 再讀，內容不再變動才採用。
+   * 最多再讀 5 次，之後採用最後讀到的內容；再讀失敗時採用目前的內容，背景程式已記住它，之後只會回傳 UNCHANGED
+   */
+  async function settledSource(src) {
+    for (let i = 0; i < 5; i++) {
+      await new Promise(r => setTimeout(r, 100))
+      const again = await MarkLens.fetchSource({ ifChanged: true })
+      if (again === MarkLens.UNCHANGED || again === src || again == null) break
+      src = again
+    }
+    return src
   }
 
   /** 不接管這一頁：取消 content.css 載入期間對原始文字的隱藏，並立刻結束換頁轉場 */

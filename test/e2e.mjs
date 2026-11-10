@@ -1,6 +1,7 @@
 // 端對端測試：以 Chromium 載入未封裝擴充功能，開啟 file:// 與 http:// 的 Markdown 檢查行為
 // 用法：node test/e2e.mjs（需要 playwright；截圖輸出到 SHOT_DIR，預設為系統暫存目錄）
 import { createRequire } from 'node:module'
+import { execFileSync } from 'node:child_process'
 import { createServer } from 'node:http'
 import { readFileSync, mkdtempSync, writeFileSync, copyFileSync, mkdirSync, readdirSync, cpSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -44,6 +45,25 @@ writeFileSync(
   JSON.stringify({ ...realManifest, host_permissions: realManifest.optional_host_permissions, optional_host_permissions: undefined }),
 )
 
+/**
+ * macOS 的 Chromium 不理會 --lang，介面語言取自 AppleLanguages 偏好設定。
+ * 只寫測試用 Chromium 的偏好設定網域，不動系統設定；設定在下一次啟動瀏覽器時生效。lang 為 null 時刪除
+ */
+function setMacLanguage(lang) {
+  if (process.platform !== 'darwin') return
+  const info = join(dirname(dirname(chromium.executablePath())), 'Info')
+  const id = execFileSync('defaults', ['read', info, 'CFBundleIdentifier'], { encoding: 'utf8' }).trim()
+  if (lang) execFileSync('defaults', ['write', id, 'AppleLanguages', '-array', lang])
+  else {
+    try {
+      execFileSync('defaults', ['delete', id, 'AppleLanguages'], { stdio: 'ignore' })
+    } catch {
+      // 沒有這個設定時 defaults delete 的結束碼不是 0
+    }
+  }
+}
+setMacLanguage('zh-TW')
+
 const ctx = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'ml-prof-')), {
   headless: true,
   channel: 'chromium', // 新版 headless 才支援擴充功能
@@ -67,22 +87,31 @@ async function check(name, fn) {
     await fn()
     results.push(`✔ ${name}`)
   } catch (e) {
-    results.push(`✘ ${name}\n    ${e.message.split('\n').slice(0, 3).join('\n    ')}`)
+    results.push(`✘ ${name}\n    ${e.message.split('\n').slice(0, 8).join('\n    ')}`)
   }
 }
 
 const errors = []
-async function openDoc(url = localUrl) {
+async function openDoc(url = localUrl, timeout = 5000) {
   const page = await ctx.newPage()
   page.on('pageerror', e => errors.push(e.message))
   page.on('console', m => m.type() === 'error' && errors.push(m.text()))
   await page.goto(url)
-  await page.waitForSelector('#ml-root .markdown-body h1', { timeout: 5000 })
+  try {
+    await page.waitForSelector('#ml-root .markdown-body h1', { timeout })
+  } catch (e) {
+    // 沒有接管時附上頁面類型與開頭，才分得出是擴充功能沒執行還是瀏覽器給了不同的頁面
+    const state = await page.evaluate(() => `${document.contentType} ${document.documentElement.outerHTML.slice(0, 200)}`).catch(() => '')
+    throw new Error(`${e.message}\n${url}\n${state}`)
+  }
   // 關閉轉場動畫：檢查結果不必等動畫跑完，也不受背景分頁不跑動畫影響
   await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; }' })
   return page
 }
-/** 等到條件成立（輪詢；用在無法以頁面事件等待的地方，例如背景程式裡的設定值） */
+/**
+ * 等到條件成立（從 Node 端輪詢）：用在背景程式的設定值、背景分頁與 sandbox CSP 的頁面。
+ * 後兩者的 waitForFunction 不會輪詢：背景分頁暫停 requestAnimationFrame，sandbox CSP 的頁面不執行輪詢
+ */
 async function until(fn, ms = 3000) {
   const end = Date.now() + ms
   for (;;) {
@@ -95,7 +124,8 @@ const visible = (page, sel) => page.locator(sel).first().isVisible()
 
 try {
   const sw = ctx.serviceWorkers()[0] || (await ctx.waitForEvent('serviceworker'))
-  const page = await openDoc()
+  // macOS 的 CI 上，第一份文件常超過 5 秒才渲染完成
+  const page = await openDoc(localUrl, 30000)
 
   /* ---------- 首次安裝引導頁 ---------- */
   await check('首次安裝自動開啟引導頁，並顯示檔案存取狀態', async () => {
@@ -327,6 +357,37 @@ try {
     const w2 = (await th(4).boundingBox()).width
     assert.ok(Math.abs(w2 - width) < 2, `${width} → ${w2}`)
     await page.fill('.ml-table-filter', '')
+  })
+
+  await check('自動更新讀到寫入中途的空檔案時保留畫面，寫完後更新，表格狀態保留', async () => {
+    // 寫入新內容後的前 3 次讀取回傳空內容：等同編輯器清空檔案後，隔了超過一次自動更新才寫入
+    await sw.evaluate(() => {
+      const orig = self.fetch
+      self.mlEmptyReads = 0
+      self.fetch = async (url, opts) => {
+        const res = await orig(url, opts)
+        if (!String(url).endsWith('/sample.md') || self.mlEmptyReads >= 3) return res
+        if (!(await res.clone().text()).includes('寫入中途的標題')) return res
+        self.mlEmptyReads++
+        return new Response('')
+      }
+      self.mlRestoreFetch = () => (self.fetch = orig)
+    })
+    try {
+      await page.evaluate(() => {
+        window.mlTitles = []
+        new MutationObserver(() => window.mlTitles.push(document.title)).observe(document.head, { childList: true, characterData: true, subtree: true })
+      })
+      writeFileSync(localMd, readFileSync(fixture, 'utf8').replace('# MarkLens 功能測試', '# 寫入中途的標題'))
+      await page.waitForFunction(() => document.title === '寫入中途的標題', null, { timeout: 8000 })
+      assert.equal(await sw.evaluate(() => self.mlEmptyReads), 3, '空內容應在寫入後被讀到')
+      // 空白文件沒有 H1，標題會退回檔名
+      const titles = await page.evaluate(() => window.mlTitles)
+      assert.ok(!titles.includes('sample.md'), `不應先顯示空白文件：${titles.join(' → ')}`)
+      assert.equal(await th(3).getAttribute('aria-sort'), 'ascending')
+    } finally {
+      await sw.evaluate(() => self.mlRestoreFetch())
+    }
   })
 
   /* ---------- 原始文字 ---------- */
@@ -636,7 +697,7 @@ try {
   })
   await check('主題即時同步所有分頁；版面設定不推送', async () => {
     await sw.evaluate(() => MarkLens.saveSettings({ theme: 'dark', textWidth: 960, tocHidden: true }))
-    await page2.waitForFunction(() => document.documentElement.dataset.mlTheme === 'dark')
+    await until(() => page2.evaluate(() => document.documentElement.dataset.mlTheme === 'dark'))
     await page.waitForFunction(() => document.documentElement.dataset.mlTheme === 'dark')
     assert.equal(await page2.textContent('.ml-tool-width'), '寬度：1200')
     assert.equal(await visible(page2, '.ml-toc'), true)
@@ -672,7 +733,7 @@ try {
       assert.equal(await page.textContent('.ml-tool-font'), '字級：125%')
       for (let i = 0; i < 20 && (await fontSize()) !== 20; i++) await page.waitForTimeout(50)
       assert.equal(await fontSize(), 20)
-      await page2.waitForFunction(() => document.querySelector('.ml-tool-font').textContent === '字級：125%')
+      await until(() => page2.evaluate(() => document.querySelector('.ml-tool-font').textContent === '字級：125%'))
       assert.equal((await sizes(page2)).pre, '17px', '其他分頁同步縮放')
       // 快捷鍵：+ 與 = 放大一級，- 縮小一級，0 重設
       await page.keyboard.press('=')
@@ -711,7 +772,7 @@ try {
     await sw.evaluate(tid => onCommand('cycle-theme', { id: tid }), id)
     try {
       assert.equal((await sw.evaluate(() => MarkLens.loadSettings())).theme, 'light')
-      await page2.waitForFunction(() => document.documentElement.dataset.mlTheme === 'light')
+      await until(() => page2.evaluate(() => document.documentElement.dataset.mlTheme === 'light'))
     } finally {
       await sw.evaluate(() => MarkLens.saveSettings({ theme: 'auto' }))
     }
@@ -838,12 +899,15 @@ try {
     const ep = await openDoc()
     await ep.click('.ml-toc-list a:text("程式碼")')
     await ep.waitForFunction(() => document.querySelector('.ml-toc-list li.active')?.textContent === '程式碼')
+    const before = errors.length
     await ep.click('.ml-tool-edit')
     const href = await ep.getAttribute('.ml-tool-edit', 'data-ml-href')
     const line = readFileSync(localMd, 'utf8').split('\n').findIndex(l => l === '## 程式碼') + 1
     const path = encodeURI(decodeURIComponent(new URL(localUrl).pathname).replace(/^\/+/, ''))
     assert.equal(href, `vscode://file/${path}:${line}`)
     await ep.close()
+    // 沒有安裝 VS Code 的 Windows 會記一筆 scheme 沒有註冊處理程式的錯誤；Linux 不會
+    errors.splice(before, Infinity, ...errors.slice(before).filter(e => !e.includes('does not have a registered handler')))
     // 檔名中的 # ? 要編碼，磁碟代號的冒號保留
     const special = await sw.evaluate(() => MarkLens.editorUrl({ editor: 'vscode' }, 'file:///D:/a%20b/c%23d%3F.md', 3))
     assert.equal(special, 'vscode://file/D:/a%20b/c%23d%3F.md:3')
@@ -1155,6 +1219,36 @@ try {
     await mp.waitForFunction(() => document.querySelector('.ml-mermaid').dataset.mlMermaidTheme === 'dark')
     await sw.evaluate(t => MarkLens.saveSettings({ theme: t }), before)
   })
+  await check('連按 d 與 =：每一次都切換一級，畫面不會被前一次寫入的通知蓋回去', async () => {
+    const before = await sw.evaluate(() => MarkLens.loadSettings())
+    try {
+      await sw.evaluate(() => MarkLens.saveSettings({ theme: 'auto', fontSize: 16 }))
+      await mp.waitForFunction(
+        () => document.querySelector('.ml-tool-theme').textContent.includes('自動') && document.querySelector('.ml-tool-font').textContent === '字級：100%',
+      )
+      // 同一個工作內連按：每次寫入的通知一定晚於下一次按鍵
+      await mp.evaluate(() => {
+        window.mlSeen = []
+        const record = () => window.mlSeen.push(`${document.querySelector('.ml-tool-theme').textContent}｜${document.querySelector('.ml-tool-font').textContent}`)
+        new MutationObserver(record).observe(document.querySelector('.ml-toolbar'), { subtree: true, childList: true, characterData: true })
+        for (const key of ['d', 'd', '=', '=']) document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+      })
+      const font = await sw.evaluate(() => MarkLens.stepFontSize(MarkLens.stepFontSize(16, 1), 1))
+      const label = `字級：${await sw.evaluate(px => MarkLens.fontPercent(px), font)}`
+      await until(async () => {
+        const s = await sw.evaluate(() => MarkLens.loadSettings())
+        return s.theme === 'dark' && s.fontSize === font
+      })
+      // 通知依寫入順序送達：背景程式再寫一個哨兵值，頁面套用它時，前面的通知都已處理
+      await sw.evaluate(() => MarkLens.saveSettings({ lineHeight: 1.71 }))
+      await until(() => mp.evaluate(() => document.documentElement.style.getPropertyValue('--ml-line-height') === '1.71'))
+      // 四次按鍵在同一個工作內，觀察者只看到最後的畫面；之後的通知不能讓它變動
+      const seen = (await mp.evaluate(() => window.mlSeen)).filter((v, i, all) => v !== all[i - 1])
+      assert.deepEqual(seen, [`主題：深色｜${label}`])
+    } finally {
+      await sw.evaluate(s => MarkLens.saveSettings({ theme: s.theme, fontSize: s.fontSize, lineHeight: s.lineHeight }), before)
+    }
+  })
   await check('Mermaid：自動更新時沿用已繪製的圖，不閃爍', async () => {
     writeFileSync(localMermaid, readFileSync(mermaidFixture, 'utf8') + '\n自動更新後的段落\n')
     const pending = await mp.waitForFunction(
@@ -1410,7 +1504,7 @@ try {
             fonts: [...document.fonts].filter(f => f.family.startsWith('KaTeX_Main')).map(f => f.status),
           }))
         try {
-          await hp.waitForFunction(() => document.querySelectorAll('.katex-display').length === 2, null, { timeout: 10000 })
+          await until(() => hp.evaluate(() => document.querySelectorAll('.katex-display').length === 2), 10000)
           // 主動載入字型並等完成；載入失敗（被擋）時回傳空陣列
           const loaded = await hp.evaluate(() => document.fonts.load('16px KaTeX_Main').then(f => f.length))
           assert.ok(loaded > 0, 'KaTeX_Main 字型載入失敗')
@@ -2184,11 +2278,13 @@ try {
     }
   })
   await check('英文介面：工具列、popup 與引導頁顯示英文', async () => {
+    setMacLanguage('en-US')
     const enCtx = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'ml-prof-en-')), {
       headless: true,
       channel: 'chromium',
       args: [`--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`, '--disable-extensions-file-access-check', '--lang=en-US'],
     })
+    setMacLanguage('zh-TW')
     try {
       const enSw = enCtx.serviceWorkers()[0] || (await enCtx.waitForEvent('serviceworker'))
       const ep = await enCtx.newPage()
@@ -2232,6 +2328,7 @@ try {
   console.log(results.join('\n'))
   await ctx.close()
   server.close()
+  setMacLanguage(null)
 }
 const failed = results.filter(r => r.startsWith('✘')).length
 const skipped = results.filter(r => r.startsWith('－')).length
