@@ -26,7 +26,36 @@ const mermaidFixture = join(root, 'test/fixtures/mermaid.md')
 const localMermaid = join(work, 'mermaid.md')
 copyFileSync(mermaidFixture, localMermaid)
 
+// 匯出內嵌圖片用：1×1 的 PNG，與放在本機的圖片資料夾
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+const imgDir = join(work, 'export', 'img')
+mkdirSync(imgDir, { recursive: true })
+writeFileSync(join(imgDir, 'pic.png'), PNG)
+writeFileSync(join(imgDir, 'fake.png'), '這不是圖片')
+
 const server = createServer((req, res) => {
+  // /img/big.png 不送 Content-Length，本文超過單張上限
+  if (req.url === '/img/big.png') {
+    res.writeHead(200, { 'content-type': 'image/png' })
+    res.write(PNG)
+    for (let i = 0; i < 11; i++) res.write(Buffer.alloc(1024 * 1024))
+    return res.end()
+  }
+  // 導向另一個來源（另一個 port）的本機服務
+  if (req.url === '/img/to-other-origin.png') {
+    res.writeHead(302, { location: `http://127.0.0.1:${otherPort}/x.png` })
+    return res.end()
+  }
+  // /img/cors.png 允許任何網站跨站讀取，/img/nocors.png 不允許
+  if (req.url.startsWith('/img/')) {
+    res.writeHead(200, { 'content-type': 'image/png', ...(req.url === '/img/cors.png' && { 'access-control-allow-origin': '*' }) })
+    return res.end(PNG)
+  }
+  // 網路上的文件引用本機圖片：匯出時不能內嵌
+  if (req.url === '/docs/local-image.md') {
+    res.writeHead(200, { 'content-type': 'text/markdown; charset=utf-8' })
+    return res.end(`# 網路文件\n\n![本機](${pathToFileURL(join(imgDir, 'pic.png')).href})\n\n![網路](/img/cors.png)\n`)
+  }
   const headers = { 'content-type': 'text/markdown; charset=utf-8' }
   // /strict/…：仿 raw.githubusercontent.com 的 CSP（不允許任何外部資源，且頁面在沙箱中）
   if (req.url.startsWith('/strict/')) headers['content-security-policy'] = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
@@ -35,6 +64,11 @@ const server = createServer((req, res) => {
   res.end(readFileSync(name ? join(root, `test/fixtures/${name}.md`) : fixture))
 }).listen(0)
 const port = server.address().port
+const otherServer = createServer((_req, res) => {
+  res.writeHead(200, { 'content-type': 'image/png' })
+  res.end(PNG)
+}).listen(0)
+const otherPort = otherServer.address().port
 
 // 網站權限是選用權限，測試無法按下 Chrome 的權限對話框：載入一份改成安裝時就授予的副本，其餘檔案與 repo 相同
 const extDir = mkdtempSync(join(tmpdir(), 'ml-ext-'))
@@ -110,7 +144,7 @@ async function openDoc(url = localUrl, timeout = 5000) {
 }
 /**
  * 等到條件成立（從 Node 端輪詢）：用在背景程式的設定值、背景分頁與 sandbox CSP 的頁面。
- * 後兩者的 waitForFunction 不會輪詢：背景分頁暫停 requestAnimationFrame，sandbox CSP 的頁面不執行輪詢
+ * 後兩者不用 waitForFunction／waitForSelector：sandbox CSP 的頁面不執行輪詢；背景分頁在 macOS 的 CI 上曾等到逾時
  */
 async function until(fn, ms = 3000) {
   const end = Date.now() + ms
@@ -119,6 +153,12 @@ async function until(fn, ms = 3000) {
     if (Date.now() > end) throw new Error(`逾時：${fn}`)
     await new Promise(r => setTimeout(r, 50))
   }
+}
+/** 等頁面上的條件成立；用於長駐、可能在背景的分頁。頁面重新整理途中 evaluate 失敗，視為尚未成立 */
+async function pageUntil(p, fn, ms = 30000) {
+  await until(() => p.evaluate(fn).catch(() => false), ms).catch(() => {
+    throw new Error(`逾時 ${ms}ms：${fn}`)
+  })
 }
 const visible = (page, sel) => page.locator(sel).first().isVisible()
 
@@ -201,7 +241,7 @@ try {
     assert.equal(await page.textContent('.ml-code-lang'), 'js')
   })
   await check('程式碼區塊中英對齊（框線字元表格每列等寬）', async () => {
-    await page.waitForFunction(() => document.documentElement.dataset.mlCodeFont)
+    await pageUntil(page, () => document.documentElement.dataset.mlCodeFont)
     const info = JSON.parse(await page.evaluate(() => document.documentElement.dataset.mlCodeFont))
     const widths = await page.$eval('.ml-code code.language-text', code => {
       const node = code.firstChild
@@ -350,7 +390,7 @@ try {
   await check('自動更新後保留表格排序、欄寬、篩選', async () => {
     const width = (await th(4).boundingBox()).width
     writeFileSync(localMd, readFileSync(fixture, 'utf8').replace('# MarkLens 功能測試', '# 已更新的標題'))
-    await page.waitForFunction(() => document.title === '已更新的標題', null, { timeout: 4000 })
+    await pageUntil(page, () => document.title === '已更新的標題', 4000)
     assert.equal(await th(3).getAttribute('aria-sort'), 'ascending')
     assert.equal(await page.inputValue('.ml-table-filter'), '櫻')
     assert.equal(await page.locator('.ml-table').first().locator('tbody tr:not([hidden])').count(), 1)
@@ -379,7 +419,7 @@ try {
         new MutationObserver(() => window.mlTitles.push(document.title)).observe(document.head, { childList: true, characterData: true, subtree: true })
       })
       writeFileSync(localMd, readFileSync(fixture, 'utf8').replace('# MarkLens 功能測試', '# 寫入中途的標題'))
-      await page.waitForFunction(() => document.title === '寫入中途的標題', null, { timeout: 8000 })
+      await pageUntil(page, () => document.title === '寫入中途的標題', 8000)
       assert.equal(await sw.evaluate(() => self.mlEmptyReads), 3, '空內容應在寫入後被讀到')
       // 空白文件沒有 H1，標題會退回檔名
       const titles = await page.evaluate(() => window.mlTitles)
@@ -639,7 +679,7 @@ try {
   })
   await check('分頁狀態重新整理後保留', async () => {
     await page.reload()
-    await page.waitForSelector('#ml-root .markdown-body h1')
+    await pageUntil(page, () => !!document.querySelector('#ml-root .markdown-body h1')?.checkVisibility())
     assert.equal(await visible(page, '.ml-toc'), false)
     await page.keyboard.press('t')
     assert.equal(await visible(page, '.ml-toc'), true)
@@ -652,7 +692,7 @@ try {
     assert.equal((await sw.evaluate(() => MarkLens.loadSettings())).textWidth, 1200, '全域預設值不應改變')
     await page.keyboard.press('w')
     assert.equal(await page.textContent('.ml-tool-width'), '寬度：滿版')
-    await page.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent === '寬度：滿版')
+    await pageUntil(page, () => document.querySelector('.ml-toast.show')?.textContent === '寬度：滿版')
   })
   await check('寬度選單：列出全部選項、目前值打勾，鍵盤可操作，Esc 與點外面都會關閉', async () => {
     const btn = page.locator('.ml-tool-width')
@@ -697,8 +737,8 @@ try {
   })
   await check('主題即時同步所有分頁；版面設定不推送', async () => {
     await sw.evaluate(() => MarkLens.saveSettings({ theme: 'dark', textWidth: 960, tocHidden: true }))
-    await until(() => page2.evaluate(() => document.documentElement.dataset.mlTheme === 'dark'))
-    await page.waitForFunction(() => document.documentElement.dataset.mlTheme === 'dark')
+    await pageUntil(page2, () => document.documentElement.dataset.mlTheme === 'dark', 3000)
+    await pageUntil(page, () => document.documentElement.dataset.mlTheme === 'dark')
     assert.equal(await page2.textContent('.ml-tool-width'), '寬度：1200')
     assert.equal(await visible(page2, '.ml-toc'), true)
   })
@@ -733,12 +773,12 @@ try {
       assert.equal(await page.textContent('.ml-tool-font'), '字級：125%')
       for (let i = 0; i < 20 && (await fontSize()) !== 20; i++) await page.waitForTimeout(50)
       assert.equal(await fontSize(), 20)
-      await until(() => page2.evaluate(() => document.querySelector('.ml-tool-font').textContent === '字級：125%'))
+      await pageUntil(page2, () => document.querySelector('.ml-tool-font').textContent === '字級：125%', 3000)
       assert.equal((await sizes(page2)).pre, '17px', '其他分頁同步縮放')
       // 快捷鍵：+ 與 = 放大一級，- 縮小一級，0 重設
       await page.keyboard.press('=')
       assert.equal(await page.textContent('.ml-tool-font'), '字級：150%')
-      await page.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent === '字級：150%')
+      await pageUntil(page, () => document.querySelector('.ml-toast.show')?.textContent === '字級：150%')
       await page.keyboard.press('-')
       await page.keyboard.press('-')
       assert.equal(await page.textContent('.ml-tool-font'), '字級：113%')
@@ -749,7 +789,7 @@ try {
       assert.equal(await fontSize(), 16)
       // popup 設定的自訂大小（不在預設選項中）列在最後並打勾
       await sw.evaluate(() => MarkLens.saveSettings({ fontSize: 17 }))
-      await page.waitForFunction(() => document.querySelector('.ml-tool-font').textContent === '字級：106%')
+      await pageUntil(page, () => document.querySelector('.ml-tool-font').textContent === '字級：106%')
       await btn.click()
       const last = await page.$$eval('.ml-menu [role="menuitemradio"]', els => els.map(e => [e.textContent, e.getAttribute('aria-checked')]).at(-1))
       assert.deepEqual(last, ['自訂：17 px', 'true'])
@@ -765,14 +805,14 @@ try {
     const id = await sw.evaluate(async () => (await chrome.tabs.query({ active: true, currentWindow: true }))[0].id)
     const raw = p => p.evaluate(() => document.documentElement.classList.contains('ml-raw'))
     await sw.evaluate(tid => onCommand('toggle-raw', { id: tid }), id)
-    await page.waitForFunction(() => document.documentElement.classList.contains('ml-raw'))
+    await pageUntil(page, () => document.documentElement.classList.contains('ml-raw'))
     assert.equal(await raw(page2), false, '其他分頁不受影響')
     await sw.evaluate(tid => onCommand('toggle-raw', { id: tid }), id)
-    await page.waitForFunction(() => !document.documentElement.classList.contains('ml-raw'))
+    await pageUntil(page, () => !document.documentElement.classList.contains('ml-raw'))
     await sw.evaluate(tid => onCommand('cycle-theme', { id: tid }), id)
     try {
       assert.equal((await sw.evaluate(() => MarkLens.loadSettings())).theme, 'light')
-      await until(() => page2.evaluate(() => document.documentElement.dataset.mlTheme === 'light'))
+      await pageUntil(page2, () => document.documentElement.dataset.mlTheme === 'light', 3000)
     } finally {
       await sw.evaluate(() => MarkLens.saveSettings({ theme: 'auto' }))
     }
@@ -1241,7 +1281,7 @@ try {
       })
       // 通知依寫入順序送達：背景程式再寫一個哨兵值，頁面套用它時，前面的通知都已處理
       await sw.evaluate(() => MarkLens.saveSettings({ lineHeight: 1.71 }))
-      await until(() => mp.evaluate(() => document.documentElement.style.getPropertyValue('--ml-line-height') === '1.71'))
+      await pageUntil(mp, () => document.documentElement.style.getPropertyValue('--ml-line-height') === '1.71', 3000)
       // 四次按鍵在同一個工作內，觀察者只看到最後的畫面；之後的通知不能讓它變動
       const seen = (await mp.evaluate(() => window.mlSeen)).filter((v, i, all) => v !== all[i - 1])
       assert.deepEqual(seen, [`主題：深色｜${label}`])
@@ -1340,9 +1380,10 @@ try {
   await mt.screenshot({ path: join(shotDir, 'ml-math.png'), fullPage: true })
 
   /* ---------- 匯出 HTML ---------- */
-  /** 按工具列的匯出，回傳下載的 HTML 內容與存檔路徑 */
-  async function exportFrom(pg) {
-    const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('.ml-tool-export')])
+  /** 按工具列的匯出並選擇模式，回傳下載的 HTML 內容與存檔路徑 */
+  async function exportFrom(pg, mode = '圖片保留連結') {
+    await pg.click('.ml-tool-export')
+    const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click(`.ml-menu-item:has-text("${mode}")`)])
     const file = join(work, `export-${Date.now()}-${dl.suggestedFilename()}`)
     await dl.saveAs(file)
     return { name: dl.suggestedFilename(), file, html: readFileSync(file, 'utf8') }
@@ -1380,6 +1421,145 @@ try {
     assert.deepEqual(xerr, [])
     await xp.close()
   })
+  /** 匯出檔中 alt 為指定文字的圖片網址 */
+  const imgSrc = (html, alt) => html.match(new RegExp(`<img[^>]*alt="${alt}"[^>]*>`))?.[0].match(/src="([^"]*)"/)?.[1]
+  await check('匯出 HTML：單一檔內嵌本機與網路圖片，讀不到或不是圖片的維持原網址並提示張數', async () => {
+    const md = join(work, 'export', 'images.md')
+    writeFileSync(
+      md,
+      [
+        '# 圖片匯出',
+        '![本機](img/pic.png)',
+        '![本機重複](img/pic.png)',
+        `![允許跨站](http://127.0.0.1:${port}/img/cors.png)`,
+        `![不允許跨站](http://127.0.0.1:${port}/img/nocors.png)`,
+        '![不存在](img/missing.png)',
+        '![不是圖片](img/fake.png)',
+      ].join('\n\n'),
+    )
+    const ip = await openDoc(pathToFileURL(md).href)
+    try {
+      const { html, file } = await exportFrom(ip, '單一檔（內嵌圖片）')
+      // 測試環境已授予網站權限：不允許跨站讀取的網路圖片也能由背景程式讀到
+      for (const alt of ['本機', '本機重複', '允許跨站', '不允許跨站']) assert.ok(imgSrc(html, alt)?.startsWith('data:image/png;base64,'), `${alt} 應內嵌`)
+      // 單一檔不帶出本機路徑：沒有內嵌的本機圖片維持原文的相對路徑
+      assert.equal(imgSrc(html, '不存在'), 'img/missing.png')
+      assert.equal(imgSrc(html, '不是圖片'), 'img/fake.png')
+      assert.ok(html.includes('<html class='), '沒有 front matter 的 lang 時不輸出 lang')
+      assert.equal(await ip.locator('.ml-toast.show').textContent(), '已匯出 images.html；2 張圖片無法內嵌，保留原網址')
+      const xp = await ctx.newPage()
+      await xp.goto(pathToFileURL(file).href)
+      assert.equal(await xp.$eval('img[alt="本機"]', img => img.naturalWidth), 1, '匯出檔的內嵌圖片應能顯示')
+      await xp.close()
+      // 保留連結：圖片一律是絕對網址
+      const linked = (await exportFrom(ip)).html
+      assert.equal(imgSrc(linked, '本機'), pathToFileURL(join(imgDir, 'pic.png')).href)
+      assert.ok(!linked.includes('data:image/png'), '保留連結時不應內嵌圖片')
+    } finally {
+      await ip.close()
+    }
+  })
+  /** 匯出檔中文字為指定內容的連結網址 */
+  const linkHref = (html, text) => html.match(new RegExp(`<a[^>]*\\shref="([^"]*)"[^>]*>${text}</a>`))?.[1]
+  await check('匯出 HTML：單一檔的本機連結保留相對路徑並改成 .html，不帶出本機路徑；保留連結時改成絕對網址', async () => {
+    const md = join(work, 'export', 'links.md')
+    const src = [
+      '---',
+      'lang: "zh-TW"',
+      '---',
+      '# 第一節',
+      '[總覽](seo-aeo-總覽.md#第一節)',
+      '[參照][ref]',
+      '[子資料夾](docs/x.md)',
+      '[其他檔案](img/pic.png)',
+      '[網站](https://example.com/a.md)',
+      '[頁內](#第一節)',
+      '<a href="總覽.md">原文中文</a> <a href="%E7%B8%BD.md">原文編碼</a> <a href="file:///ml-測試/x.md">原文本機網址</a>',
+      '<video src="clip.mp4" poster="poster.png" controls></video>',
+      '<img src="img/pic.png" srcset="img/pic.png 2x" alt="多尺寸">',
+      '<picture><source srcset="img/pic.png"><img src="img/missing.png" alt="picture"></picture>',
+      '[ref]: other.MARKDOWN?v=1#x',
+    ].join('\n\n')
+    writeFileSync(md, src)
+    const lp = await openDoc(pathToFileURL(md).href)
+    try {
+      assert.equal(await lp.$eval('.markdown-body', el => el.lang), 'zh-TW', '閱讀頁套用 front matter 的 lang')
+      const { html } = await exportFrom(lp, '單一檔（內嵌圖片）')
+      assert.ok(html.includes('<html lang="zh-TW" class='), '匯出檔的 lang')
+      // Markdown 語法的連結由 markdown-it 編碼；原文 HTML 的網址照原文
+      assert.equal(linkHref(html, '總覽'), encodeURI('seo-aeo-總覽.html#第一節'))
+      assert.equal(linkHref(html, '參照'), 'other.html?v=1#x')
+      assert.equal(linkHref(html, '子資料夾'), 'docs/x.html')
+      assert.equal(linkHref(html, '其他檔案'), 'img/pic.png')
+      assert.equal(linkHref(html, '網站'), 'https://example.com/a.md')
+      assert.ok(linkHref(html, '頁內')?.startsWith('#'), '頁內錨點')
+      assert.equal(linkHref(html, '原文中文'), '總覽.html')
+      assert.equal(linkHref(html, '原文編碼'), '%E7%B8%BD.html')
+      assert.equal(linkHref(html, '原文本機網址'), 'file:///ml-測試/x.md', '原文自己寫的 file: 網址照原文保留')
+      const video = html.match(/<video[^>]*>/)?.[0] || ''
+      assert.ok(video.includes('src="clip.mp4"') && video.includes('poster="poster.png"'), `影片：${video}`)
+      assert.ok(imgSrc(html, '多尺寸')?.startsWith('data:image/png;base64,'), '有 srcset 的圖片應內嵌')
+      assert.equal(imgSrc(html, 'picture'), 'img/missing.png')
+      // sanitizer 不允許 srcset；開放時要一併改寫，否則單一檔會帶出本機路徑
+      assert.ok(!/\ssrcset=/.test(html), '不應含 srcset')
+      // 匯出器不產生 file: 網址：出現的都要是原文寫的。比對前兩邊都解碼，同一個網址可能寫成編碼或未編碼
+      const decode = s => {
+        try {
+          return decodeURI(s)
+        } catch {
+          return s
+        }
+      }
+      const files = [...html.matchAll(/(?:href|src|poster)="(file:[^"]*)"/g)].map(m => m[1])
+      for (const u of files) assert.ok(decode(src).includes(decode(u)), `匯出器產生了 file: 網址：${u}`)
+      assert.equal(files.length, 1, `file: 網址：${files}`)
+
+      const linked = (await exportFrom(lp)).html
+      assert.match(linkHref(linked, '總覽'), /^file:.*\.md#/)
+      assert.match(linked.match(/<video[^>]*>/)?.[0] || '', /poster="file:/)
+      assert.equal(linkHref(linked, '網站'), 'https://example.com/a.md')
+    } finally {
+      await lp.close()
+    }
+  })
+  await check('front matter 的 lang：去掉引號與行尾註解後套用到閱讀頁', async () => {
+    const lang = join(work, 'export', 'lang.md')
+    writeFileSync(lang, "---\ntitle: x\nlang: 'en' # 註解\n---\n\n# x\n")
+    const gp = await openDoc(pathToFileURL(lang).href)
+    try {
+      assert.equal(await gp.$eval('.markdown-body', el => el.lang), 'en', '單引號與行尾註解')
+    } finally {
+      await gp.close()
+    }
+  })
+  await check('匯出 HTML：網路上的文件不能把本機圖片內嵌進匯出檔', async () => {
+    const wp = await openDoc(`http://127.0.0.1:${port}/docs/local-image.md`)
+    try {
+      const { html } = await exportFrom(wp, '單一檔（內嵌圖片）')
+      assert.ok(imgSrc(html, '網路')?.startsWith('data:image/png;base64,'), '網路圖片應內嵌')
+      // 渲染時已移除網路文件中的 file:// 圖片；背景程式的拒絕由下面直接驗證
+      assert.ok(!imgSrc(html, '本機')?.startsWith('data:'), '本機圖片不應內嵌')
+      // 背景程式的規則：網路上的文件不能讀 file:// 與內網圖片，同源除外；本機文件不受限
+      const read = (url, from) => sw.evaluate(([u, f]) => HANDLERS['read-image']({ url: u }, { url: f }).then(r => r.reason || r.status), [url, from])
+      const web = `http://127.0.0.1:${port}/docs/local-image.md`
+      const other = 'https://example.com/a.md'
+      const fileDoc = pathToFileURL(join(work, 'export', 'images.md')).href
+      const cors = `http://127.0.0.1:${port}/img/cors.png`
+      assert.equal(await read(pathToFileURL(join(imgDir, 'pic.png')).href, web), 'not-allowed', '網路文件讀 file://')
+      for (const u of ['http://192.168.0.1/x.png', 'http://10.1.2.3/x.png', 'http://2130706433/x.png', 'http://localhost/x.png', 'http://localhost./x.png', 'http://[::1]/x.png', 'http://[::ffff:7f00:1]/x.png', 'http://intranet/x.png', 'http://printer.local./x.png', cors]) {
+        assert.equal(await read(u, other), 'not-allowed', `網路文件讀內網圖片：${u}`)
+      }
+      assert.equal(await read(cors, web), 'ok', '與文件同源')
+      assert.equal(await read(`http://127.0.0.1:${otherPort}/x.png`, fileDoc), 'ok', '本機文件可讀另一個來源')
+      assert.equal(await read(`http://127.0.0.1:${port}/img/to-other-origin.png`, web), 'not-allowed', '重新導向到其他來源的本機服務')
+      assert.equal(await read('http://10.0.0.1/x.png', ''), 'not-allowed', '來源網址無效')
+      assert.equal(await read(cors, fileDoc), 'ok', '本機文件')
+      assert.equal(await read(`http://127.0.0.1:${port}/img/big.png`, fileDoc), 'too-large', '沒有 Content-Length 也要擋下超過上限的圖片')
+      assert.equal(await read('http://127.0.0.1:1/x.png', fileDoc), 'unreachable', '連不上時不應誤報為缺網站權限')
+    } finally {
+      await wp.close()
+    }
+  })
   await check('列印樣式：摺疊的段落照樣印出，工具列、側邊欄與摺疊按鈕不印', async () => {
     await page.bringToFront()
     await page.click('.ml-toolbar button:has-text("全部摺疊")')
@@ -1403,9 +1583,9 @@ try {
     const color = () => page.$eval('.markdown-body h1', el => getComputedStyle(el).color)
     try {
       await sw.evaluate(() => MarkLens.saveSettings({ customCss: '.markdown-body h1 { color: rgb(1, 2, 3) }' }))
-      await page.waitForFunction(() => getComputedStyle(document.querySelector('.markdown-body h1')).color === 'rgb(1, 2, 3)')
+      await pageUntil(page, () => getComputedStyle(document.querySelector('.markdown-body h1')).color === 'rgb(1, 2, 3)')
       await sw.evaluate(() => MarkLens.saveSettings({ customCss: '.markdown-body h1 { color: rgb(4, 5, 6) } </style><b id="ml-injected">x</b>' }))
-      await page.waitForFunction(() => getComputedStyle(document.querySelector('.markdown-body h1')).color === 'rgb(4, 5, 6)')
+      await pageUntil(page, () => getComputedStyle(document.querySelector('.markdown-body h1')).color === 'rgb(4, 5, 6)')
       const { html, file } = await exportFrom(page)
       assert.ok(html.includes('color: rgb(4, 5, 6)'), '匯出檔含自訂 CSS')
       const xp = await ctx.newPage()
@@ -1414,7 +1594,7 @@ try {
       assert.equal(await xp.$eval('.markdown-body h1', el => getComputedStyle(el).color), 'rgb(4, 5, 6)', '匯出檔套用自訂 CSS')
       await xp.close()
       await sw.evaluate(() => MarkLens.saveSettings({ customCss: '' }))
-      await page.waitForFunction(() => getComputedStyle(document.querySelector('.markdown-body h1')).color !== 'rgb(4, 5, 6)')
+      await pageUntil(page, () => getComputedStyle(document.querySelector('.markdown-body h1')).color !== 'rgb(4, 5, 6)')
       assert.notEqual(await color(), 'rgb(4, 5, 6)')
     } finally {
       await sw.evaluate(() => MarkLens.saveSettings({ customCss: '' }))
@@ -1504,7 +1684,7 @@ try {
             fonts: [...document.fonts].filter(f => f.family.startsWith('KaTeX_Main')).map(f => f.status),
           }))
         try {
-          await until(() => hp.evaluate(() => document.querySelectorAll('.katex-display').length === 2), 10000)
+          await pageUntil(hp, () => document.querySelectorAll('.katex-display').length === 2, 10000)
           // 主動載入字型並等完成；載入失敗（被擋）時回傳空陣列
           const loaded = await hp.evaluate(() => document.fonts.load('16px KaTeX_Main').then(f => f.length))
           assert.ok(loaded > 0, 'KaTeX_Main 字型載入失敗')
@@ -1850,7 +2030,7 @@ try {
       await sw.evaluate(() => MarkLens.saveSettings({ enabled: true }))
     }
     // 停用／啟用會重新整理所有已開啟的分頁：等主要分頁重新渲染，後面的檢查才能繼續用
-    await page.waitForSelector('#ml-root .markdown-body h1', { timeout: 5000 })
+    await pageUntil(page, () => !!document.querySelector('#ml-root .markdown-body h1')?.checkVisibility(), 10000)
     await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; }' })
   })
 
@@ -2315,7 +2495,7 @@ try {
     await page.mouse.wheel(0, 400)
     writeFileSync(localMd, readFileSync(fixture, 'utf8') + '\n\n重新載入後的修改\n')
     // 重新載入當下若有一個讀檔請求還在等背景程式回應，要等它失敗後下一輪才發現失聯，所以多給一點時間
-    await page.waitForSelector('.ml-orphan', { timeout: 8000 })
+    await pageUntil(page, () => !!document.querySelector('.ml-orphan')?.checkVisibility(), 8000)
     await page.waitForTimeout(800)
     assert.deepEqual(errors.slice(before), [])
     const wrap = page.locator('.ml-table').first()
@@ -2328,6 +2508,7 @@ try {
   console.log(results.join('\n'))
   await ctx.close()
   server.close()
+  otherServer.close()
   setMacLanguage(null)
 }
 const failed = results.filter(r => r.startsWith('✘')).length

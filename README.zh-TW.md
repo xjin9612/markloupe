@@ -66,7 +66,11 @@ MarkLens 支援 Windows、macOS、Linux 上的 Chrome 與 Edge。
 
 ### 列印、PDF 與匯出 HTML
 
-「列印／PDF」以淺色印出整份文件，所有段落都會展開。頁邊只印頁碼。「匯出 HTML」把目前的畫面存成單一檔案。
+「列印／PDF」以淺色印出整份文件，所有段落都會展開。頁邊只印頁碼。「匯出 HTML」把目前的畫面存成 HTML 檔。選「單一檔」會內嵌圖片，分享時只要給一個檔案。選「圖片保留連結」，檔案比較小。
+
+選「單一檔」時，指向本機檔案的連結保留相對路徑，連到 `.md` 的連結改成 `.html`。把連到的文件也匯出到同一個資料夾，匯出檔之間就能互相連結。標題錨點只在都由 MarkLens 匯出的檔案之間對得上。選「圖片保留連結」時，本機連結改成 `file://` 絕對網址，只在你自己的電腦上有效。
+
+在 front matter 寫 `lang`（例如 `lang: zh-TW`），可以設定閱讀頁與匯出檔的文件語言。
 
 ## 完整功能
 
@@ -86,7 +90,7 @@ MarkLens 支援 Windows、macOS、Linux 上的 Chrome 與 Edge。
 
 **Markdown**
 - CommonMark 與 GitHub Flavored Markdown：表格、任務清單、腳註、自動連結
-- GitHub 提示框（`> [!NOTE]`）、`==螢光標記==`、Emoji 短碼（`:tada:`）、可收合的 front matter
+- GitHub 提示框（`> [!NOTE]`）、`==螢光標記==`、Emoji 短碼（`:tada:`）、可收合的 front matter（其中的 `lang` 設定文件語言）
 - 文件網站的容器區塊（`::: tip`、`::: warning`、`::: details`、Docusaurus 的 `:::note`）與定義清單
 - 程式碼語法高亮，附語言標籤、複製按鈕與換行切換
 - KaTeX 數學公式（`$…$`、`$$…$$`、`` $`…`$ ``、` ```math `），網頁上也能繪製
@@ -109,7 +113,7 @@ MarkLens 支援 Windows、macOS、Linux 上的 Chrome 與 Edge。
 
 **分享**
 - 列印或存成 PDF：段落全部展開，頁邊只印頁碼
-- 匯出單一 HTML 檔：樣式、圖表與公式字型內嵌，不含任何程式碼
+- 匯出 HTML 檔：樣式、圖表與公式字型內嵌，不含任何程式碼。選「單一檔」時圖片也會內嵌。網站上的圖片，要該網站允許，或開啟了「也在網頁上的 .md 檔案啟用」，才能內嵌。讀不到的圖片保留原網址，並提示張數
 - 「複製」選單有兩種模式：「複製內容」複製 Markdown 原文並附上 HTML 格式，貼到支援格式的程式時保留格式；「複製位置」複製路徑與行號，例如 Windows 的 `D:\notes\report.md:142-168 (成因說明)`、macOS 的 `/Users/you/notes/report.md:142-168 (成因說明)`，方便請 AI 讀取指定段落
 - 工具列的「複製」作用於整份文件，標題旁的複製按鈕只作用於那一節
 - 選取文字後可複製對應的 Markdown 原文或位置
