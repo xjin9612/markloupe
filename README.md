@@ -1,14 +1,14 @@
 <p align="center">
-  <img src="icons/icon.svg" width="96" height="96" alt="MarkLens">
+  <img src="icons/icon.svg" width="96" height="96" alt="Markloupe">
 </p>
 
-<h1 align="center">MarkLens</h1>
+<h1 align="center">Markloupe</h1>
 
 <p align="center"><strong>A Markdown reader for Chrome and Edge, with tables you can actually use.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/xjin9612/marklens/releases/latest"><img src="https://img.shields.io/github/v/release/xjin9612/marklens" alt="Latest release"></a>
-  <a href="https://github.com/xjin9612/marklens/actions/workflows/ci.yml"><img src="https://github.com/xjin9612/marklens/actions/workflows/ci.yml/badge.svg" alt="Tests"></a>
+  <a href="https://github.com/xjin9612/markloupe/releases/latest"><img src="https://img.shields.io/github/v/release/xjin9612/markloupe" alt="Latest release"></a>
+  <a href="https://github.com/xjin9612/markloupe/actions/workflows/ci.yml"><img src="https://github.com/xjin9612/markloupe/actions/workflows/ci.yml/badge.svg" alt="Tests"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
   <a href="PRIVACY.md"><img src="https://img.shields.io/badge/data%20collected-none-brightgreen" alt="No data collected"></a>
 </p>
@@ -21,15 +21,28 @@ Open any `.md` file, on your computer or on the web. Read it with an outline and
 
 ## Install
 
-MarkLens works in Chrome and Edge on Windows, macOS and Linux.
+Markloupe works in Chrome and Edge on Windows, macOS and Linux.
 
-1. Download `marklens-vX.Y.Z.zip` from the [latest release](https://github.com/xjin9612/marklens/releases/latest) and unzip it.
+<a href="https://chromewebstore.google.com/detail/cahlhjjfdphafmpeeocdchlhblcidcnj"><img src="https://img.shields.io/badge/Chrome_Web_Store-Add_to_Chrome-4285F4?logo=googlechrome&logoColor=white" alt="Available in the Chrome Web Store" height="28"></a>
+
+1. Open [Markloupe in the Chrome Web Store](https://chromewebstore.google.com/detail/cahlhjjfdphafmpeeocdchlhblcidcnj) and click **Add to Chrome**. In Edge, click **Get extension**, then **Allow extensions from other stores** if Edge asks.
+2. A welcome page opens. For files on your computer, follow it to turn on **Allow access to file URLs**.
+3. To read `.md` files on websites, turn on **Also open .md files on websites** on the welcome page or in the popup.
+
+Then drag any `.md` file into the browser, or open a `.md` link on the web. The store updates Markloupe automatically. See the [changelog](CHANGELOG.md) for what's new.
+
+<details>
+<summary>Install from a release zip instead</summary>
+
+1. Download `markloupe-vX.Y.Z.zip` from the [latest release](https://github.com/xjin9612/markloupe/releases/latest) and unzip it.
 2. Open `chrome://extensions` (Edge: `edge://extensions`) and turn on **Developer mode**.
-3. Click **Load unpacked** and select the unzipped `marklens-vX.Y.Z` folder.
+3. Click **Load unpacked** and select the unzipped `markloupe-vX.Y.Z` folder.
 4. A welcome page opens. For files on your computer, follow it to turn on **Allow access to file URLs**.
 5. To read `.md` files on websites, turn on **Also open .md files on websites** on the welcome page or in the popup.
 
-Then drag any `.md` file into the browser, or open a `.md` link on the web. To upgrade, replace the folder with the new release. Then click the reload icon on the extensions page. See the [changelog](CHANGELOG.md) for what's new.
+To upgrade, replace the folder with the new release. Then click the reload icon on the extensions page.
+
+</details>
 
 ## Highlights
 
@@ -42,7 +55,7 @@ Then drag any `.md` file into the browser, or open a `.md` link on the web. To u
 
 ### Check off tasks in your files
 
-Click a task checkbox in a local `.md` file. MarkLens saves `[ ]` / `[x]` straight back to the file, and changes only that line. Undo from the notification. If the file changed elsewhere, MarkLens refuses to write.
+Click a task checkbox in a local `.md` file. Markloupe saves `[ ]` / `[x]` straight back to the file, and changes only that line. Undo from the notification. If the file changed elsewhere, Markloupe refuses to write.
 
 ![Checking two tasks; the editor on the right shows the file change](docs/screenshots/tasks.gif)
 
@@ -64,18 +77,26 @@ The sidebar outline highlights the section you're reading. Fold any section, or 
 
 ![Dark theme with a Mermaid flowchart, a formula and a box-drawing table](docs/screenshots/en/4-dark-mermaid.png)
 
-### Print, PDF and HTML export
+### Colors
 
-**Print / PDF** prints the whole document in light colors, with every section expanded. The margins show only a page number. **Export HTML** saves what you see as an HTML file. **Single file** embeds the images, so the file works on its own when you share it. **Link to images** keeps the file small.
+Six palettes work with both the light and dark themes: GitHub, sepia, high contrast, soft green, graphite and custom. With *Custom*, you pick the background, text and accent colors, and Markloupe works out the rest.
 
-In a **Single file** export, links to local files keep their relative paths, and links to `.md` files point to `.html`. Export the linked documents into the same folder, and the links work between the exported files. Heading anchors match only between files that MarkLens exported. **Link to images** turns local links into absolute `file://` addresses, which work only on your computer.
+![The same document in the six palettes](docs/screenshots/en/5-palettes.png)
+
+### Print, PDF, HTML and Word export
+
+**Print / PDF** prints the whole document in light colors, with every section expanded. The margins show only a page number. **Export** saves what you see as an HTML file or a Word document. **Single file** embeds the images, so the file works on its own when you share it. **Link to images** keeps the file small.
+
+In a **Single file** export, links to local files keep their relative paths, and links to `.md` files point to `.html`. Export the linked documents into the same folder, and the links work between the exported files. Heading anchors match only between files that Markloupe exported. **Link to images** turns local links into absolute `file://` addresses, which work only on your computer.
+
+**Word document** turns headings, lists, tables, code, images and diagrams into Word's own styles, and formulas into Word equations you can edit, so you can change the font of the whole document in one place. Choose the fonts, size and paper in the popup → **Word export**. With *By document language*, Chinese text uses Microsoft JhengHei (Traditional) or Microsoft YaHei (Simplified), Japanese uses Yu Gothic and Korean uses Malgun Gothic. Footnotes become Word footnotes, and the front matter `title`, `author` and `date` go at the top and into the document properties. Fonts aren't embedded; if the reader's computer lacks one, Word substitutes a similar font.
 
 Add `lang` to the front matter (for example `lang: zh-TW`) to set the document language for the reader and the exported file.
 
 ## All features
 
 **Reading**
-- Sidebar outline that highlights the section you're reading, with heading search (`/`), word count and reading time
+- Sidebar outline that highlights the section you're reading, with heading search (`/`), word count, reading time and how many tasks each section has done (3/8)
 - Fold any section, or fold and unfold everything at once; Ctrl+F still finds text in folded sections
 - Live reload for local files that keeps your scroll position, folds and table state
 - Remembers where you stopped reading each file
@@ -86,14 +107,14 @@ Add `lang` to the front matter (for example `lang: zh-TW`) to set the document l
 - Drag to resize columns (double-click the handle to fit), click headers to sort (a third click restores the original order)
 - Filter rows (tables with 5+ rows), wrap toggle, fullscreen with a sticky header
 - Tables wider than the text column scroll sideways, with a shadow on the side that has more
-- Copy as tab-separated text that pastes into a spreadsheet
+- Copy as tab-separated text that pastes into a spreadsheet, or as Markdown that keeps the original formatting; download as CSV. All three follow the current sort and filter
 
 **Markdown**
-- CommonMark and GitHub Flavored Markdown: tables, task lists, footnotes, autolinks
-- GitHub alerts (`> [!NOTE]`), `==highlight==`, emoji shortcodes (`:tada:`), collapsible front matter (its `lang` sets the document language)
+- CommonMark and GitHub Flavored Markdown: tables, task lists, footnotes (hover a footnote mark to read it in place), autolinks
+- GitHub alerts (`> [!NOTE]`), `==highlight==`, emoji shortcodes (`:tada:`), collapsible front matter, shown as a key–value list when it has only simple `key: value` lines (its `lang` sets the document language)
 - Docs-site containers (`::: tip`, `::: warning`, `::: details`, Docusaurus `:::note`) and definition lists
 - Syntax highlighting with a language label, copy button and wrap toggle
-- KaTeX math (`$…$`, `$$…$$`, `` $`…`$ ``, ` ```math `), on web pages too
+- KaTeX math (`$…$`, `$$…$$`, `` $`…`$ ``, ` ```math `), on web pages too; click a formula to copy its LaTeX
 - Mermaid diagrams; they follow the theme and can be switched back to source
 - View a diagram fullscreen: scroll to zoom, drag to move, double-click to reset
 - Images load as you scroll; click to zoom
@@ -104,16 +125,17 @@ Add `lang` to the front matter (for example `lang: zh-TW`) to set the document l
 - Optional **Edit** button: open the file in VS Code at the section you're reading. Other editors with a URL scheme work too
 
 **Appearance**
-- Light, dark, or follow the system; GitHub, sepia or high-contrast colors
+- Light, dark, or follow the system; GitHub, sepia, high-contrast, soft green or graphite colors, or your own
 - Add your own CSS to reading pages
-- Sync settings to your other computers through your browser account (can be turned off)
+- Sync settings to your other computers through your browser account (can be turned off), or export and import them as a JSON file
 - Text width (full, 1600, 1200, 960 or custom); tables and code can optionally grow to the right of the text column
-- Font size scales the whole document, including code, tables, math and diagrams; adjustable line height
+- Font size scales the whole document, including code, tables, math and diagrams; adjustable line height; sans-serif, serif or your own body font
 - Interface in English, Traditional Chinese and Simplified Chinese
 
 **Sharing**
 - Print or save as PDF, with sections expanded and only page numbers in the margins
-- Export as HTML with styles, diagrams and math fonts embedded and no scripts. **Single file** also embeds the images. An image on a website is embedded only if that site allows it, or if **Also open .md files on websites** is on. Images that can't be read keep their address, and MarkLens tells you how many
+- Export as a Word document with your choice of fonts, size and paper; images and diagrams are embedded, and formulas become editable Word equations
+- Export as HTML with styles, diagrams and math fonts embedded and no scripts. **Single file** also embeds the images. An image on a website is embedded only if that site allows it, or if **Also open .md files on websites** is on. Images that can't be read keep their address, and Markloupe tells you how many
 - The **Copy** menu has two modes. **Copy content** copies the Markdown source with HTML formatting attached, so apps that accept formatted text keep the formatting. **Copy location** copies the path and line range, such as `D:\notes\report.md:142-168 (Causes)` on Windows or `/Users/you/notes/report.md:142-168 (Causes)` on macOS, so you can point an AI tool at the exact lines
 - **Copy** in the toolbar works on the whole document; the copy button next to a heading works on that section
 - Select text to copy its Markdown source or its location
@@ -127,6 +149,8 @@ On a reading page (ignored while typing in a text box):
 | `t` | Show / hide the sidebar |
 | `/` | Search headings (Outline tab) or file names (Files tab) |
 | `[` / `]` | Fold all / unfold all |
+| `n` / `p` | Next / previous heading |
+| `f` | Focus mode: hide the toolbar and sidebar (current tab) |
 | `w` | Cycle text width |
 | `d` | Cycle theme: auto → light → dark (all tabs) |
 | `+` (or `=`) / `-` / `0` | Larger / smaller / reset font size (all tabs) |
@@ -143,46 +167,57 @@ Browser-wide, changeable at `chrome://extensions/shortcuts`:
 
 ## Settings
 
-Open the MarkLens icon in the toolbar for all settings.
+Open the Markloupe icon in the toolbar for all settings.
 
-- **Theme, colors, custom CSS, font size and line height** apply to every open tab right away.
+- **Theme, colors, custom CSS, font size, line height and body font** apply to every open tab right away.
 - **Sidebar, its width, and text width** apply to the current tab only, so you can compare documents side by side. They're kept when you reload or open another file in the same tab.
 - **Everything else** is the default for new tabs; open tabs pick it up after a reload.
 
 ## Privacy and security
 
-MarkLens collects no data and sends none of it anywhere; its only network request is reloading the document you opened. At install it asks only for `storage` (your settings) and `scripting` (to register its scripts for websites); access to websites is up to you. It runs no remote code: every library is packaged inside the extension. HTML inside documents is filtered, and a test suite of 60+ attack samples checks that none of them can run code. Details: [privacy policy](PRIVACY.md), [security design](docs/DEVELOPMENT.md#安全設計) (in Traditional Chinese). Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+Markloupe collects no data and sends none of it anywhere; its only network request is reloading the document you opened. At install it asks only for `storage` (your settings) and `scripting` (to register its scripts for websites); access to websites is up to you. It runs no remote code: every library is packaged inside the extension. HTML inside documents is filtered, and a test suite of 60+ attack samples checks that none of them can run code. Details: [privacy policy](PRIVACY.md), [security design](docs/DEVELOPMENT.md#安全設計) (in Traditional Chinese). Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 
 ## FAQ
 
 **A `.md` file on a website shows as plain text.**<br>
-MarkLens doesn't ask for access to websites when installed. Turn on **Also open .md files on websites** in the popup, then reload the page.
+Markloupe doesn't ask for access to websites when installed. Turn on **Also open .md files on websites** in the popup, then reload the page.
 
-**When I turn on the website option, Chrome says MarkLens can "read and change your data on all websites". Why?**<br>
-MarkLens only runs on addresses that end in `.md`, `.markdown`, `.mkd` or `.mdx`. Chrome's permission prompt ignores the part of the address after the site name, so it shows all websites. To limit it, open the extension's **Details** page and set **Site access** to *On specific sites*. Local files are not affected.
+**When I turn on the website option, Chrome says Markloupe can "read and change your data on all websites". Why?**<br>
+Markloupe only runs on addresses that end in `.md`, `.markdown`, `.mkd` or `.mdx`. Chrome's permission prompt ignores the part of the address after the site name, so it shows all websites. To limit it, open the extension's **Details** page and set **Site access** to *On specific sites*. Local files are not affected.
 
 **A local `.md` file shows as plain text.**<br>
-Turn on **Allow access to file URLs** on the extension's **Details** page, then reload the file. The welcome page (MarkLens icon → **Help**) walks you through it.
+Turn on **Allow access to file URLs** on the extension's **Details** page, then reload the file. The welcome page (Markloupe icon → **?**) walks you through it.
 
 **Checking a box asks for folder access.**<br>
-The first time, pick a top-level folder such as `D:\Projects` or `~/Projects`. Every `.md` under it becomes writable. After a restart, Chrome asks again unless you chose **Allow on every visit**. Manage folders from the MarkLens icon → **Manage folders**. Files that aren't UTF-8 (such as Big5) display normally, but their checkboxes are read-only.
+The first time, pick a top-level folder such as `D:\Projects` or `~/Projects`. Every `.md` under it becomes writable. After a restart, Chrome asks again unless you chose **Allow on every visit**. Manage folders from the Markloupe icon → **Manage folders**. Files that aren't UTF-8 (such as Big5) display normally, but their checkboxes are read-only.
 
 **Files on WSL or a network share: the Files tab says it isn't supported.**<br>
 Chrome doesn't let extensions read files whose address has a host name, such as `file://wsl.localhost/…` or `file://server/share/…`. The document displays normally, but the Files tab, auto-reload and saving checked tasks don't work there. To use them, keep the file on a local drive, for example under `D:\` or in your home folder.
 
 **Text diagrams in code blocks don't line up perfectly.**<br>
-MarkLens scales the system font so Chinese, Japanese and Korean characters are exactly two columns wide. That makes them look slightly larger. For the best result, install [Sarasa Gothic](https://github.com/be5invis/Sarasa-Gothic):
+Markloupe scales the system font so Chinese, Japanese and Korean characters are exactly two columns wide. That makes them look slightly larger. For the best result, install [Sarasa Gothic](https://github.com/be5invis/Sarasa-Gothic):
 
 1. From its releases, download **Single Family TTF Package → Mono**.
 2. Install `SarasaMonoTC-Regular`, `-Bold` and `-Italic`.
-3. Open `chrome://restart` to restart Chrome. MarkLens uses the font automatically.
+3. Open `chrome://restart` to restart Chrome. Markloupe uses the font automatically.
 
 **Search with Ctrl+F doesn't find text in folded sections of a very large file.**<br>
-In documents with more than 3,000 top-level blocks (around 400 KB), MarkLens hides folded sections in a faster way. Ctrl+F can't see them. Unfold them first (`]`).
+In documents with more than 3,000 top-level blocks (around 400 KB), Markloupe hides folded sections in a faster way. Ctrl+F can't see them. Unfold them first (`]`).
+
+**I want my own colors.**<br>
+Set **Colors** to *Custom* and pick the background, text and accent colors for the light and dark themes. You can type color codes such as `#1e1e2e`. Markloupe works out the other colors. When the text color has 4.5:1 contrast with the background, secondary text, code colors and alert titles get at least 4.5:1 too. The popup warns when the text or accent color falls below 4.5:1.
+
+For finer control, keep **Colors** on *GitHub* and override the color variables in **Custom CSS**. This example changes the dark theme only:
+
+```css
+html.markloupe[data-ml-theme="dark"] { --bg: #1e1e2e; --fg: #cdd6f4; --link: #89b4fa; }
+```
+
+Use `light` instead of `dark` for the light theme. [`src/shared/tokens.css`](src/shared/tokens.css) lists every variable, such as `--code-bg` for code blocks and `--hl-keyword` for code colors.
 
 ## Contributing
 
-Bug reports and ideas are welcome in [issues](https://github.com/xjin9612/marklens/issues). Development docs (in Traditional Chinese): [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+Bug reports and ideas are welcome in [issues](https://github.com/xjin9612/markloupe/issues). Development docs (in Traditional Chinese): [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## License
 

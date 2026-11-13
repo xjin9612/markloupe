@@ -1,11 +1,11 @@
 'use strict'
 // 側邊欄：「目錄｜檔案」兩個分頁、搜尋、目前章節高亮、摺疊標記、拖拉寬度
-var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
+var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
 ;(() => {
-  const { h, t, icon } = MarkLens
+  const { h, t, icon } = Markloupe
 
-  MarkLens.Toc = class {
+  Markloupe.Toc = class {
     constructor(app) {
       this.app = app
       this.items = [] // { heading, li, level, text }
@@ -64,7 +64,7 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
 
       // 「檔案」分頁只有本機檔案才有（網路上的資料夾無法列出內容）
       if (location.protocol === 'file:') {
-        this.files = new MarkLens.FileTree({
+        this.files = new Markloupe.FileTree({
           root: app.view.filesRoot,
           open: app.view.filesOpen,
           onChange: ({ root, open }) => app.setView({ filesRoot: root, filesOpen: open }),
@@ -145,6 +145,7 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
       this.activeIndex = -1
       this.applyFilter()
       this.syncFold()
+      this.syncTasks()
       // 延到下一個畫面再量位置，避免在建立目錄時強制整頁排版
       requestAnimationFrame(() => this.update())
     }
@@ -167,6 +168,42 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
       this.visible = this.items.filter(it => !it.heading.dataset.mlFold)
     }
 
+    /**
+     * 每一節（含子章節）的任務完成數，顯示在目錄項目右側；沒有任務的章節不顯示
+     * 依文件順序掃一次標題與勾選框：勾選框算進目前所有層級還沒結束的標題
+     */
+    syncTasks() {
+      const count = new Map(this.items.map(it => [it.heading, { done: 0, total: 0 }]))
+      const open = []
+      for (const el of this.app.article.querySelectorAll('h1, h2, h3, h4, h5, h6, input.ml-task-box')) {
+        if (el.tagName === 'INPUT') {
+          for (const c of open) {
+            c.total++
+            if (el.checked) c.done++
+          }
+          continue
+        }
+        const c = count.get(el)
+        if (!c) continue
+        while (open.length && open.at(-1).level >= +el.dataset.mlLevel) open.pop()
+        c.level = +el.dataset.mlLevel
+        open.push(c)
+      }
+      for (const it of this.items) {
+        const { done, total } = count.get(it.heading)
+        let badge = it.li.querySelector('.ml-toc-tasks')
+        it.li.classList.toggle('ml-toc-has-tasks', total > 0)
+        if (!total) {
+          badge?.remove()
+          continue
+        }
+        if (!badge) it.li.append((badge = h('span', { class: 'ml-toc-tasks' })))
+        badge.textContent = `${done}/${total}`
+        badge.title = t('tocTasks', String(done), String(total))
+        badge.classList.toggle('ml-toc-tasks-done', done === total)
+      }
+    }
+
     setStats({ chars, minutes }) {
       this.statsText = t('tocStats', chars.toLocaleString(), minutes)
       this.syncStats()
@@ -178,9 +215,9 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
       e.preventDefault()
       const it = this.items.find(x => x.li.contains(a))
       if (!it) return
-      MarkLens.revealElement(this.app.article, it.heading)
+      Markloupe.revealElement(this.app.article, it.heading)
       // 點被摺疊的標題本身：順便展開它
-      if (it.heading.classList.contains('ml-folded')) MarkLens.toggleFold(it.heading, false)
+      if (it.heading.classList.contains('ml-folded')) Markloupe.toggleFold(it.heading, false)
       it.heading.scrollIntoView({ block: 'start' })
       history.replaceState(null, '', `#${encodeURIComponent(it.heading.id)}`)
       this.setTarget(it.heading)
@@ -267,7 +304,7 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
           this.resizer.removeEventListener('pointercancel', up)
           document.documentElement.classList.remove('ml-dragging')
           // 同時記成新分頁的預設值（不影響已開的分頁）
-          if (MarkLens.alive()) MarkLens.saveSettings({ tocWidth: width }).catch(() => {})
+          if (Markloupe.alive()) Markloupe.saveSettings({ tocWidth: width }).catch(() => {})
         }
         this.resizer.addEventListener('pointermove', move)
         this.resizer.addEventListener('pointerup', up)

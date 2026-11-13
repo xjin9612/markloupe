@@ -1,18 +1,24 @@
 'use strict'
 // 設定的預設值與存取；content script、popup、background 共用
-var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
+var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
-MarkLens.SETTINGS_KEY = 'marklens:settings'
+Markloupe.SETTINGS_KEY = 'markloupe:settings'
 
-MarkLens.DEFAULTS = Object.freeze({
+Markloupe.DEFAULTS = Object.freeze({
   enabled: true,
   uiLang: 'auto', // 介面語言：auto（跟隨瀏覽器）| en | zh_TW | zh_CN
   // ----- 即時同步到所有分頁 -----
   theme: 'auto', // auto | light | dark
-  palette: 'github', // 配色：github | sepia | contrast
+  palette: 'github', // 配色：github | sepia | contrast | green | graphite | custom
+  // 自訂配色的三色（#rrggbb），其餘顏色由 shared/palette.js 推算；預設與 GitHub 配色相同
+  customColors: Object.freeze({
+    light: Object.freeze({ bg: '#ffffff', fg: '#1f2328', accent: '#0969da' }),
+    dark: Object.freeze({ bg: '#0d1117', fg: '#e6edf3', accent: '#4493f8' }),
+  }),
   customCss: '', // 使用者自訂的 CSS，套用在閱讀頁
   fontSize: 16,
   lineHeight: 1.7,
+  bodyFont: 'sans', // 內文字型：sans（系統預設）| serif | 其他字串為使用者輸入的字型名稱
   // ----- 新分頁的預設值（已開的分頁不受影響） -----
   textWidth: 1200, // 文字欄最大寬度 px；0 = 滿版
   tableWidth: 'text', // text：跟隨文字欄，太寬時橫向捲動 | full：可往右超出文字欄
@@ -31,51 +37,75 @@ MarkLens.DEFAULTS = Object.freeze({
   taskWrite: true, // 本機檔案的任務清單可直接勾選並存回原檔（需先授權資料夾）
   mermaid: true, // mermaid 區塊繪製成圖表
   math: true, // $…$ 數學公式以 KaTeX 繪製
+  // ----- 匯出 Word（字型名稱照 Word 的寫法；收件人沒有這個字型時，Word 改用同語系的替代字型） -----
+  docxCjkFont: 'auto', // auto：依文件語言（繁中 Microsoft JhengHei、簡中 Microsoft YaHei、日文 Yu Gothic、韓文 Malgun Gothic）
+  docxLatinFont: 'Calibri',
+  docxCodeFont: 'Consolas',
+  docxFontSize: 12, // pt
+  docxPaper: 'A4', // A4 | Letter
 })
 
 // 會即時同步到所有已開分頁的設定
-MarkLens.LIVE_KEYS = ['theme', 'palette', 'customCss', 'fontSize', 'lineHeight']
+Markloupe.LIVE_KEYS = ['theme', 'palette', 'customColors', 'customCss', 'fontSize', 'lineHeight', 'bodyFont']
 
 // 文字寬度循環順序（快捷鍵與工具列使用）
-MarkLens.WIDTH_PRESETS = [0, 1600, 1200, 960]
-MarkLens.THEME_ORDER = ['auto', 'light', 'dark']
+Markloupe.WIDTH_PRESETS = [0, 1600, 1200, 960]
+Markloupe.THEME_ORDER = ['auto', 'light', 'dark']
 
 // 字體大小（px）：整篇文章（內文、標題、程式碼、表格、公式、圖表）依此等比縮放，DEFAULTS.fontSize 為 100%
-MarkLens.FONT_MIN = 10
-MarkLens.FONT_MAX = 32
-MarkLens.FONT_PRESETS = [12, 14, 16, 18, 20, 24, 28]
+Markloupe.FONT_MIN = 10
+Markloupe.FONT_MAX = 32
+Markloupe.FONT_PRESETS = [12, 14, 16, 18, 20, 24, 28]
 
 /** 放大／縮小一級：跳到下一個預設尺寸；自訂尺寸先跳到最接近的預設值 */
-MarkLens.stepFontSize = function (current, dir) {
-  const list = MarkLens.FONT_PRESETS
+Markloupe.stepFontSize = function (current, dir) {
+  const list = Markloupe.FONT_PRESETS
   const next = dir > 0 ? list.find(v => v > current) : [...list].reverse().find(v => v < current)
-  return next ?? Math.min(MarkLens.FONT_MAX, Math.max(MarkLens.FONT_MIN, current))
+  return next ?? Math.min(Markloupe.FONT_MAX, Math.max(Markloupe.FONT_MIN, current))
 }
 
-MarkLens.fontPercent = function (px) {
-  return `${Math.round((px / MarkLens.DEFAULTS.fontSize) * 100)}%`
+Markloupe.fontPercent = function (px) {
+  return `${Math.round((px / Markloupe.DEFAULTS.fontSize) * 100)}%`
 }
 
-MarkLens.PALETTES = ['github', 'sepia', 'contrast']
+// 襯線字型：西文用 Georgia，中日韓用各系統的明體／宋體
+const SERIF_STACK = 'Georgia, "Times New Roman", "Noto Serif CJK TC", "Source Han Serif TC", "Songti TC", PMingLiU, "Noto Serif CJK SC", SimSun, serif'
+
+/**
+ * 內文字型設定轉成 font-family；sans 回傳空字串（沿用介面字型）。
+ * 自訂時可用逗號列出多個字型，每個名稱去掉引號與 CSS 語法字元後加上引號，最後接介面字型當備援
+ */
+Markloupe.bodyFontStack = function (value) {
+  if (!value || value === 'sans') return ''
+  if (value === 'serif') return SERIF_STACK
+  const names = String(value)
+    .slice(0, 128)
+    .split(',')
+    .map(n => n.replace(/["'\\;{}<>()]/g, '').trim())
+    .filter(Boolean)
+  return names.length ? `${names.map(n => `"${n}"`).join(', ')}, var(--ml-font)` : ''
+}
+
+Markloupe.PALETTES = ['github', 'sepia', 'contrast', 'green', 'graphite', 'custom']
 
 /*
  * 跨裝置同步：開啟時（預設），SYNC_KEYS 另存一份到 chrome.storage.sync，由瀏覽器帳號同步到其他電腦。
  * 本機的 storage.local 仍是唯一的讀取來源；其他裝置的變更由 background 收到後寫回 storage.local。
  * 不同步的：授權資料夾、閱讀位置、自訂編輯器網址（含本機路徑）、側邊欄寬度與啟用狀態（各台電腦不同）
  */
-MarkLens.SYNC_FLAG_KEY = 'marklens:sync'
-MarkLens.SYNC_KEYS = [
-  'uiLang', 'theme', 'palette', 'fontSize', 'lineHeight', 'textWidth', 'tableWidth', 'tocHidden', 'tocDepth',
+Markloupe.SYNC_FLAG_KEY = 'markloupe:sync'
+Markloupe.SYNC_KEYS = [
+  'uiLang', 'theme', 'palette', 'customColors', 'fontSize', 'lineHeight', 'bodyFont', 'textWidth', 'tableWidth', 'tocHidden', 'tocDepth',
   'tableWrap', 'codeWrap', 'autoRefresh', 'refreshInterval', 'rememberScroll', 'linkNewTab', 'fileIgnore',
-  'editor', 'taskWrite', 'mermaid', 'math',
+  'editor', 'taskWrite', 'mermaid', 'math', 'docxCjkFont', 'docxLatinFont', 'docxCodeFont', 'docxFontSize', 'docxPaper',
 ]
 // storage.sync 單一項目上限 8192 bytes（含鍵名），自訂 CSS 另存一項
-MarkLens.SYNC_CSS_KEY = 'marklens:customCss'
-MarkLens.CUSTOM_CSS_MAX_BYTES = 8000
-MarkLens.cssBytes = css => new TextEncoder().encode(JSON.stringify(css)).length
+Markloupe.SYNC_CSS_KEY = 'markloupe:customCss'
+Markloupe.CUSTOM_CSS_MAX_BYTES = 8000
+Markloupe.cssBytes = css => new TextEncoder().encode(JSON.stringify(css)).length
 
-MarkLens.isSyncEnabled = async function () {
-  return (await chrome.storage.local.get(MarkLens.SYNC_FLAG_KEY))[MarkLens.SYNC_FLAG_KEY] !== false
+Markloupe.isSyncEnabled = async function () {
+  return (await chrome.storage.local.get(Markloupe.SYNC_FLAG_KEY))[Markloupe.SYNC_FLAG_KEY] !== false
 }
 
 ;(() => {
@@ -83,7 +113,7 @@ MarkLens.isSyncEnabled = async function () {
    * 這台電腦的隨機代號，隨同步資料寫入 _from。storage.sync 的變更通知也包含自己的寫入，
    * 若照單全收，連續快速修改時較晚到的舊通知會把較新的本機設定蓋回去；因此只套用其他電腦的變更
    */
-  const DEVICE_KEY = 'marklens:device'
+  const DEVICE_KEY = 'markloupe:device'
   async function deviceId() {
     const have = (await chrome.storage.local.get(DEVICE_KEY))[DEVICE_KEY]
     if (have) return have
@@ -93,68 +123,86 @@ MarkLens.isSyncEnabled = async function () {
   }
 
   function syncPayload(s, from) {
-    const out = { [MarkLens.SETTINGS_KEY]: { ...Object.fromEntries(MarkLens.SYNC_KEYS.map(k => [k, s[k]])), _from: from } }
-    if (MarkLens.cssBytes(s.customCss) <= MarkLens.CUSTOM_CSS_MAX_BYTES) out[MarkLens.SYNC_CSS_KEY] = s.customCss
+    const out = { [Markloupe.SETTINGS_KEY]: { ...Object.fromEntries(Markloupe.SYNC_KEYS.map(k => [k, s[k]])), _from: from } }
+    if (Markloupe.cssBytes(s.customCss) <= Markloupe.CUSTOM_CSS_MAX_BYTES) out[Markloupe.SYNC_CSS_KEY] = s.customCss
     return out
   }
 
   /** 把本機設定寫到 storage.sync；內容相同時不寫，避免用掉寫入次數上限 */
-  MarkLens.pushSync = async function (s) {
+  Markloupe.pushSync = async function (s) {
     const want = syncPayload(s, await deviceId())
     const have = await chrome.storage.sync.get(Object.keys(want))
     const diff = Object.fromEntries(Object.entries(want).filter(([k, v]) => JSON.stringify(have[k]) !== JSON.stringify(v)))
     // 自訂 CSS 另存一項，也要標示來源：設定那一項沒變時一併寫入，讓 pullSync 判斷得出是誰改的
-    if (MarkLens.SYNC_CSS_KEY in diff && !(MarkLens.SETTINGS_KEY in diff)) diff[MarkLens.SETTINGS_KEY] = want[MarkLens.SETTINGS_KEY]
+    if (Markloupe.SYNC_CSS_KEY in diff && !(Markloupe.SETTINGS_KEY in diff)) diff[Markloupe.SETTINGS_KEY] = want[Markloupe.SETTINGS_KEY]
     if (Object.keys(diff).length) await chrome.storage.sync.set(diff)
   }
 
   /** 把其他電腦寫入 storage.sync 的設定合併進本機設定；回傳是否有變更 */
-  MarkLens.pullSync = async function () {
-    const remote = await chrome.storage.sync.get([MarkLens.SETTINGS_KEY, MarkLens.SYNC_CSS_KEY])
-    if (!remote[MarkLens.SETTINGS_KEY] && remote[MarkLens.SYNC_CSS_KEY] === undefined) return false
-    if (remote[MarkLens.SETTINGS_KEY]?._from === (await deviceId())) return false
-    const current = await MarkLens.loadSettings()
+  Markloupe.pullSync = async function () {
+    const remote = await chrome.storage.sync.get([Markloupe.SETTINGS_KEY, Markloupe.SYNC_CSS_KEY])
+    if (!remote[Markloupe.SETTINGS_KEY] && remote[Markloupe.SYNC_CSS_KEY] === undefined) return false
+    if (remote[Markloupe.SETTINGS_KEY]?._from === (await deviceId())) return false
+    const current = await Markloupe.loadSettings()
     const patch = {}
-    for (const k of MarkLens.SYNC_KEYS) {
-      const v = remote[MarkLens.SETTINGS_KEY]?.[k]
+    for (const k of Markloupe.SYNC_KEYS) {
+      const v = remote[Markloupe.SETTINGS_KEY]?.[k]
       if (v !== undefined && JSON.stringify(v) !== JSON.stringify(current[k])) patch[k] = v
     }
-    const css = remote[MarkLens.SYNC_CSS_KEY]
+    const css = remote[Markloupe.SYNC_CSS_KEY]
     if (typeof css === 'string' && css !== current.customCss) patch.customCss = css
     if (!Object.keys(patch).length) return false
-    await chrome.storage.local.set({ [MarkLens.SETTINGS_KEY]: { ...current, ...patch } })
+    await chrome.storage.local.set({ [Markloupe.SETTINGS_KEY]: { ...current, ...patch } })
     return true
   }
 
   /** 開啟同步時：雲端已有設定就套用到這台電腦，沒有就上傳這台的設定 */
-  MarkLens.setSyncEnabled = async function (on) {
-    await chrome.storage.local.set({ [MarkLens.SYNC_FLAG_KEY]: on })
+  Markloupe.setSyncEnabled = async function (on) {
+    await chrome.storage.local.set({ [Markloupe.SYNC_FLAG_KEY]: on })
     if (!on) return
     // 雲端是其他電腦寫的就套用；沒有資料或是這台自己寫的（關閉期間本機可能又改過），上傳這台的設定
-    const remote = (await chrome.storage.sync.get(MarkLens.SETTINGS_KEY))[MarkLens.SETTINGS_KEY]
-    if (remote && remote._from !== (await deviceId())) await MarkLens.pullSync()
-    else await MarkLens.pushSync(await MarkLens.loadSettings())
+    const remote = (await chrome.storage.sync.get(Markloupe.SETTINGS_KEY))[Markloupe.SETTINGS_KEY]
+    if (remote && remote._from !== (await deviceId())) await Markloupe.pullSync()
+    else await Markloupe.pushSync(await Markloupe.loadSettings())
   }
 })()
 
-MarkLens.loadSettings = async function () {
-  const data = await chrome.storage.local.get(MarkLens.SETTINGS_KEY)
-  const stored = { ...(data[MarkLens.SETTINGS_KEY] || {}) }
+Markloupe.loadSettings = async function () {
+  const data = await chrome.storage.local.get(Markloupe.SETTINGS_KEY)
+  const stored = { ...(data[Markloupe.SETTINGS_KEY] || {}) }
   // 舊版的 width 欄位改名為 textWidth
   if ('width' in stored && !('textWidth' in stored)) stored.textWidth = stored.width
   delete stored.width
-  return { ...MarkLens.DEFAULTS, ...stored }
+  return { ...Markloupe.DEFAULTS, ...stored }
+}
+
+/** 舊名稱 MarkLens 的儲存鍵（marklens:）搬到目前的鍵；目前的鍵已有值時保留，舊鍵一律移除 */
+Markloupe.migrateLegacyStorage = async function () {
+  const OLD = 'marklens:'
+  const NEW = 'markloupe:'
+  for (const area of [chrome.storage.local, chrome.storage.sync]) {
+    const all = await area.get(null)
+    const old = Object.keys(all).filter(k => k.startsWith(OLD))
+    if (!old.length) continue
+    const moved = {}
+    for (const k of old) {
+      const key = NEW + k.slice(OLD.length)
+      if (!(key in all)) moved[key] = all[k]
+    }
+    if (Object.keys(moved).length) await area.set(moved)
+    await area.remove(old)
+  }
 }
 
 ;(() => {
   // 同一個執行環境內依序寫入：讀改寫並行時，後寫入的整份設定會蓋掉先寫入的其他鍵
   let queue = Promise.resolve()
-  MarkLens.saveSettings = function (patch) {
+  Markloupe.saveSettings = function (patch) {
     const run = queue.then(async () => {
-      const current = await MarkLens.loadSettings()
+      const current = await Markloupe.loadSettings()
       const next = { ...current, ...patch }
-      await chrome.storage.local.set({ [MarkLens.SETTINGS_KEY]: next })
-      if (await MarkLens.isSyncEnabled()) await MarkLens.pushSync(next).catch(() => {}) // 同步失敗（例如超過寫入次數）不影響本機
+      await chrome.storage.local.set({ [Markloupe.SETTINGS_KEY]: next })
+      if (await Markloupe.isSyncEnabled()) await Markloupe.pushSync(next).catch(() => {}) // 同步失敗（例如超過寫入次數）不影響本機
       return next
     })
     queue = run.catch(() => {})
@@ -162,24 +210,24 @@ MarkLens.loadSettings = async function () {
   }
 })()
 
-MarkLens.nextOf = function (list, current) {
+Markloupe.nextOf = function (list, current) {
   const i = list.indexOf(current)
   return list[(i + 1) % list.length]
 }
 
-MarkLens.widthLabel = function (w) {
-  return w ? `${w}` : MarkLens.t('widthFull')
+Markloupe.widthLabel = function (w) {
+  return w ? `${w}` : Markloupe.t('widthFull')
 }
 
 /* ---------- 用編輯器開啟 ---------- */
 // 只有註冊了網址協定的編輯器能從瀏覽器開啟；記事本、Notepad++ 沒有，無法支援
-MarkLens.EDITORS = {
+Markloupe.EDITORS = {
   vscode: 'vscode://file/{path}:{line}', // VS Code 官方文件：vscode://file/完整路徑:行:欄
 }
 
 /** 目前設定的網址範本；未設定或不合法時回傳空字串 */
-MarkLens.editorTemplate = function (settings) {
-  const tpl = settings.editor === 'custom' ? String(settings.editorUrl || '').trim() : MarkLens.EDITORS[settings.editor] || ''
+Markloupe.editorTemplate = function (settings) {
+  const tpl = settings.editor === 'custom' ? String(settings.editorUrl || '').trim() : Markloupe.EDITORS[settings.editor] || ''
   if (!tpl.includes('{path}')) return ''
   // 只允許編輯器自己的協定，不能是網頁、檔案或指令碼網址
   const scheme = (/^([a-z][a-z0-9+.-]*):/i.exec(tpl) || [])[1]?.toLowerCase()
@@ -192,8 +240,8 @@ MarkLens.editorTemplate = function (settings) {
  * @param {string} fileUrl 目前頁面的 file:// 網址
  * @param {number} line 1 起算的行號
  */
-MarkLens.editorUrl = function (settings, fileUrl, line = 1) {
-  const tpl = MarkLens.editorTemplate(settings)
+Markloupe.editorUrl = function (settings, fileUrl, line = 1) {
+  const tpl = Markloupe.editorTemplate(settings)
   if (!tpl) return ''
   let path = new URL(fileUrl).pathname
   try {

@@ -1,16 +1,16 @@
 /*
- * MarkLens 設計變數：閱讀頁（html.marklens）與擴充功能頁面（popup、引導頁、授權頁：html.ml-ui）共用。
+ * Markloupe 設計變數：閱讀頁（html.markloupe）與擴充功能頁面（popup、引導頁、授權頁：html.ml-ui）共用。
  * 主題由 <html data-ml-theme="light|dark"> 決定：閱讀頁由 main.js 設定，擴充功能頁面由 shared/theme.js 設定。
  * 配色沿用 GitHub Primer（閱讀 Markdown 時的熟悉感）；--brand 取自圖示（icons/icon.svg）的靛藍。
  */
-:is(html.marklens, html.ml-ui) {
+:is(html.markloupe, html.ml-ui) {
   --ml-font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", sans-serif;
   /*
    * 程式碼字型：更紗黑體（有安裝才生效）中英本來就是 2:1，最優先。
-   * 否則英數與框線字元用系統等寬字型，中文用 fonts.js 依實際字寬縮放過的系統中文字型（MarkLens CJK Mono），
+   * 否則英數與框線字元用系統等寬字型，中文用 fonts.js 依實際字寬縮放過的系統中文字型（Markloupe CJK Mono），
    * 讓中文剛好兩個英數字寬，框線字元表格才能對齊。
    */
-  --ml-mono: "Sarasa Mono TC", "Sarasa Term TC", "Sarasa Mono SC", "Sarasa Term SC", "MarkLens CJK Mono", "Cascadia Code", Consolas, "SFMono-Regular", Menlo, "DejaVu Sans Mono", "Liberation Mono", "Microsoft JhengHei", "PingFang TC", "Noto Sans CJK TC", monospace;
+  --ml-mono: "Sarasa Mono TC", "Sarasa Term TC", "Sarasa Mono SC", "Sarasa Term SC", "Markloupe CJK Mono", "Cascadia Code", Consolas, "SFMono-Regular", Menlo, "DejaVu Sans Mono", "Liberation Mono", "Microsoft JhengHei", "PingFang TC", "Noto Sans CJK TC", monospace;
 
   /* 品牌色：圖示的靛藍，深淺色主題相同；白字對比 7.9:1 */
   --brand: #4338ca;
@@ -27,7 +27,7 @@
   --ml-radius-lg: 12px;
 }
 
-:is(html.marklens, html.ml-ui)[data-ml-theme="light"] {
+:is(html.markloupe, html.ml-ui)[data-ml-theme="light"] {
   color-scheme: light;
   --bg: #ffffff;
   --fg: #1f2328;
@@ -50,12 +50,12 @@
   --warn-bg: #fff8c5;
   --danger: #d1242f;
   --hl-keyword: #cf222e; --hl-string: #0a3069; --hl-number: #0550ae; --hl-comment: #59636e;
-  --hl-title: #8250df; --hl-attr: #0550ae; --hl-builtin: #953800; --hl-meta: #1f6feb;
+  --hl-title: #8250df; --hl-attr: #0550ae; --hl-builtin: #953800; --hl-meta: #1a5fd0;
   --hl-addition: #116329; --hl-addition-bg: #dafbe1; --hl-deletion: #82071e; --hl-deletion-bg: #ffebe9;
   --alert-note: #0969da; --alert-tip: var(--ok); --alert-important: #8250df; --alert-warning: var(--warn); --alert-caution: var(--danger);
 }
 
-:is(html.marklens, html.ml-ui)[data-ml-theme="dark"] {
+:is(html.markloupe, html.ml-ui)[data-ml-theme="dark"] {
   color-scheme: dark;
   --bg: #0d1117;
   --fg: #e6edf3;
@@ -86,8 +86,10 @@
 /*
  * 配色（閱讀頁）：在淺色／深色之上替換部分變數；GitHub 為預設，不設 data-ml-palette
  * sepia：米色紙張、暖色文字，長時間閱讀較不刺眼；contrast：黑白高對比，框線與次要文字加深
+ * green：豆沙綠底（華語圈俗稱的護眼色）；graphite：中性灰，深色版的底色、文字與語法標示參考 JetBrains Islands Dark
+ * 文字、連結、語法標示與提示框標題在底色、側邊欄與程式碼底色上都至少 4.5:1
  */
-html.marklens[data-ml-palette="sepia"][data-ml-theme="light"] {
+html.markloupe[data-ml-palette="sepia"][data-ml-theme="light"] {
   --bg: #f6efe3;
   --fg: #3b3226;
   --muted: #65584a;
@@ -101,8 +103,12 @@ html.marklens[data-ml-palette="sepia"][data-ml-theme="light"] {
   --link: #8a4f12;
   --accent: #8a4f12;
   --accent-soft: #eadcc2;
+  --ok: #176d30;
+  --warn: #855800;
+  --alert-important: #6b3fc0;
+  --hl-keyword: #b31d28; --hl-title: #6b3fc0; --hl-meta: #1a5fd0;
 }
-html.marklens[data-ml-palette="sepia"][data-ml-theme="dark"] {
+html.markloupe[data-ml-palette="sepia"][data-ml-theme="dark"] {
   --bg: #1f1a14;
   --fg: #e8dcc6;
   --muted: #b3a58e;
@@ -117,7 +123,7 @@ html.marklens[data-ml-palette="sepia"][data-ml-theme="dark"] {
   --accent-soft: #3a2c1c;
   --on-accent: #1f1a14;
 }
-html.marklens[data-ml-palette="contrast"][data-ml-theme="light"] {
+html.markloupe[data-ml-palette="contrast"][data-ml-theme="light"] {
   --bg: #ffffff;
   --fg: #000000;
   --muted: #2b2b2b;
@@ -129,8 +135,9 @@ html.marklens[data-ml-palette="contrast"][data-ml-theme="light"] {
   --code-bg: #f2f2f2;
   --link: #0040b0;
   --accent: #0040b0;
+  --hl-meta: #1a5fd0;
 }
-html.marklens[data-ml-palette="contrast"][data-ml-theme="dark"] {
+html.markloupe[data-ml-palette="contrast"][data-ml-theme="dark"] {
   --bg: #000000;
   --fg: #ffffff;
   --muted: #dddddd;
@@ -144,6 +151,80 @@ html.marklens[data-ml-palette="contrast"][data-ml-theme="dark"] {
   --accent: #9cc3ff;
   --on-accent: #000000;
 }
+html.markloupe[data-ml-palette="green"][data-ml-theme="light"] {
+  --bg: #c7edcc;
+  --fg: #1d3322;
+  --muted: #3b5642;
+  --faint: #3f5a46;
+  --border: #93c29b;
+  --border-soft: #abd8b2;
+  --subtle: #b8e2be;
+  --hover: #abd8b2;
+  --code-bg: #d8f3dc;
+  --inline-code-bg: rgba(30, 80, 40, .12);
+  --link: #0f4f8a;
+  --accent: #0f4f8a;
+  --accent-soft: #a9d9c4;
+  --shadow: 0 4px 16px rgba(29, 51, 34, .16);
+  /* GitHub 的語意色在綠底上不到 4.5:1，整組加深 */
+  --ok: #136a2c;
+  --warn: #7a5200;
+  --danger: #ad1c26;
+  --alert-note: #0a58b8;
+  --alert-important: #6a3dc0;
+  --hl-keyword: #b0202a; --hl-comment: #4a5d4f; --hl-title: #6f3fc9; --hl-builtin: #8a3300; --hl-meta: #1a5fd0;
+}
+html.markloupe[data-ml-palette="green"][data-ml-theme="dark"] {
+  --bg: #17211a;
+  --fg: #d4e6d7;
+  --muted: #a2bba8;
+  --faint: #8fa995;
+  --border: #3a4e40;
+  --border-soft: #26352b;
+  --subtle: #1d2a21;
+  --hover: #26352b;
+  --code-bg: #1d2a21;
+  --link: #7fcca6;
+  --accent: #7fcca6;
+  --accent-soft: #1f3a2c;
+  --on-accent: #17211a;
+  --hl-comment: #8fa995;
+}
+html.markloupe[data-ml-palette="graphite"][data-ml-theme="light"] {
+  --bg: #f7f8f9;
+  --fg: #1e1f22;
+  --muted: #55585e;
+  --faint: #62656b;
+  --border: #d3d5db;
+  --border-soft: #e3e5e9;
+  --subtle: #eceef1;
+  --hover: #e3e5e9;
+  --code-bg: #eceef1;
+  --inline-code-bg: rgba(30, 31, 34, .08);
+  --link: #2c5bb0;
+  --accent: #2c5bb0;
+  --accent-soft: #dfe7f6;
+  --hl-keyword: #0033b3; --hl-string: #067d17; --hl-number: #1750eb; --hl-comment: #61656b;
+  --hl-title: #00627a; --hl-attr: #871094; --hl-builtin: #8a4a00; --hl-meta: #6b5c00;
+}
+html.markloupe[data-ml-palette="graphite"][data-ml-theme="dark"] {
+  --bg: #191a1c;
+  --fg: #bcbec4;
+  --muted: #9a9da4;
+  --faint: #878b92;
+  --border: #3c3f45;
+  --border-soft: #2b2d30;
+  --subtle: #212326;
+  --hover: #2b2d30;
+  --code-bg: #212326;
+  --inline-code-bg: rgba(188, 190, 196, .1);
+  --link: #56a8f5;
+  --accent: #56a8f5;
+  --accent-soft: #1e2b3d;
+  --on-accent: #191a1c;
+  --hl-keyword: #cf8e6d; --hl-string: #6aab73; --hl-number: #2aacb8; --hl-comment: #878b92;
+  --hl-title: #56a8f5; --hl-attr: #c77dbb; --hl-builtin: #c77dbb; --hl-meta: #b3ae60;
+}
 
 /* 擴充功能頁面：主題腳本尚未執行前跟隨系統，避免閃白 */
 @media (prefers-color-scheme: dark) {
@@ -151,7 +232,7 @@ html.marklens[data-ml-palette="contrast"][data-ml-theme="dark"] {
 }
 
 /* 線條圖示（shared/icons.js）：跟隨文字顏色 */
-:is(html.marklens, html.ml-ui) .ml-icon {
+:is(html.markloupe, html.ml-ui) .ml-icon {
   width: 16px;
   height: 16px;
   flex: none;

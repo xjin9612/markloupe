@@ -4,10 +4,10 @@
     "description": "Name of this locale folder, read by the extension to load the whole file. Do not translate."
   },
   "extName": {
-    "message": "MarkLens – Markdown 阅读器"
+    "message": "Markloupe – Markdown 阅读器"
   },
   "extDescription": {
-    "message": "轻量、可审计的 Markdown 阅读器：目录、折叠、可拖动排序的表格、Mermaid 图表，并可直接勾选本机文件的任务。"
+    "message": "让 Markdown 成为工作文档：表格可排序、筛选、调整列宽，勾选任务直接保存回文件，另有目录、Mermaid 与数学公式。"
   },
   "cmdToggleToc": {
     "message": "显示／收起侧边栏（当前标签页）"
@@ -132,6 +132,12 @@
   "selectCopyLocation": {
     "message": "复制位置"
   },
+  "mathCopyTitle": {
+    "message": "点击复制 LaTeX"
+  },
+  "mathCopied": {
+    "message": "已复制 LaTeX"
+  },
   "mdCopied": {
     "message": "已复制 Markdown"
   },
@@ -139,10 +145,10 @@
     "message": "无法复制到剪贴板"
   },
   "toolExport": {
-    "message": "导出 HTML"
+    "message": "导出"
   },
   "toolExportTitle": {
-    "message": "把当前画面下载成 HTML 文件（不含代码）。可选择内嵌图片成单一文件，或保留图片链接"
+    "message": "把当前页面下载为 HTML 文件（不含代码）或 Word 文档"
   },
   "toolPrint": {
     "message": "打印／PDF"
@@ -157,19 +163,76 @@
     "message": "导出失败：$1"
   },
   "exportMenu": {
-    "message": "导出 HTML"
+    "message": "导出"
   },
   "exportEmbed": {
-    "message": "单一文件（内嵌图片）"
+    "message": "HTML 单一文件（内嵌图片）"
+  },
+  "exportDocx": {
+    "message": "Word 文档（.docx）"
+  },
+  "secDocx": {
+    "message": "导出 Word"
+  },
+  "secDocxNote": {
+    "message": "导出 .docx 的字体、字号与纸张"
+  },
+  "docxCjkFont": {
+    "message": "中文字体"
+  },
+  "docxLatinFont": {
+    "message": "西文字体"
+  },
+  "docxCodeFont": {
+    "message": "代码字体"
+  },
+  "docxFontAuto": {
+    "message": "按文档语言"
+  },
+  "fontJhengHei": {
+    "message": "微软正黑体"
+  },
+  "fontMingLiU": {
+    "message": "新细明体"
+  },
+  "fontKai": {
+    "message": "标楷体"
+  },
+  "fontYaHei": {
+    "message": "微软雅黑"
+  },
+  "fontSimSun": {
+    "message": "宋体"
+  },
+  "docxFontName": {
+    "message": "字体名称（与 Word 中显示的相同）"
+  },
+  "docxFontSize": {
+    "message": "正文字号（pt）"
+  },
+  "docxPaper": {
+    "message": "纸张"
+  },
+  "bodyFont": {
+    "message": "正文字体"
+  },
+  "bodyFontSans": {
+    "message": "系统默认（无衬线）"
+  },
+  "bodyFontSerif": {
+    "message": "衬线（宋体）"
+  },
+  "bodyFontName": {
+    "message": "字体名称，可用逗号列出多个"
   },
   "exportLinked": {
-    "message": "图片保留链接"
+    "message": "HTML（图片保留链接）"
   },
   "exportMissed": {
     "message": "已导出 $1；$2 张图片无法内嵌，保留原网址"
   },
   "exportNeedsWebAccess": {
-    "message": "。其中的网络图片，若网址能在浏览器打开，可在 MarkLens 图标的设置中开启“$1”后再试一次"
+    "message": "。其中的网络图片，若网址能在浏览器打开，可在 Markloupe 图标的设置中开启“$1”后再试一次"
   },
   "taskTitle": {
     "message": "点击勾选／取消，并存回原文件"
@@ -246,8 +309,17 @@
   "tableFilter": {
     "message": "筛选"
   },
+  "tableCopyTsv": {
+    "message": "复制为 TSV（可直接粘贴到电子表格）"
+  },
+  "tableCopyMd": {
+    "message": "复制为 Markdown"
+  },
+  "tableDownloadCsv": {
+    "message": "下载 CSV"
+  },
   "tableCopyTitle": {
-    "message": "复制为 TSV（可直接贴到 Excel），应用当前排序与筛选"
+    "message": "复制或下载表格，应用当前的排序与筛选"
   },
   "tableRows": {
     "message": "$1 行"
@@ -327,6 +399,9 @@
   "filesEmpty": {
     "message": "（没有 Markdown）"
   },
+  "secReading": {
+    "message": "阅读"
+  },
   "secFiles": {
     "message": "文件列表"
   },
@@ -348,11 +423,14 @@
   "tocLabel": {
     "message": "侧边栏"
   },
+  "tocTasks": {
+    "message": "已完成 $1／$2 项任务"
+  },
   "tocStats": {
     "message": "约 $1 字 · $2 分钟"
   },
   "popupTitle": {
-    "message": "MarkLens 设置"
+    "message": "Markloupe 设置"
   },
   "popupEnable": {
     "message": "启用"
@@ -501,9 +579,6 @@
   "refreshInterval": {
     "message": "检查间隔 (ms)"
   },
-  "toggleRaw": {
-    "message": "切换原始文本"
-  },
   "shortcutSettings": {
     "message": "快捷键设置"
   },
@@ -519,17 +594,14 @@
   "statusSavedReload": {
     "message": "已保存，刷新标签页后应用"
   },
-  "statusNotMarkdown": {
-    "message": "此标签页不是 Markdown 页面"
-  },
   "grantPageTitle": {
-    "message": "MarkLens：文件写回授权"
+    "message": "Markloupe：文件写回授权"
   },
   "grantH1": {
     "message": "文件写回授权"
   },
   "grantIntro": {
-    "message": "在阅读页直接勾选任务清单时，MarkLens 需要这些文件夹的读写权限，才能把勾选结果存回原文件。授权只保存在扩展程序内部，一般网页（包括本机 HTML 文件）无法取得。"
+    "message": "在阅读页直接勾选任务清单时，Markloupe 需要这些文件夹的读写权限，才能把勾选结果存回原文件。授权只保存在扩展程序内部，一般网页（包括本机 HTML 文件）无法取得。"
   },
   "grantBackNote": {
     "message": "完成授权后，回到刚才的页面再勾选一次。"
@@ -589,7 +661,7 @@
     "message": "已授权：$1"
   },
   "welcomeTitle": {
-    "message": "欢迎使用 MarkLens"
+    "message": "欢迎使用 Markloupe"
   },
   "welcomeLead": {
     "message": "在浏览器里直接阅读 Markdown：目录、折叠、可排序的表格、Mermaid 图表，还能直接勾选任务存回文件。"
@@ -601,7 +673,7 @@
     "message": "要阅读电脑里的 <code>.md</code>，Chrome 需要你手动打开一个开关（扩展程序无法自行打开）。"
   },
   "step1Li1": {
-    "message": "按下方按钮打开 MarkLens 的设置页"
+    "message": "按下方按钮打开 Markloupe 的设置页"
   },
   "step1Li2": {
     "message": "找到 <b>“允许访问文件网址”</b> 并打开"
@@ -628,7 +700,7 @@
     "message": "把任一 <code>.md</code> 文件拖进 Chrome 窗口，或在地址栏输入它的路径（例如 <code>D:\\Projects\\README.md</code>）。要阅读网络上的 <code>.md</code>，请开启下方选项。"
   },
   "step2Tip": {
-    "message": "建议把 MarkLens 固定在工具栏：按右上角拼图图标 → MarkLens 旁的图钉。点图标可以调整主题、字体与默认布局。"
+    "message": "建议把 Markloupe 固定在工具栏：按右上角拼图图标 → Markloupe 旁的图钉。点图标可以调整主题、字体与默认布局。"
   },
   "step3Title": {
     "message": "常用操作"
@@ -650,6 +722,21 @@
   },
   "keyTheme": {
     "message": "切换主题：自动 → 浅色 → 深色"
+  },
+  "focusMode": {
+    "message": "专注模式（f）"
+  },
+  "focusOn": {
+    "message": "专注模式：已隐藏工具栏与侧边栏，按 f 退出"
+  },
+  "focusOff": {
+    "message": "已退出专注模式"
+  },
+  "keyFocus": {
+    "message": "专注模式：隐藏工具栏与侧边栏"
+  },
+  "keyHeading": {
+    "message": "下一个／上一个标题"
   },
   "keyFold": {
     "message": "全部折叠／全部展开"
@@ -735,11 +822,71 @@
   "paletteContrast": {
     "message": "高对比"
   },
+  "paletteGreen": {
+    "message": "护眼绿"
+  },
+  "paletteGraphite": {
+    "message": "石墨"
+  },
+  "paletteCustom": {
+    "message": "自定义"
+  },
+  "colorBg": {
+    "message": "背景"
+  },
+  "colorFg": {
+    "message": "文字"
+  },
+  "colorAccent": {
+    "message": "强调色"
+  },
+  "colorSv": {
+    "message": "饱和度与亮度（方向键调整）"
+  },
+  "colorHue": {
+    "message": "色相"
+  },
+  "colorCancel": {
+    "message": "取消"
+  },
+  "colorDone": {
+    "message": "完成"
+  },
+  "colorName": {
+    "message": "$1・$2"
+  },
+  "colorReset": {
+    "message": "重置颜色"
+  },
+  "colorInvalid": {
+    "message": "请输入色值，例如 #1e1e2e"
+  },
+  "colorLowContrast": {
+    "message": "对比度不足，文字不易阅读（建议 4.5:1 以上）：$1"
+  },
+  "settingsExport": {
+    "message": "导出设置"
+  },
+  "settingsImport": {
+    "message": "导入设置…"
+  },
+  "settingsImportHint": {
+    "message": "选择从 Markloupe 导出的设置文件。授权文件夹与阅读位置不在文件中。"
+  },
+  "importDone": {
+    "message": "已导入 $1 项设置"
+  },
+  "importPartial": {
+    "message": "已导入 $1 项设置，跳过 $2 个不合法的值"
+  },
+  "importInvalid": {
+    "message": "这不是 Markloupe 的设置文件"
+  },
   "optWebAccess": {
     "message": "也在网页上的 .md 文件启用"
   },
   "optWebAccessNote": {
-    "message": "Chrome 会询问是否允许读取和更改所有网站上的数据。MarkLens 仍只在网址以 .md、.markdown、.mkd 或 .mdx 结尾时运行。已打开的标签页需要刷新。"
+    "message": "Chrome 会询问是否允许读取和更改所有网站上的数据。Markloupe 仍只在网址以 .md、.markdown、.mkd 或 .mdx 结尾时运行。已打开的标签页需要刷新。"
   },
   "optSync": {
     "message": "同步设置到我的其他电脑"

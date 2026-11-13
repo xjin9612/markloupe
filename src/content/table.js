@@ -1,9 +1,9 @@
 'use strict'
 // 表格增強：拖拉欄寬、點表頭排序、篩選列、複製為 TSV、換行切換、全螢幕
-var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
+var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
 ;(() => {
-  const { h, t } = MarkLens
+  const { h, t } = Markloupe
   const collator = new Intl.Collator('zh-Hant', { numeric: true, sensitivity: 'base' })
 
   /* ---------- 排序值解析 ---------- */
@@ -21,6 +21,8 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
     if (unit && SIZE_UNIT[unit]) n *= SIZE_UNIT[unit]
     return Number.isFinite(n) ? n : null
   }
+
+  const NEGATIVE_NUMBER = /^-(?:\d[\d,]*(?:\.\d+)?|\.\d+)%?$/
 
   const DATE_RE = /^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}(?:[ T]\d{1,2}:\d{2}(?::\d{2})?)?/
   function parseDate(s) {
@@ -73,8 +75,9 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
 
   /**
    * 增強單一表格，回傳控制器 { getState, setState }，供自動更新後還原狀態
+   * @param {string[]} [source] 原文的每一行：複製成 Markdown 時沿用原文的列，保留粗體、連結等格式
    */
-  MarkLens.enhanceTable = function (table, settings) {
+  Markloupe.enhanceTable = function (table, settings, source) {
     const head = headerRow(table)
     const ths = head ? Array.from(head.cells) : []
     // 有合併儲存格的表頭無法對應欄位，只提供複製與換行等基本功能
@@ -104,9 +107,21 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
           })
         : null
     const btn = (text, title, fn) => h('button', { class: 'ml-btn', text, title, on: { click: fn } })
-    const copyBtn = btn(t('copy'), t('tableCopyTitle'), async () => {
-      MarkLens.flash(copyBtn, t((await MarkLens.copyText(toTSV())) ? 'copied' : 'failed'))
+    const copy = async text => Markloupe.flash(copyBtn, t((await Markloupe.copyText(text)) ? 'copied' : 'failed'))
+    const copyBtn = btn(t('copy'), t('tableCopyTitle'), () => {
+      if (Markloupe.menuOpenFor(copyBtn)) return Markloupe.closeMenu()
+      Markloupe.openMenu({
+        anchor: copyBtn,
+        label: t('copy'),
+        items: [
+          { label: t('tableCopyTsv'), fn: () => copy(toTSV()) },
+          { label: t('tableCopyMd'), fn: () => copy(toMarkdown()) },
+          { label: t('tableDownloadCsv'), fn: downloadCsv },
+        ],
+      })
     })
+    copyBtn.setAttribute('aria-haspopup', 'menu')
+    copyBtn.setAttribute('aria-expanded', 'false')
     const fullBtn = btn(t('tableFullscreen'), t('tableFullscreenTitle'), () => toggleFull())
     const title = h('span', { class: 'ml-table-title' })
     const bar = h('div', { class: 'ml-table-bar' }, [
@@ -120,25 +135,36 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
       h('span', { class: 'ml-table-esc', attrs: { 'aria-hidden': 'true' } }), // 文字由 CSS 產生，不算進字數與頁內搜尋
     ])
     // inner 的寬度貼齊表格本身，工具列才會對齊表格右緣（wrap 可能比表格寬）
-    wrap.append(h('div', { class: 'ml-table-inner' }, [bar, view]))
+    const inner = h('div', { class: 'ml-table-inner' }, [bar, view])
+    wrap.append(inner)
 
     // 橫向捲動時，還有內容的一側顯示陰影；欄寬拖拉與視窗縮放都會改變可捲動的範圍
-    const edges = MarkLens.rafThrottle(() => {
+    const edges = Markloupe.rafThrottle(() => {
       const max = scroller.scrollWidth - scroller.clientWidth
       view.classList.toggle('ml-more-left', scroller.scrollLeft > 1)
       view.classList.toggle('ml-more-right', scroller.scrollLeft < max - 1)
+      // 工具列比表格寬時改成對齊表格左緣，往右延伸，才不會超出文字欄左側；最寬到 wrap（表格所在的欄寬）
+      bar.style.maxWidth = `${wrap.clientWidth}px`
+      inner.classList.toggle('ml-bar-start', bar.offsetWidth > inner.offsetWidth)
     })
     scroller.addEventListener('scroll', edges, { passive: true })
     const ro = new ResizeObserver(edges)
+    ro.observe(wrap)
     ro.observe(scroller)
     ro.observe(table)
+    ro.observe(bar)
 
-    /** 全螢幕標題：表格所在章節的標題與列數 */
-    function fullTitle() {
+    /** 表格所在章節的標題文字；沒有標題時是文件標題 */
+    function sectionTitle() {
       let n = wrap
       while (n.parentElement && !n.parentElement.classList.contains('markdown-body')) n = n.parentElement
       while ((n = n.previousElementSibling) && !/^H[1-6]$/.test(n.tagName));
-      return `${n?.dataset.mlText || document.title} · ${t('tableRows', String(rowCount))}`
+      return n?.dataset.mlText || document.title
+    }
+
+    /** 全螢幕標題：表格所在章節的標題與列數 */
+    function fullTitle() {
+      return `${sectionTitle()} · ${t('tableRows', String(rowCount))}`
     }
 
     function applyFilter() {
@@ -154,14 +180,63 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
       wrap.classList.toggle('ml-filtered', !!q)
     }
 
+    /* 複製與下載都套用目前的排序與篩選：只輸出看得到的列，依畫面上的順序 */
+    const shownRows = () => bodyRows(table, head).filter(r => !r.hidden)
+
     function toTSV() {
       const clean = c => c.innerText.replace(/[\t\r\n]+/g, ' ').trim()
-      const lines = []
-      if (head) lines.push(Array.from(head.cells).map(clean).join('\t'))
-      for (const r of bodyRows(table, head)) {
-        if (!r.hidden) lines.push(Array.from(r.cells).map(clean).join('\t'))
+      return [head, ...shownRows()]
+        .filter(Boolean)
+        .map(r => Array.from(r.cells).map(clean).join('\t'))
+        .join('\n')
+    }
+
+    /**
+     * 原文的表頭、分隔列與每一列；對不上時回傳 null（以 HTML 寫的表格、列數與原文行數不同）
+     * 表格在引用或清單裡時，去掉每行前面相同的 > 與縮排
+     */
+    function sourceRows() {
+      const start = Number(table.dataset.mlLine)
+      const end = Number(table.dataset.mlEnd)
+      const rows = [...original.values()].flat().filter(r => r !== head)
+      if (!source || !head || table.dataset.mlLine == null || end - start - 2 !== rows.length) return null
+      const lines = source.slice(start, end)
+      const prefix = /^[ \t>]*/.exec(lines[0])[0]
+      if (!lines.every(l => l.startsWith(prefix) && l.includes('|'))) return null
+      const strip = l => l.slice(prefix.length).trimEnd()
+      return { head: strip(lines[0]), delim: strip(lines[1]), rows: new Map(rows.map((r, i) => [r, strip(lines[i + 2])])) }
+    }
+
+    function toMarkdown() {
+      const src = sourceRows()
+      if (src) return [src.head, src.delim, ...shownRows().map(r => src.rows.get(r))].join('\n')
+      // 沒有原文：由畫面上的文字產生，格式只剩純文字；反斜線也要跳脫，否則文字裡的 \| 會被當成跳脫的 |，切錯欄
+      const cell = c => c.innerText.replace(/\s*\n\s*/g, ' ').trim().replace(/[\\|]/g, '\\$&')
+      const line = cells => `| ${cells.join(' | ')} |`
+      const first = head || shownRows()[0]
+      if (!first) return ''
+      const align = c => ({ left: ':---', center: ':---:', right: '---:' })[c.style.textAlign] || '---'
+      const rows = shownRows().filter(r => r !== first)
+      return [line([...first.cells].map(cell)), line([...first.cells].map(align)), ...rows.map(r => line([...r.cells].map(cell)))].join('\n')
+    }
+
+    /**
+     * CSV：加上 BOM，Excel 才會以 UTF-8 開啟；換行用 CRLF
+     * 以 = + - @ 開頭的儲存格前面加 '，Excel 開啟時才不會把文件內容當成公式執行；
+     * 只有整格是負數（-5、-1,234.5、-12%）時不加，-2+3 這類算式照樣加
+     */
+    function toCSV() {
+      const field = c => {
+        let v = c.innerText.trim()
+        if (/^[=+@\t\r]/.test(v) || (v.startsWith('-') && !NEGATIVE_NUMBER.test(v))) v = `'${v}`
+        return /[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v
       }
-      return lines.join('\n')
+      const lines = [head, ...shownRows()].filter(Boolean).map(r => Array.from(r.cells).map(field).join(','))
+      return `\ufeff${lines.join('\r\n')}\r\n`
+    }
+
+    function downloadCsv() {
+      Markloupe.downloadBlob(new Blob([toCSV()], { type: 'text/csv;charset=utf-8' }), `${sectionTitle() || Markloupe.docBaseName()}.csv`)
     }
 
     function toggleFull(force) {

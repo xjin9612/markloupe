@@ -1,9 +1,36 @@
 # Changelog
 
-All notable changes to MarkLens are documented here.
+All notable changes to Markloupe are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [1.9.0] - 2026-11-14
+
+### Added
+- **Soft green** and **Graphite** palettes (popup → **Colors**), for both light and dark themes. The dark Graphite is based on the colors of JetBrains Islands Dark
+- **Custom** colors: pick the background, text and accent colors for the light and dark themes (popup → **Colors** → *Custom*). Markloupe works out the other colors, and warns when the text or accent color has less than 4.5:1 contrast. Open reading pages preview the colors while you adjust them; click **Done** to keep them
+- **Export → Word document (.docx)**: headings, lists, tables, code, images and Mermaid diagrams become Word styles and pictures, formulas become editable Word equations, and footnotes become Word footnotes. Choose the Chinese, Latin and code fonts, the body size and the paper in the popup → **Word export**
+- Choose the body font of reading pages: system sans-serif, serif, or your own font names (popup → **Appearance**)
+- Click a formula to copy its LaTeX source
+- Hover or focus a footnote mark to read the footnote in place
+- `n` / `p` jump to the next / previous heading, skipping folded sections
+- Focus mode (`f`, or the width menu) hides the toolbar and sidebar in the current tab. Press `f` again to leave
+- Export your settings to a JSON file and import them on another browser (popup → **Export settings** / **Import settings…**). Invalid values are skipped
+- The outline shows how many tasks each section has done, such as 3/8, and updates when you check one off
+- The table **Copy** button is now a menu: copy as TSV, copy as Markdown that keeps the original formatting, or download a CSV file. All three follow the current sort and filter
+
+### Changed
+- MarkLens is now **Markloupe**, because other Markdown extensions in the Chrome Web Store already use the name MarkLens. The repository moves to `xjin9612/markloupe`; old GitHub links redirect. Settings, synced settings and authorized folders carry over when you update
+- The store description now leads with what sets Markloupe apart: tables you can sort, filter and resize, and tasks you check off in the file itself
+- The toolbar's **Export HTML** button is now **Export**, with the HTML and Word options in its menu
+- The popup lists the settings you change most often first. Reading options such as Mermaid and math are in a new collapsible **Reading** section, **Help** and **Shortcut settings** are icons at the top, and the **Raw text** button is gone (use the toolbar button or `r`)
+- Front matter made of simple `key: value` lines is shown as a key–value list instead of raw YAML
+
+### Fixed
+- Some code colors and alert titles in the GitHub, sepia and high-contrast light palettes are darker, so they reach 4.5:1 contrast
+- **Copy location** for a selection that starts at a task checkbox (for example, triple-clicking a task) gave an end line of `NaN`
+- On a table narrower than its toolbar, the toolbar no longer sticks out past the left edge of the text column
 
 ## [1.8.0] - 2026-11-12
 
@@ -177,14 +204,15 @@ First public release.
 ### Security
 - Allow-list HTML sanitizer, minimal permissions (`storage` only), no remote code
 
-[Unreleased]: https://github.com/xjin9612/marklens/compare/v1.8.0...HEAD
-[1.8.0]: https://github.com/xjin9612/marklens/compare/v1.7.1...v1.8.0
-[1.7.1]: https://github.com/xjin9612/marklens/compare/v1.7.0...v1.7.1
-[1.7.0]: https://github.com/xjin9612/marklens/compare/v1.6.0...v1.7.0
-[1.6.0]: https://github.com/xjin9612/marklens/compare/v1.5.0...v1.6.0
-[1.5.0]: https://github.com/xjin9612/marklens/compare/v1.4.0...v1.5.0
-[1.4.0]: https://github.com/xjin9612/marklens/compare/v1.3.0...v1.4.0
-[1.3.0]: https://github.com/xjin9612/marklens/compare/v1.2.0...v1.3.0
-[1.2.0]: https://github.com/xjin9612/marklens/compare/v1.1.0...v1.2.0
-[1.1.0]: https://github.com/xjin9612/marklens/compare/v1.0.0...v1.1.0
-[1.0.0]: https://github.com/xjin9612/marklens/releases/tag/v1.0.0
+[Unreleased]: https://github.com/xjin9612/markloupe/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/xjin9612/markloupe/compare/v1.8.0...v1.9.0
+[1.8.0]: https://github.com/xjin9612/markloupe/compare/v1.7.1...v1.8.0
+[1.7.1]: https://github.com/xjin9612/markloupe/compare/v1.7.0...v1.7.1
+[1.7.0]: https://github.com/xjin9612/markloupe/compare/v1.6.0...v1.7.0
+[1.6.0]: https://github.com/xjin9612/markloupe/compare/v1.5.0...v1.6.0
+[1.5.0]: https://github.com/xjin9612/markloupe/compare/v1.4.0...v1.5.0
+[1.4.0]: https://github.com/xjin9612/markloupe/compare/v1.3.0...v1.4.0
+[1.3.0]: https://github.com/xjin9612/markloupe/compare/v1.2.0...v1.3.0
+[1.2.0]: https://github.com/xjin9612/markloupe/compare/v1.1.0...v1.2.0
+[1.1.0]: https://github.com/xjin9612/markloupe/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/xjin9612/markloupe/releases/tag/v1.0.0

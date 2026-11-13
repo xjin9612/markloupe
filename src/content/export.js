@@ -1,6 +1,6 @@
 'use strict'
 // 匯出 HTML：把目前的渲染結果存成單一 HTML 檔（樣式內嵌、不含任何 JavaScript），可離線開啟或分享
-var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
+var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
 ;(() => {
   // 匯出的檔案禁止執行任何腳本；圖片與影音可來自任何位置，字型只允許內嵌
@@ -38,8 +38,7 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
     }
   }
 
-  // 與匯出檔名使用同一份副檔名清單，改寫後的連結才對得上匯出的檔名
-  const MD_EXT = /\.(md|markdown|mkd|mdx)$/i
+  const { MD_EXT } = Markloupe
 
   /** 路徑部分是 Markdown 檔時，副檔名改成 .html；query、錨點與原文的編碼不變 */
   function mdToHtml(href) {
@@ -83,12 +82,16 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
       box.disabled = true
       box.removeAttribute('title')
     })
-    // 匯出的檔案沒有放大功能：圖片不再是按鈕；表頭不再可聚焦排序
+    // 匯出的檔案沒有放大與複製功能：圖片不再是按鈕；表頭不再可聚焦排序；公式不再點一下複製
     for (const img of clone.querySelectorAll('img.ml-zoomable')) {
       img.classList.remove('ml-zoomable')
       for (const a of ['tabindex', 'role', 'aria-label']) img.removeAttribute(a)
     }
     for (const th of clone.querySelectorAll('th.ml-sortable')) th.removeAttribute('tabindex')
+    for (const el of clone.querySelectorAll('.ml-math-copy')) {
+      el.classList.remove('ml-math-copy')
+      el.removeAttribute('title')
+    }
     // 絕對網址讓檔案搬到別處後仍有效；頁內錨點維持原樣
     const rewrite = (el, attr) => {
       const raw = el.getAttribute(attr)
@@ -149,7 +152,7 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
   }
 
   /** 部分內容（例如一個章節）整理成靜態 HTML，供複製到剪貼簿 */
-  MarkLens.staticHtml = function (nodes) {
+  Markloupe.staticHtml = function (nodes) {
     const box = document.createElement('article')
     for (const n of nodes) box.append(n.cloneNode(true))
     return staticArticle(box).innerHTML
@@ -161,17 +164,18 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
    *   否則圖片與連結一律改成絕對網址
    * @returns {Promise<{html: string, missed: number, needsWebAccess: boolean}>} missed 與 needsWebAccess 同 embedImages
    */
-  MarkLens.buildExportHtml = async function (article, { embed = false } = {}) {
+  Markloupe.buildExportHtml = async function (article, { embed = false } = {}) {
     const root = document.documentElement
     const body = staticArticle(article, { portable: embed })
     const images = embed ? await embedImages(body) : { missed: 0, needsWebAccess: false }
     let css = `${(await asset('src/shared/tokens.css')).text}\n${(await asset('src/content/content.css')).text}`
     if (article.querySelector('.katex')) css += `\n${await katexCss()}`
     // 程式碼區塊中英對齊（fonts.js 依本機字型算出的設定）
-    await MarkLens.codeFontReady
-    if (MarkLens.codeFontCss) css += `\n${MarkLens.codeFontCss}`
+    await Markloupe.codeFontReady
+    if (Markloupe.codeFontCss) css += `\n${Markloupe.codeFontCss}`
+    if (Markloupe.paletteCss) css += `\n${Markloupe.paletteCss}`
     // 使用者自訂的 CSS 放在最後，與閱讀頁相同可覆蓋前面的樣式
-    const custom = (await MarkLens.loadSettings()).customCss
+    const custom = (await Markloupe.loadSettings()).customCss
     if (custom) css += `\n${custom.replace(/<\/style/gi, '<\\/style')}` // 不能提前結束 <style>
 
     // 沿用目前的主題、字體、行高與文字寬度
@@ -179,7 +183,7 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
       .filter(p => p.startsWith('--ml-'))
       .map(p => `${p}: ${root.style.getPropertyValue(p)}`)
       .join('; ')
-    const classes = ['marklens', 'ml-toc-hidden', 'ml-export']
+    const classes = ['markloupe', 'ml-toc-hidden', 'ml-export']
     for (const c of ['ml-wide-blocks', 'ml-code-wrap']) if (root.classList.contains(c)) classes.push(c)
     const version = chrome.runtime.getManifest().version
 
@@ -189,7 +193,7 @@ var MarkLens = globalThis.MarkLens || (globalThis.MarkLens = {})
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="${CSP}">
-<meta name="generator" content="MarkLens ${escapeHtml(version)}">
+<meta name="generator" content="Markloupe ${escapeHtml(version)}">
 <title>${escapeHtml(document.title)}</title>
 <style>
 ${css}
@@ -207,22 +211,10 @@ ${css}
    * 匯出並下載；檔名沿用 .md 的檔名
    * @returns {Promise<{name: string, missed: number, needsWebAccess: boolean}>}
    */
-  MarkLens.exportHtml = async function (article, opts) {
-    const { html, missed, needsWebAccess } = await MarkLens.buildExportHtml(article, opts)
-    let base = location.pathname.split('/').pop() || 'document'
-    try {
-      base = decodeURIComponent(base)
-    } catch {
-      // 不合法的 % 編碼：沿用原字串
-    }
-    base = base.replace(MD_EXT, '')
-    const name = `${base}.html`
-    const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }))
-    const a = MarkLens.h('a', { href: url, download: name })
-    document.body.append(a)
-    a.click()
-    a.remove()
-    setTimeout(() => URL.revokeObjectURL(url), 10000)
+  Markloupe.exportHtml = async function (article, opts) {
+    const { html, missed, needsWebAccess } = await Markloupe.buildExportHtml(article, opts)
+    const name = `${Markloupe.docBaseName()}.html`
+    Markloupe.downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), name)
     return { name, missed, needsWebAccess }
   }
 })()

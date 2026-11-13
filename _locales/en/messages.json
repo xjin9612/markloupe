@@ -4,10 +4,10 @@
     "description": "Name of this locale folder, read by the extension to load the whole file. Do not translate."
   },
   "extName": {
-    "message": "MarkLens – Markdown Reader"
+    "message": "Markloupe – Markdown Reader"
   },
   "extDescription": {
-    "message": "Lightweight, auditable Markdown reader: outline, folding, resizable sortable tables, Mermaid, and task check-off in local files."
+    "message": "Markdown reader for working docs: sort, filter and resize tables, check off tasks saved to the file, outline, Mermaid and math."
   },
   "cmdToggleToc": {
     "message": "Show / hide sidebar (current tab)"
@@ -132,6 +132,12 @@
   "selectCopyLocation": {
     "message": "Copy location"
   },
+  "mathCopyTitle": {
+    "message": "Click to copy LaTeX"
+  },
+  "mathCopied": {
+    "message": "LaTeX copied"
+  },
   "mdCopied": {
     "message": "Markdown copied"
   },
@@ -139,10 +145,10 @@
     "message": "Couldn't copy to the clipboard"
   },
   "toolExport": {
-    "message": "Export HTML"
+    "message": "Export"
   },
   "toolExportTitle": {
-    "message": "Download what you see as an HTML file (no scripts). Choose a single file with images embedded, or keep links to the images"
+    "message": "Download what you see as an HTML file (no scripts) or a Word document"
   },
   "toolPrint": {
     "message": "Print / PDF"
@@ -157,19 +163,76 @@
     "message": "Export failed: $1"
   },
   "exportMenu": {
-    "message": "Export HTML"
+    "message": "Export"
   },
   "exportEmbed": {
-    "message": "Single file (images embedded)"
+    "message": "HTML, single file (images embedded)"
+  },
+  "exportDocx": {
+    "message": "Word document (.docx)"
+  },
+  "secDocx": {
+    "message": "Word export"
+  },
+  "secDocxNote": {
+    "message": "fonts, size and paper of exported .docx files"
+  },
+  "docxCjkFont": {
+    "message": "Chinese / Japanese / Korean font"
+  },
+  "docxLatinFont": {
+    "message": "Latin font"
+  },
+  "docxCodeFont": {
+    "message": "Code font"
+  },
+  "docxFontAuto": {
+    "message": "By document language"
+  },
+  "fontJhengHei": {
+    "message": "Microsoft JhengHei"
+  },
+  "fontMingLiU": {
+    "message": "PMingLiU"
+  },
+  "fontKai": {
+    "message": "DFKai-SB (Kai)"
+  },
+  "fontYaHei": {
+    "message": "Microsoft YaHei"
+  },
+  "fontSimSun": {
+    "message": "SimSun"
+  },
+  "docxFontName": {
+    "message": "Font name (as shown in Word)"
+  },
+  "docxFontSize": {
+    "message": "Body size (pt)"
+  },
+  "docxPaper": {
+    "message": "Paper"
+  },
+  "bodyFont": {
+    "message": "Body font"
+  },
+  "bodyFontSans": {
+    "message": "System (sans-serif)"
+  },
+  "bodyFontSerif": {
+    "message": "Serif"
+  },
+  "bodyFontName": {
+    "message": "Font names, separated by commas"
   },
   "exportLinked": {
-    "message": "Link to images"
+    "message": "HTML, link to images"
   },
   "exportMissed": {
     "message": "Exported $1. Images not embedded: $2. They keep their original addresses"
   },
   "exportNeedsWebAccess": {
-    "message": ". If an image from a website opens in the browser, turn on \"$1\" in the MarkLens popup and try again"
+    "message": ". If an image from a website opens in the browser, turn on \"$1\" in the Markloupe popup and try again"
   },
   "taskTitle": {
     "message": "Click to check / uncheck and save to the file"
@@ -208,7 +271,7 @@
     "message": "Saving checkboxes is turned off — turn it on in the popup"
   },
   "taskAmbiguous": {
-    "message": "Several authorized folders contain this file, so MarkLens can't tell which one to save. Remove the extra folder"
+    "message": "Several authorized folders contain this file, so Markloupe can't tell which one to save. Remove the extra folder"
   },
   "taskNotUtf8": {
     "message": "This file is not UTF-8 and cannot be saved"
@@ -220,7 +283,7 @@
     "message": "unknown error"
   },
   "orphanBefore": {
-    "message": "MarkLens was updated — "
+    "message": "Markloupe was updated — "
   },
   "orphanReload": {
     "message": "reload"
@@ -246,8 +309,17 @@
   "tableFilter": {
     "message": "Filter"
   },
+  "tableCopyTsv": {
+    "message": "Copy as TSV (pastes into spreadsheets)"
+  },
+  "tableCopyMd": {
+    "message": "Copy as Markdown"
+  },
+  "tableDownloadCsv": {
+    "message": "Download CSV"
+  },
   "tableCopyTitle": {
-    "message": "Copy as TSV (paste into Excel), using the current sort and filter"
+    "message": "Copy or download the table, as currently sorted and filtered"
   },
   "tableRows": {
     "message": "$1 rows"
@@ -327,6 +399,9 @@
   "filesEmpty": {
     "message": "(no Markdown files)"
   },
+  "secReading": {
+    "message": "Reading"
+  },
   "secFiles": {
     "message": "File list"
   },
@@ -348,11 +423,14 @@
   "tocLabel": {
     "message": "Sidebar"
   },
+  "tocTasks": {
+    "message": "$1 of $2 tasks done"
+  },
   "tocStats": {
     "message": "About $1 words · $2 min"
   },
   "popupTitle": {
-    "message": "MarkLens settings"
+    "message": "Markloupe settings"
   },
   "popupEnable": {
     "message": "Enabled"
@@ -501,9 +579,6 @@
   "refreshInterval": {
     "message": "Check interval (ms)"
   },
-  "toggleRaw": {
-    "message": "Toggle source"
-  },
   "shortcutSettings": {
     "message": "Shortcuts"
   },
@@ -519,17 +594,14 @@
   "statusSavedReload": {
     "message": "Saved — reload tabs to apply"
   },
-  "statusNotMarkdown": {
-    "message": "This tab is not a Markdown page"
-  },
   "grantPageTitle": {
-    "message": "MarkLens: folder access"
+    "message": "Markloupe: folder access"
   },
   "grantH1": {
     "message": "Folder access for saving tasks"
   },
   "grantIntro": {
-    "message": "To save a checked task back to its file, MarkLens needs read/write access to the folder. Access is kept inside the extension; ordinary web pages, including local HTML files, cannot reach it."
+    "message": "To save a checked task back to its file, Markloupe needs read/write access to the folder. Access is kept inside the extension; ordinary web pages, including local HTML files, cannot reach it."
   },
   "grantBackNote": {
     "message": "When you're done, go back to the document and click the checkbox again."
@@ -589,7 +661,7 @@
     "message": "Authorized: $1"
   },
   "welcomeTitle": {
-    "message": "Welcome to MarkLens"
+    "message": "Welcome to Markloupe"
   },
   "welcomeLead": {
     "message": "Read Markdown right in the browser: outline, folding, sortable tables, Mermaid diagrams — and check off tasks straight into the file."
@@ -601,7 +673,7 @@
     "message": "To read <code>.md</code> files on your computer, Chrome needs a switch that only you can turn on."
   },
   "step1Li1": {
-    "message": "Open MarkLens's settings with the button below"
+    "message": "Open Markloupe's settings with the button below"
   },
   "step1Li2": {
     "message": "Turn on <b>Allow access to file URLs</b>"
@@ -628,7 +700,7 @@
     "message": "Drag any <code>.md</code> file into a Chrome window, or type its path in the address bar (for example <code>D:\\Projects\\README.md</code>). To read <code>.md</code> files on websites, turn on the option below."
   },
   "step2Tip": {
-    "message": "Tip: pin MarkLens to the toolbar (puzzle icon → pin). Its button opens theme, font and layout settings."
+    "message": "Tip: pin Markloupe to the toolbar (puzzle icon → pin). Its button opens theme, font and layout settings."
   },
   "step3Title": {
     "message": "Everyday keys"
@@ -650,6 +722,21 @@
   },
   "keyTheme": {
     "message": "Cycle theme: auto → light → dark"
+  },
+  "focusMode": {
+    "message": "Focus mode (f)"
+  },
+  "focusOn": {
+    "message": "Focus mode: toolbar and sidebar hidden. Press f to leave"
+  },
+  "focusOff": {
+    "message": "Focus mode off"
+  },
+  "keyFocus": {
+    "message": "Focus mode: hide the toolbar and sidebar"
+  },
+  "keyHeading": {
+    "message": "Next / previous heading"
   },
   "keyFold": {
     "message": "Fold all / unfold all"
@@ -735,11 +822,71 @@
   "paletteContrast": {
     "message": "High contrast"
   },
+  "paletteGreen": {
+    "message": "Soft green"
+  },
+  "paletteGraphite": {
+    "message": "Graphite"
+  },
+  "paletteCustom": {
+    "message": "Custom"
+  },
+  "colorBg": {
+    "message": "Background"
+  },
+  "colorFg": {
+    "message": "Text"
+  },
+  "colorAccent": {
+    "message": "Accent"
+  },
+  "colorSv": {
+    "message": "Saturation and brightness (arrow keys)"
+  },
+  "colorHue": {
+    "message": "Hue"
+  },
+  "colorCancel": {
+    "message": "Cancel"
+  },
+  "colorDone": {
+    "message": "Done"
+  },
+  "colorName": {
+    "message": "$1 · $2"
+  },
+  "colorReset": {
+    "message": "Reset colors"
+  },
+  "colorInvalid": {
+    "message": "Enter a color code such as #1e1e2e"
+  },
+  "colorLowContrast": {
+    "message": "Low contrast, hard to read (4.5:1 or more is better): $1"
+  },
+  "settingsExport": {
+    "message": "Export settings"
+  },
+  "settingsImport": {
+    "message": "Import settings…"
+  },
+  "settingsImportHint": {
+    "message": "Choose a settings file exported from Markloupe. Authorized folders and reading positions aren’t included."
+  },
+  "importDone": {
+    "message": "Imported $1 settings"
+  },
+  "importPartial": {
+    "message": "Imported $1 settings; skipped $2 invalid values"
+  },
+  "importInvalid": {
+    "message": "This isn’t a Markloupe settings file"
+  },
   "optWebAccess": {
     "message": "Also open .md files on websites"
   },
   "optWebAccessNote": {
-    "message": "Chrome will ask to read and change your data on all websites. MarkLens still runs only on addresses that end in .md, .markdown, .mkd or .mdx. Reload tabs that are already open."
+    "message": "Chrome will ask to read and change your data on all websites. Markloupe still runs only on addresses that end in .md, .markdown, .mkd or .mdx. Reload tabs that are already open."
   },
   "optSync": {
     "message": "Sync settings to my other computers"

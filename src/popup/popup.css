@@ -8,7 +8,11 @@ body {
   color: var(--fg);
   font: 13px/1.5 var(--ml-font);
 }
-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+header { display: flex; align-items: center; gap: 2px; margin-bottom: 8px; }
+header strong { margin-right: auto; }
+header .switch { margin-left: 8px; }
+.icon-btn { display: inline-flex; padding: 4px; border-color: transparent; color: var(--muted); }
+.icon-btn:hover { color: var(--fg); }
 section, details.sec { border-top: 1px solid var(--border); padding: 8px 0; }
 section, .sec-body { display: grid; gap: 6px; }
 .sec-body { margin-top: 6px; }
@@ -28,7 +32,9 @@ select, input[type=number] {
   color: var(--fg);
   font: inherit;
 }
-footer { border-top: 1px solid var(--border); padding-top: 10px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+/* 字型選項較長（如「By document language」「Times New Roman」），字寬又隨作業系統不同：選單放在標籤下一行，佔滿整欄 */
+label:has(> select[data-font]) { display: grid; gap: 4px; justify-content: stretch; }
+select[data-font] { width: 100%; }
 button {
   padding: 4px 10px;
   border: 1px solid var(--border);
@@ -39,12 +45,15 @@ button {
   cursor: pointer;
 }
 button:hover { border-color: var(--accent); }
-#status { color: var(--accent); font-size: 12px; }
+/* 區塊是 grid，按鈕預設會撐滿整列 */
+section > button, .sec-body > button, .custom-colors > button { justify-self: start; }
+/* 存檔提示浮在視窗底部：popup 捲動到哪裡都看得到，出現與消失時版面不跳動；寬度同設定欄，在分頁開啟時也貼著設定欄 */
+#status { position: fixed; left: 14px; bottom: 8px; box-sizing: border-box; width: 300px; margin: 0; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--accent); font-size: 12px; }
+#status:empty { display: none; }
 .warning { background: var(--warn-bg); padding: 8px; border-radius: 6px; margin: 0 0 8px; }
 .warning button { margin-top: 6px; }
 h2 { margin: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
 h2 small { font-weight: 400; margin-left: 4px; }
-#status { flex-basis: 100%; }
 label.stack { display: grid; gap: 4px; justify-content: stretch; }
 input[type=text],
 textarea {
@@ -62,3 +71,21 @@ textarea { resize: vertical; }
 
 /* 鍵盤焦點：與閱讀頁一致的外框 */
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* 自訂配色：每列一種顏色，淺色與深色主題各一欄 */
+.custom-colors { display: grid; gap: 4px; padding: 6px 0 2px; }
+.cc-row { display: grid; grid-template-columns: 1fr 96px 96px; gap: 6px; align-items: center; }
+.cc-head { font-size: 12px; color: var(--muted); }
+.cc-cell { display: flex; gap: 4px; align-items: center; }
+.cc-swatch { flex: none; width: 24px; height: 24px; padding: 0; border: 1px solid var(--border); border-radius: 4px; }
+.cc-swatch[aria-expanded=true] { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cc-picker { display: grid; gap: 8px; padding: 8px; border: 1px solid var(--border); border-radius: 6px; }
+.cc-picker strong { font-size: 12px; }
+.cc-sv { position: relative; height: 120px; border-radius: 4px; cursor: crosshair; touch-action: none; }
+.cc-sv-thumb { position: absolute; box-sizing: border-box; width: 12px; height: 12px; margin: -6px 0 0 -6px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0, 0, 0, .5); pointer-events: none; }
+.cc-hue { appearance: none; width: 100%; height: 12px; margin: 0; border-radius: 6px; background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
+.cc-hue::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0, 0, 0, .5); background: transparent; }
+.cc-picker-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.cc-cell input[type=text] { width: 68px; padding: 2px 4px; }
+.cc-cell input[type=text][aria-invalid=true] { border-color: var(--danger); }
+.cc-warning { color: var(--warn); }
+.settings-file { display: flex; gap: 6px; }
