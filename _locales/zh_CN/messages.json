@@ -156,6 +156,30 @@
   "toolPrintTitle": {
     "message": "打印，或在打印对话框选“另存为 PDF”。折叠的段落会展开，并改用浅色以便印在纸上"
   },
+  "printMenu": {
+    "message": "打印"
+  },
+  "printAll": {
+    "message": "打印全部"
+  },
+  "printWithToc": {
+    "message": "打印全部，开头加上目录"
+  },
+  "printSection": {
+    "message": "只打印这一节：$1"
+  },
+  "printSectionNone": {
+    "message": "只打印当前这一节"
+  },
+  "printSectionNoneTitle": {
+    "message": "先滚动到要打印的章节"
+  },
+  "printTocTitle": {
+    "message": "目录"
+  },
+  "printTocEmpty": {
+    "message": "这份文档没有可列入目录的标题"
+  },
   "exportDone": {
     "message": "已导出 $1"
   },
@@ -458,6 +482,75 @@
   },
   "popupTitle": {
     "message": "Markloupe 设置"
+  },
+  "tabRecent": {
+    "message": "最近"
+  },
+  "recentSearch": {
+    "message": "搜索最近与固定的文档"
+  },
+  "recentPinned": {
+    "message": "固定"
+  },
+  "recentRecent": {
+    "message": "最近打开"
+  },
+  "recentNoMatch": {
+    "message": "没有符合的文档"
+  },
+  "recentPinFull": {
+    "message": "固定已满 $1 份，请先取消一个"
+  },
+  "docxTemplate": {
+    "message": "Word 模板"
+  },
+  "docxTemplateNone": {
+    "message": "未使用"
+  },
+  "docxTemplatePick": {
+    "message": "选择模板…"
+  },
+  "docxTemplateRemove": {
+    "message": "不使用模板"
+  },
+  "docxTemplateHint": {
+    "message": "套用模板中的样式（正文、标题、代码等的字体、大小、颜色与间距）。模板没有的样式按上方设置。模板只存在这台电脑，不同步。"
+  },
+  "docxTemplateSaved": {
+    "message": "已套用模板 $1"
+  },
+  "docxTemplateInvalid": {
+    "message": "无法读取：请选择 Word 文档（.docx）或模板（.dotx）"
+  },
+  "docxTemplateTooLarge": {
+    "message": "模板太大，无法读取"
+  },
+  "docxTemplateNoStyles": {
+    "message": "这个文件没有 Word 样式"
+  },
+  "secRecent": {
+    "message": "固定与最近打开的文档"
+  },
+  "recentEmpty": {
+    "message": "打开 Markdown 文档后会列在这里"
+  },
+  "recentMore": {
+    "message": "还有 $1 份"
+  },
+  "optRecentFiles": {
+    "message": "记录最近打开的文档"
+  },
+  "recentClear": {
+    "message": "清除最近记录"
+  },
+  "recentPin": {
+    "message": "固定"
+  },
+  "recentUnpin": {
+    "message": "取消固定"
+  },
+  "recentRemove": {
+    "message": "从列表移除"
   },
   "popupEnable": {
     "message": "启用"

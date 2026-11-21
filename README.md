@@ -69,7 +69,7 @@ Changed blocks get a colored bar, and a line marks where text was removed. Click
 
 ### Outline, folding and folders
 
-The sidebar outline highlights the section you're reading. Fold any section, or all of them at once. The **Files** tab lists the Markdown files and subfolders next to the document.
+The sidebar outline highlights the section you're reading. Fold any section, or all of them at once. The **Files** tab lists the Markdown files and subfolders next to the document. The **Recent** tab (in local documents) and the popup list the documents you opened recently and the ones you pinned, so you can open them again.
 
 ![Jumping through the outline, folding all sections and opening the Files tab](docs/screenshots/sidebar.gif)
 
@@ -87,11 +87,11 @@ Six palettes work with both the light and dark themes: GitHub, sepia, high contr
 
 ### Print, PDF, HTML and Word export
 
-**Print / PDF** prints the whole document in light colors, with every section expanded. The margins show only a page number. **Export** saves what you see as an HTML file or a Word document. **Single file** embeds the images, so the file works on its own when you share it. **Link to images** keeps the file small.
+**Print / PDF** prints the whole document in light colors, with every section expanded. The margins show only a page number. Its menu can also put a table of contents at the start, or print only the section you are reading. **Export** saves what you see as an HTML file or a Word document. **Single file** embeds the images, so the file works on its own when you share it. **Link to images** keeps the file small.
 
 In a **Single file** export, links to local files keep their relative paths, and links to `.md` files point to `.html`. Export the linked documents into the same folder, and the links work between the exported files. Heading anchors match only between files that Markloupe exported. **Link to images** turns local links into absolute `file://` addresses, which work only on your computer.
 
-**Word document** turns headings, lists, tables, code, images and diagrams into Word's own styles, and formulas into Word equations you can edit, so you can change the font of the whole document in one place. Choose the fonts, size and paper in the popup → **Word export**. With *By document language*, Chinese text uses Microsoft JhengHei (Traditional) or Microsoft YaHei (Simplified), Japanese uses Yu Gothic and Korean uses Malgun Gothic. Footnotes become Word footnotes, and the front matter `title`, `author` and `date` go at the top and into the document properties. Fonts aren't embedded; if the reader's computer lacks one, Word substitutes a similar font.
+**Word document** turns headings, lists, tables, code, images and diagrams into Word's own styles, and formulas into Word equations you can edit, so you can change the font of the whole document in one place. Choose the fonts, size and paper in the popup → **Word export**. With *By document language*, Chinese text uses Microsoft JhengHei (Traditional) or Microsoft YaHei (Simplified), Japanese uses Yu Gothic and Korean uses Malgun Gothic. Footnotes become Word footnotes, and the front matter `title`, `author` and `date` go at the top and into the document properties. Fonts aren't embedded; if the reader's computer lacks one, Word substitutes a similar font. To match your organization's look, choose a Word document or template (.docx or .dotx) in the popup → **Word export** → **Word template**: Markloupe uses its styles for body text, headings and the rest, matching styles by name, so templates from localized Word work too. A style named `Code`, `Code Char`, `Table Text` or `Markloupe Table` in the template replaces Markloupe's own.
 
 Add `lang` to the front matter (for example `lang: zh-TW`) to set the document language for the reader and the exported file.
 
@@ -137,7 +137,7 @@ Add `lang` to the front matter (for example `lang: zh-TW`) to set the document l
 - Interface in English, Traditional Chinese and Simplified Chinese
 
 **Sharing**
-- Print or save as PDF, with sections expanded and only page numbers in the margins
+- Print or save as PDF, with sections expanded and only page numbers in the margins; optionally with a table of contents, or only the current section
 - Export as a Word document with your choice of fonts, size and paper; images and diagrams are embedded, and formulas become editable Word equations
 - Export as HTML with styles, diagrams and math fonts embedded and no scripts. **Single file** also embeds the images. An image on a website is embedded only if that site allows it, or if **Also open .md files on websites** is on. Images that can't be read keep their address, and Markloupe tells you how many
 - The **Copy** menu has two modes. **Copy content** copies the Markdown source with HTML formatting attached, so apps that accept formatted text keep the formatting. **Copy location** copies the path and line range, such as `D:\notes\report.md:142-168 (Causes)` on Windows or `/Users/you/notes/report.md:142-168 (Causes)` on macOS, so you can point an AI tool at the exact lines

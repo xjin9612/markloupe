@@ -156,6 +156,30 @@
   "toolPrintTitle": {
     "message": "列印，或在列印對話框選「另存為 PDF」。摺疊的段落會展開，並改用淺色以便印在紙上"
   },
+  "printMenu": {
+    "message": "列印"
+  },
+  "printAll": {
+    "message": "列印全部"
+  },
+  "printWithToc": {
+    "message": "列印全部，開頭加上目錄"
+  },
+  "printSection": {
+    "message": "只印這一節：$1"
+  },
+  "printSectionNone": {
+    "message": "只印目前這一節"
+  },
+  "printSectionNoneTitle": {
+    "message": "先捲動到要列印的章節"
+  },
+  "printTocTitle": {
+    "message": "目錄"
+  },
+  "printTocEmpty": {
+    "message": "這份文件沒有可列入目錄的標題"
+  },
   "exportDone": {
     "message": "已匯出 $1"
   },
@@ -458,6 +482,75 @@
   },
   "popupTitle": {
     "message": "Markloupe 設定"
+  },
+  "tabRecent": {
+    "message": "最近"
+  },
+  "recentSearch": {
+    "message": "搜尋最近與釘選的文件"
+  },
+  "recentPinned": {
+    "message": "釘選"
+  },
+  "recentRecent": {
+    "message": "最近開過"
+  },
+  "recentNoMatch": {
+    "message": "沒有符合的文件"
+  },
+  "recentPinFull": {
+    "message": "釘選已滿 $1 份，請先取消一個"
+  },
+  "docxTemplate": {
+    "message": "Word 範本"
+  },
+  "docxTemplateNone": {
+    "message": "未使用"
+  },
+  "docxTemplatePick": {
+    "message": "選擇範本…"
+  },
+  "docxTemplateRemove": {
+    "message": "不使用範本"
+  },
+  "docxTemplateHint": {
+    "message": "套用範本中的樣式（內文、標題、程式碼等的字型、大小、顏色與間距）。範本沒有的樣式照上方設定。範本只存在這台電腦，不同步。"
+  },
+  "docxTemplateSaved": {
+    "message": "已套用範本 $1"
+  },
+  "docxTemplateInvalid": {
+    "message": "無法讀取：請選擇 Word 文件（.docx）或範本（.dotx）"
+  },
+  "docxTemplateTooLarge": {
+    "message": "範本太大，無法讀取"
+  },
+  "docxTemplateNoStyles": {
+    "message": "這個檔案沒有 Word 樣式"
+  },
+  "secRecent": {
+    "message": "釘選與最近開過的文件"
+  },
+  "recentEmpty": {
+    "message": "開啟 Markdown 文件後會列在這裡"
+  },
+  "recentMore": {
+    "message": "還有 $1 份"
+  },
+  "optRecentFiles": {
+    "message": "記錄最近開過的文件"
+  },
+  "recentClear": {
+    "message": "清除最近紀錄"
+  },
+  "recentPin": {
+    "message": "釘選"
+  },
+  "recentUnpin": {
+    "message": "取消釘選"
+  },
+  "recentRemove": {
+    "message": "從清單移除"
   },
   "popupEnable": {
     "message": "啟用"

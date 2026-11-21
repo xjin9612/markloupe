@@ -47,6 +47,7 @@ READ AND NAVIGATE
 • Sidebar outline with the current section highlighted and heading search
 • Fold any section; fold or unfold everything at once
 • Files tab: browse the Markdown files and subfolders next to the document, free
+• Recent tab: reopen recent and pinned documents, also from the popup
 • Links to missing local files get a wavy underline
 • Live reload for local files that keeps your scroll position, folds and table state, and highlights what changed
 • Open the file in VS Code at the section you're reading
@@ -59,7 +60,7 @@ MARKDOWN SUPPORT
 • Syntax highlighting with a copy button for code blocks, optional line numbers and highlighted lines ({1,3-5})
 • KaTeX math and Mermaid diagrams, in local files and on web pages
 • Box-drawing tables in code blocks stay aligned with Chinese, Japanese and Korean text
-• Export the current view as HTML to share: one self-contained file with the images embedded, or a file that links to them. Or print it / save it as a PDF with every section expanded
+• Export the current view as HTML to share: one self-contained file with the images embedded, or a file that links to them. Or print it / save it as a PDF with every section expanded, with a table of contents, or just the current section
 • Copy content or location: the Markdown source (with formatting for apps that accept rich text), or the file path and line range to point an AI tool at the right lines. Works on the whole document, one section or selected text
 • Line numbers in source view; click one to copy that line's location
 
@@ -97,6 +98,7 @@ Markloupe 把你在瀏覽器中開啟的 Markdown 檔案變成清楚好讀的頁
 • 側邊欄目錄：標示目前章節，可搜尋標題
 • 任何段落都能摺疊，也能一次全部摺疊或展開
 • 檔案分頁：瀏覽同一資料夾中的 Markdown 檔案與子資料夾，完全免費
+• 最近分頁：再次開啟最近開過或釘選的文件，彈出視窗也有
 • 指向不存在本機檔案的連結加上波浪底線
 • 本機檔案自動更新，保留捲動位置、摺疊狀態與表格設定，並標出改動
 • 以 VS Code 開啟檔案並跳到目前閱讀的段落
@@ -109,7 +111,7 @@ Markdown 支援
 • 程式碼語法高亮，附複製按鈕，可顯示行號與標示指定行（{1,3-5}）
 • KaTeX 數學公式與 Mermaid 圖表，本機檔案與網頁上都能繪製
 • 程式碼區塊中的框線字元表格，中日韓文字也能對齊
-• 把目前畫面匯出成 HTML 方便分享：內嵌圖片的單一檔，或保留圖片連結；也能列印／存成 PDF，摺疊的段落會全部展開
+• 把目前畫面匯出成 HTML 方便分享：內嵌圖片的單一檔，或保留圖片連結；也能列印／存成 PDF，摺疊的段落會全部展開，可加上目錄或只印目前這一節
 • 複製內容或位置：Markdown 原文（貼到支援格式的程式時保留格式），或檔案路徑與行號，方便請 AI 讀取指定段落。可作用於整份文件、單一章節或選取的文字
 • 原始文字顯示行號，點行號複製該行位置
 
@@ -149,6 +151,7 @@ Markloupe 把你在浏览器中打开的 Markdown 文件变成清晰易读的页
 • 侧边栏目录：标出当前章节，可搜索标题
 • 任何段落都能折叠，也能一次全部折叠或展开
 • “文件”标签：浏览同一文件夹中的 Markdown 文件与子文件夹，完全免费
+• 最近标签：再次打开最近打开或固定的文档，弹出窗口也有
 • 指向不存在本地文件的链接加上波浪下划线
 • 本机文件自动更新，保留滚动位置、折叠状态与表格设置，并标出改动
 • 以 VS Code 打开文件并跳到当前阅读的段落
@@ -161,7 +164,7 @@ Markdown 支持
 • 代码语法高亮，附复制按钮，可显示行号与标示指定行（{1,3-5}）
 • KaTeX 数学公式与 Mermaid 图表，本机文件与网页上都能绘制
 • 代码块中的框线字符表格，中日韩文字也能对齐
-• 把当前画面导出为 HTML 方便分享：内嵌图片的单个文件，或保留图片链接；也能打印／存成 PDF，折叠的段落会全部展开
+• 把当前画面导出为 HTML 方便分享：内嵌图片的单个文件，或保留图片链接；也能打印／存成 PDF，折叠的段落会全部展开，可加上目录或只打印当前这一节
 • 复制内容或位置：Markdown 原文（粘贴到支持格式的程序时保留格式），或文件路径与行号，方便请 AI 读取指定段落。可作用于整份文档、单个章节或选中的文字
 • 原始文本显示行号，点击行号复制该行位置
 
@@ -247,9 +250,12 @@ All JavaScript, including third-party libraries (markdown-it and its plugins, hi
 
 **收集的資料類型：全部不勾。**
 
-理由：商店所說的「收集」是指資料離開使用者的裝置。Markloupe 除了閱讀設定之外，存放的資料只有兩種，都只留在本機，不傳送給任何人，且在隱私權政策中逐項列出：
+理由：商店所說的「收集」是指資料離開使用者的裝置。Markloupe 除了閱讀設定之外，存放的資料都只留在本機，不傳送給任何人，且在隱私權政策中逐項列出：
 - 閱讀位置：最近 300 個檔案的網址與捲動位置，用於回到上次閱讀處
+- 最近開過與釘選的文件：網址與標題，用於在側邊欄與彈出視窗列出
+- 使用者選的 Word 範本中的樣式定義，用於匯出 Word
 - 已授權資料夾的存取權
+- 各分頁資料夾樹的狀態，關閉分頁或瀏覽器時刪除
 
 **三項合規聲明全部勾選**：
 - 不出售或轉移使用者資料給第三方（核准的用途除外）

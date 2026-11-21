@@ -7,7 +7,7 @@ import { readFileSync, mkdtempSync, writeFileSync, copyFileSync, mkdirSync, read
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { inflateRawSync } from 'node:zlib'
+import { deflateRawSync, inflateRawSync } from 'node:zlib'
 import assert from 'node:assert/strict'
 
 // 以 require 解析，方便使用全域安裝的 playwright
@@ -787,7 +787,8 @@ try {
       // 網址改成 #rollback：一般的章節照樣標示
       await tp.evaluate(() => (location.hash = '#rollback'))
       await activeIs('Rollback')
-      // 自己捲到底（沒有跳轉目標）：標示畫面內最後一個標題
+      // 自己捲到底（沒有跳轉目標）：標示畫面內最後一個標題；滾輪要送到最前面的分頁
+      await tp.bringToFront()
       await tp.mouse.move(800, 500)
       await tp.mouse.wheel(0, 5000)
       await activeIs('Glossary')
@@ -1223,6 +1224,9 @@ try {
   await check('http:// 渲染', async () => {
     assert.equal(await p4.locator('.markdown-body h1').count(), 1)
     assert.equal(await p4.locator('.ml-side-tab:text("檔案")').isVisible(), false, '網路上的頁面沒有檔案分頁')
+    // 網頁上沒有最近分頁：同源的網站讀得到頁面 DOM
+    assert.equal(await p4.locator('.ml-recent').count(), 0)
+    assert.equal(await p4.locator('.ml-side-tab:text("最近")').isVisible(), false)
     assert.equal(await p4.locator('input.ml-task-box').first().getAttribute('data-ml-readonly'), 'taskReadonlyRemote')
   })
   await check('網頁上的分頁狀態不寫進網站的儲存空間（網站無法藉此偵測 Markloupe）', async () => {
@@ -1307,6 +1311,119 @@ try {
     })
     assert.equal(kept['file:///incognito.md'], undefined, '無痕視窗不記錄')
     assert.equal(kept['file:///normal.md'], 45)
+  })
+  await check('最近開過的文件：開啟時記錄、最多 20 份、釘選最多 20 份、無痕與關閉設定時不記；popup 可釘選、移除、清除', async () => {
+    const lists = () => sw.evaluate(async () => chrome.storage.local.get([Markloupe.RECENT_KEY, Markloupe.PINNED_KEY]))
+    const saved = await lists()
+    try {
+      await sw.evaluate(() => chrome.storage.local.set({ [Markloupe.RECENT_KEY]: [], [Markloupe.PINNED_KEY]: [] }))
+      const rp = await openDoc()
+      await until(async () => (await lists())['markloupe:recent']?.[0]?.url === localUrl)
+      assert.equal((await lists())['markloupe:recent'][0].title, await rp.title())
+      await rp.close()
+      // 本機與網頁合計最多 20 份；無痕視窗、不是文件的網址不記
+      await sw.evaluate(async () => {
+        for (let i = 0; i < 25; i++) await HANDLERS['record-visit']({ title: `f${i}` }, { url: `file:///d/f${i}.md#x` })
+        for (let i = 0; i < 3; i++) await HANDLERS['record-visit']({ title: `w${i}` }, { url: `https://example.com/w${i}.md` })
+        await HANDLERS['record-visit']({ title: 'secret' }, { url: 'file:///d/secret.md', tab: { incognito: true } })
+        await HANDLERS['record-visit']({ title: 'x' }, { url: 'chrome-extension://abc/x.md' })
+      })
+      let recent = (await lists())['markloupe:recent']
+      assert.equal(recent.length, 20)
+      assert.equal(recent.filter(e => e.url.startsWith('https:')).length, 3)
+      assert.equal(recent[0].url, 'https://example.com/w2.md', '新的在前')
+      assert.ok(recent.some(e => e.url === 'file:///d/f24.md'), '不含 #')
+      assert.ok(!recent.some(e => /secret|chrome-extension/.test(e.url)))
+      // popup：釘選的排在最前，最近的平常只列 5 份
+      const pop = await ctx.newPage()
+      try {
+        await pop.goto(`chrome-extension://${sw.url().split('/')[2]}/src/popup/popup.html`)
+        await pop.waitForSelector('.recent-item')
+        assert.equal(await pop.locator('.recent-item').count(), 5)
+        assert.equal(await pop.textContent('#recent-more'), '還有 15 份')
+        await pop.locator('.recent-item').nth(1).hover()
+        await pop.locator('.recent-item').nth(1).locator('button[aria-pressed=false]').click()
+        await pop.waitForFunction(() => document.querySelector('.recent-item button[aria-pressed=true]'))
+        assert.equal(await pop.locator('.recent-item').first().locator('.recent-title').textContent(), 'w1')
+        assert.deepEqual((await lists())['markloupe:pinned'], [{ url: 'https://example.com/w1.md', title: 'w1' }])
+        await pop.click('#recent-more')
+        assert.equal(await pop.locator('.recent-item').count(), 20)
+        // 移除一份最近的
+        const before = (await lists())['markloupe:recent'].length
+        await pop.locator('.recent-item').nth(1).hover()
+        await pop.locator('.recent-item').nth(1).locator('button[aria-label="從清單移除"]').click()
+        await until(async () => (await lists())['markloupe:recent'].length === before - 1)
+        // 關閉設定：清除最近的紀錄，釘選的保留，之後不再記錄
+        await pop.uncheck('[name=recentFiles]')
+        await until(async () => (await lists())['markloupe:recent'].length === 0)
+        assert.equal((await lists())['markloupe:pinned'].length, 1)
+        await pop.waitForFunction(() => document.querySelectorAll('.recent-item').length === 1)
+        await sw.evaluate(() => HANDLERS['record-visit']({ title: 'off' }, { url: 'file:///d/off.md' }))
+        assert.equal((await lists())['markloupe:recent'].length, 0)
+        await pop.check('[name=recentFiles]')
+        // 經同步或匯入設定關閉時同樣清除
+        await sw.evaluate(() => HANDLERS['record-visit']({ title: 'on' }, { url: 'file:///d/on.md' }))
+        assert.equal((await lists())['markloupe:recent'].length, 1)
+        await sw.evaluate(() => Markloupe.saveSettings({ recentFiles: false }))
+        await until(async () => (await lists())['markloupe:recent'].length === 0)
+        await sw.evaluate(() => Markloupe.saveSettings({ recentFiles: true }))
+      } finally {
+        await pop.close()
+      }
+      // 釘選最多 20 份，滿了回報 full
+      const pins = await sw.evaluate(async () => {
+        const out = []
+        for (let i = 0; i < 21; i++) out.push((await HANDLERS['recent-update']({ action: 'pin', url: `file:///d/p${i}.md`, title: `p${i}` })).status)
+        return out
+      })
+      assert.deepEqual([pins.filter(x => x === 'ok').length, pins.at(-1)], [19, 'full'], '已有 1 份釘選，再釘 19 份就滿')
+      assert.equal((await lists())['markloupe:pinned'].length, 20)
+      // 不接受其他網址與動作
+      const bad = await sw.evaluate(() => Promise.all([HANDLERS['recent-update']({ action: 'pin', url: 'javascript:alert(1)' }), HANDLERS['recent-update']({ action: 'x', url: 'file:///a.md' })]))
+      assert.deepEqual(bad.map(r => r.status), ['error', 'error'])
+    } finally {
+      await sw.evaluate(s => chrome.storage.local.set(s), { 'markloupe:recent': saved['markloupe:recent'] || [], 'markloupe:pinned': saved['markloupe:pinned'] || [] })
+      await sw.evaluate(() => Markloupe.saveSettings({ recentFiles: true }))
+    }
+  })
+  await check('側邊欄「最近」分頁：列出釘選與最近開過的文件、標出目前文件、可搜尋、釘選與開啟', async () => {
+    const lists = () => sw.evaluate(async () => chrome.storage.local.get([Markloupe.RECENT_KEY, Markloupe.PINNED_KEY]))
+    const saved = await lists()
+    const other = pathToFileURL(join(work, 'nav', '1-a.md')).href
+    try {
+      await sw.evaluate(
+        ([a, b]) => chrome.storage.local.set({ [Markloupe.RECENT_KEY]: [{ url: b, title: '另一份', at: 1 }], [Markloupe.PINNED_KEY]: [{ url: 'https://example.com/p.md', title: '網頁文件' }] }),
+        [localUrl, other],
+      )
+      const rp = await openDoc()
+      try {
+        await rp.click('.ml-side-tab:text("最近")')
+        await rp.waitForFunction(() => document.querySelectorAll('.ml-recent-item').length === 3)
+        const rows = await rp.$$eval('.ml-recent-list > li', els => els.map(li => `${li.className.includes('active') ? '*' : ''}${li.querySelector('.ml-files-name')?.textContent ?? li.textContent}`))
+        const title = await rp.title()
+        assert.deepEqual(rows, ['釘選', '網頁文件', '最近開過', `*${title}`, '另一份'])
+        assert.equal(await rp.locator('.ml-toc-stats').isVisible(), false, '字數只在目錄分頁顯示')
+        // 搜尋
+        await rp.keyboard.press('/')
+        await rp.keyboard.type('另一')
+        await rp.waitForFunction(() => document.querySelectorAll('.ml-recent-item').length === 1)
+        await rp.keyboard.press('Escape')
+        // 從側邊欄釘選
+        const row = rp.locator('.ml-recent-item', { hasText: '另一份' })
+        await row.hover()
+        await row.locator('[data-act="pin"]').click()
+        await until(async () => (await lists())['markloupe:pinned'].length === 2)
+        await rp.waitForFunction(() => document.querySelector('.ml-recent-list > li:nth-child(3)')?.textContent.includes('另一份'))
+        // 點清單中的本機文件在同一分頁開啟，分頁維持在「最近」
+        await rp.click('.ml-recent-item:has-text("另一份") a')
+        await rp.waitForURL(/1-a\.md$/)
+        await rp.waitForSelector('.ml-side-tab.active:text("最近")')
+      } finally {
+        await rp.close()
+      }
+    } finally {
+      await sw.evaluate(s => chrome.storage.local.set(s), { 'markloupe:recent': saved['markloupe:recent'] || [], 'markloupe:pinned': saved['markloupe:pinned'] || [] })
+    }
   })
   await check('關閉「外部連結開新分頁」後連結維持原樣', async () => {
     await sw.evaluate(() => Markloupe.saveSettings({ linkNewTab: false }))
@@ -1834,6 +1951,7 @@ try {
       await mermaidIs('dark')
       // 列印按鈕：對話框關閉後還原深色，按鈕可再按
       await mp.click('.ml-tool-print')
+      await mp.click('.ml-menu-item:has-text("列印全部")')
       await themeIs('dark')
       await mp.waitForFunction(() => !document.querySelector('.ml-tool-print').disabled)
       assert.equal(await mp.evaluate(() => localStorage.getItem('markloupe:theme')), 'dark', '等待畫面記住的仍是深色')
@@ -2354,6 +2472,101 @@ try {
       await page.click('.ml-toolbar button:has-text("全部展開")')
     }
   })
+  await check('列印選單：加上目錄、只印目前這一節；列印後還原文件', async () => {
+    await page.bringToFront()
+    // 列印對話框開啟前（beforeprint）記下文件狀態
+    const snap = () =>
+      page.evaluate(() => {
+        window.mlPrintSnap = null
+        addEventListener(
+          'beforeprint',
+          () => {
+            const toc = document.querySelector('.ml-print-toc')
+            window.mlPrintSnap = {
+              toc: toc && [...toc.querySelectorAll('li')].map(li => `${li.className}|${li.textContent}`),
+              afterTitle: toc?.previousElementSibling?.tagName,
+              section: document.documentElement.classList.contains('ml-print-section'),
+              keep: [...document.querySelectorAll('.markdown-body > [data-ml-print-keep]')].map(el => el.tagName),
+              keepFirst: document.querySelector('.markdown-body > [data-ml-print-keep]')?.dataset.mlText,
+            }
+          },
+          { once: true },
+        )
+      })
+    const menu = async label => {
+      await page.click('.ml-tool-print')
+      await page.click(`.ml-menu-item:has-text("${label}")`)
+      await page.waitForFunction(() => !document.querySelector('.ml-tool-print').disabled)
+      return page.evaluate(() => window.mlPrintSnap)
+    }
+    await page.click('.ml-toc-list a:text("程式碼")')
+    await page.waitForFunction(() => document.querySelector('.ml-toc-list li.active > a')?.textContent === '程式碼')
+    await snap()
+    const withToc = await menu('開頭加上目錄')
+    assert.ok(withToc, '列印前觸發 beforeprint')
+    assert.equal(withToc.afterTitle, 'H1', '目錄放在文件標題之後')
+    assert.ok(withToc.toc.includes('ml-print-toc-l1|任務清單') && withToc.toc.includes('ml-print-toc-l1|程式碼'), withToc.toc.join(' / '))
+    assert.ok(!withToc.toc.some(x => x.endsWith('|Markloupe 功能測試')), '文件標題不列入目錄')
+    assert.equal(withToc.section, false)
+    // Chrome 會略過同一分頁中太頻繁的 window.print()：只印一節改在另一個分頁測
+    const sp = await openDoc()
+    try {
+      await sp.click('.ml-toc-list a:text("程式碼")')
+      await sp.waitForFunction(() => document.querySelector('.ml-toc-list li.active > a')?.textContent === '程式碼')
+      await sp.evaluate(() =>
+        addEventListener(
+          'beforeprint',
+          () => {
+            window.mlPrintSnap = {
+              section: document.documentElement.classList.contains('ml-print-section'),
+              keepFirst: document.querySelector('.markdown-body > [data-ml-print-keep]')?.dataset.mlText,
+              toc: !!document.querySelector('.ml-print-toc'),
+            }
+          },
+          { once: true },
+        ),
+      )
+      await sp.click('.ml-tool-print')
+      await sp.click('.ml-menu-item:has-text("只印這一節：程式碼")')
+      await sp.waitForFunction(() => !document.querySelector('.ml-tool-print').disabled)
+      assert.deepEqual(await sp.evaluate(() => window.mlPrintSnap), { section: true, keepFirst: '程式碼', toc: false })
+      // 列印後還原
+      assert.deepEqual(
+        await sp.evaluate(() => [document.querySelectorAll('.ml-print-toc, [data-ml-print-keep], [data-ml-print-path]').length, document.documentElement.classList.contains('ml-print-section')]),
+        [0, false],
+      )
+    } finally {
+      await sp.close()
+    }
+    assert.equal(await page.locator('.ml-print-toc').count(), 0, '加上目錄的列印結束後移除目錄')
+    // 只有文件標題、沒有其他標題：「加上目錄」停用
+    const only = join(work, 'print-title-only.md')
+    writeFileSync(only, '# 只有標題\n\n內文\n')
+    const op = await openDoc(pathToFileURL(only).href)
+    try {
+      await op.click('.ml-tool-print')
+      assert.equal(await op.getAttribute('.ml-menu-item:has-text("開頭加上目錄")', 'aria-disabled'), 'true')
+      await op.keyboard.press('Escape')
+    } finally {
+      await op.close()
+    }
+    // 列印樣式：只印一節時，其他內容不印
+    await page.evaluate(() => {
+      document.documentElement.classList.add('ml-print-section')
+      document.querySelector('.markdown-body h2[data-ml-text="程式碼"]').setAttribute('data-ml-print-keep', '')
+    })
+    try {
+      await page.emulateMedia({ media: 'print' })
+      assert.equal(await page.locator('.markdown-body h2[data-ml-text="程式碼"]').isVisible(), true)
+      assert.equal(await page.locator('.markdown-body h2[data-ml-text="任務清單"]').isVisible(), false)
+    } finally {
+      await page.emulateMedia({ media: null })
+      await page.evaluate(() => {
+        document.documentElement.classList.remove('ml-print-section')
+        document.querySelector('[data-ml-print-keep]')?.removeAttribute('data-ml-print-keep')
+      })
+    }
+  })
   await check('內文字型：襯線與自訂字型即時套用到內文，介面不受影響；自訂名稱不能注入樣式', async () => {
     const pp = await ctx.newPage()
     const font = sel => page.evaluate(s => getComputedStyle(document.querySelector(s)).fontFamily, sel)
@@ -2770,6 +2983,104 @@ try {
     } finally {
       await dp.close()
       await sw.evaluate(b => Markloupe.saveSettings(b), before)
+    }
+  })
+  await check('匯出 Word：套用 Word 範本的樣式與佈景主題（依樣式名稱對應本地化的 styleId）；不是範本的檔案不接受', async () => {
+    // 模擬中文版 Word 的範本：內文的 styleId 是 a、標題 1 是 1；清單樣式帶有範本自己的編號
+    const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+    const stylesXml =
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="${W}">` +
+      '<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:asciiTheme="minorHAnsi" w:hAnsiTheme="minorHAnsi"/></w:rPr></w:rPrDefault></w:docDefaults>' +
+      '<w:style w:type="paragraph" w:default="1" w:styleId="a"><w:name w:val="Normal"/><w:rPr><w:sz w:val="22"/></w:rPr></w:style>' +
+      '<w:style w:type="paragraph" w:styleId="1"><w:name w:val="heading 1"/><w:basedOn w:val="a"/><w:rPr><w:color w:val="C00000"/><w:sz w:val="40"/></w:rPr></w:style>' +
+      '<w:style w:type="paragraph" w:styleId="ListBullet"><w:name w:val="List Bullet"/><w:basedOn w:val="a"/><w:pPr><w:numPr><w:numId w:val="7"/></w:numPr></w:pPr></w:style>' +
+      '</w:styles>'
+    const themeXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="T"><a:themeElements/></a:theme>'
+    const crcTable = Array.from({ length: 256 }, (_, n) => {
+      let c = n
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
+      return c >>> 0
+    })
+    const crc32 = buf => (buf.reduce((c, b) => crcTable[(c ^ b) & 0xff] ^ (c >>> 8), 0xffffffff) ^ 0xffffffff) >>> 0
+    const makeZip = files => {
+      const locals = []
+      const central = []
+      let offset = 0
+      for (const [name, text] of Object.entries(files)) {
+        const raw = Buffer.from(text)
+        const data = deflateRawSync(raw)
+        const n = Buffer.from(name)
+        const head = Buffer.alloc(30)
+        head.writeUInt32LE(0x04034b50, 0); head.writeUInt16LE(20, 4); head.writeUInt16LE(8, 8)
+        head.writeUInt32LE(crc32(raw), 14); head.writeUInt32LE(data.length, 18); head.writeUInt32LE(raw.length, 22); head.writeUInt16LE(n.length, 26)
+        const dir = Buffer.alloc(46)
+        dir.writeUInt32LE(0x02014b50, 0); dir.writeUInt16LE(20, 4); dir.writeUInt16LE(20, 6); dir.writeUInt16LE(8, 10)
+        dir.writeUInt32LE(crc32(raw), 16); dir.writeUInt32LE(data.length, 20); dir.writeUInt32LE(raw.length, 24); dir.writeUInt16LE(n.length, 28); dir.writeUInt32LE(offset, 42)
+        locals.push(head, n, data)
+        central.push(dir, n)
+        offset += 30 + n.length + data.length
+      }
+      const cd = Buffer.concat(central)
+      const end = Buffer.alloc(22)
+      end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(central.length / 2, 8); end.writeUInt16LE(central.length / 2, 10); end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(offset, 16)
+      return Buffer.concat([...locals, cd, end])
+    }
+    const dir = join(work, 'docx-template')
+    mkdirSync(dir, { recursive: true })
+    const tplFile = join(dir, '公司範本.dotx')
+    writeFileSync(tplFile, makeZip({ '[Content_Types].xml': '<Types/>', 'word/styles.xml': stylesXml, 'word/theme/theme1.xml': themeXml }))
+    writeFileSync(join(dir, 'not-docx.docx'), 'plain text')
+    writeFileSync(join(dir, 'no-styles.docx'), makeZip({ 'word/document.xml': '<x/>' }))
+    const embedTheme = themeXml.replace('<a:themeElements/>', '<a:themeElements><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="rId1"/></a:themeElements>')
+    writeFileSync(join(dir, 'embed-theme.docx'), makeZip({ 'word/styles.xml': stylesXml, 'word/theme/theme1.xml': embedTheme }))
+    const stored = () => sw.evaluate(async () => (await chrome.storage.local.get(Markloupe.DOCX_TEMPLATE_KEY))[Markloupe.DOCX_TEMPLATE_KEY])
+    const pop = await ctx.newPage()
+    try {
+      await pop.goto(`chrome-extension://${sw.url().split('/')[2]}/src/popup/popup.html`)
+      await pop.waitForFunction(() => document.querySelector('#docx-template-name').textContent === '未使用')
+      for (const [f, msg] of [['not-docx.docx', '無法讀取'], ['no-styles.docx', '這個檔案沒有 Word 樣式']]) {
+        await pop.setInputFiles('#docx-template-file', join(dir, f))
+        await pop.waitForFunction(m => document.querySelector('#status').textContent.startsWith(m), msg)
+      }
+      assert.equal(await stored(), undefined, '不合格的檔案不儲存')
+      // 佈景主題引用了關聯檔：只帶樣式
+      await pop.setInputFiles('#docx-template-file', join(dir, 'embed-theme.docx'))
+      await until(async () => (await stored())?.name === 'embed-theme.docx')
+      assert.equal((await stored()).theme, null)
+      await pop.setInputFiles('#docx-template-file', tplFile)
+      await pop.waitForFunction(() => document.querySelector('#docx-template-name').textContent === '公司範本.dotx')
+      const tpl = await stored()
+      assert.equal(tpl.styles, stylesXml)
+      assert.equal(tpl.theme, themeXml)
+      assert.equal(await pop.$eval('#docx-template-remove', b => b.hidden), false, '可以停用範本')
+
+      const md = join(dir, 'with-template.md')
+      writeFileSync(md, '# 標題\n\n內文 `code`\n\n```\nx\n```\n')
+      const dp = await openDoc(pathToFileURL(md).href)
+      try {
+        await dp.bringToFront()
+        const { xml, raw, parts } = await exportDocx(dp)
+        const styles = raw('word/styles.xml')
+        const doc = xml('word/document.xml')
+        assert.match(doc, /<w:pStyle w:val="1"\/>/, '標題改用範本的 styleId')
+        assert.ok(!doc.includes('w:val="Heading1"'))
+        assert.match(styles, /w:styleId="1"><w:name w:val="heading 1"\/>.*?<w:color w:val="C00000"\/>/, '範本的標題樣式')
+        assert.equal((styles.match(/<w:name w:val="heading 1"\/>/g) || []).length, 1, '同名樣式只留範本的')
+        assert.match(styles, /w:styleId="MLCode"><w:name w:val="Code"\/><w:basedOn w:val="a"\/>/, '範本沒有的樣式加進來，basedOn 指向範本的內文')
+        assert.ok(!styles.includes('<w:numPr>'), '拿掉範本樣式的清單編號')
+        assert.equal(raw('word/theme/theme1.xml'), themeXml)
+        assert.match(raw('[Content_Types].xml'), /PartName="\/word\/theme\/theme1\.xml"/)
+        assert.match(raw('word/_rels/document.xml.rels'), /relationships\/theme" Target="theme\/theme1\.xml"/)
+        assert.ok(parts['word/numbering.xml'])
+      } finally {
+        await dp.close()
+      }
+      await pop.$eval('#docx-template-remove', b => b.click()) // 在收合的「匯出 Word」區塊裡
+      await pop.waitForFunction(() => document.querySelector('#docx-template-name').textContent === '未使用')
+      assert.equal(await stored(), undefined)
+    } finally {
+      await pop.close()
+      await sw.evaluate(() => chrome.storage.local.remove(Markloupe.DOCX_TEMPLATE_KEY))
     }
   })
   await check('popup 匯出 Word：清單外的字型名稱顯示為自訂並可修改', async () => {

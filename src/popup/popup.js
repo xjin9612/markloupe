@@ -295,6 +295,83 @@
     return el.value
   }
 
+  /* ---------- 釘選與最近開過的文件 ---------- */
+  const RECENT_SHOWN = 5 // 平常列出幾份最近開過的文件，其餘按「更多」才列出
+  let recentAll = false
+  function node(tag, props, kids = []) {
+    const n = Object.assign(document.createElement(tag), props)
+    n.append(...kids)
+    return n
+  }
+  /** 顯示用的名稱與位置：本機檔案為檔名與所在的上兩層資料夾，網頁為路徑最後一段與網站 */
+  function describe(url) {
+    try {
+      const u = new URL(url)
+      let path = u.pathname
+      try {
+        path = decodeURIComponent(path)
+      } catch {
+        // 不合法的 % 編碼：沿用原字串
+      }
+      const parts = path.split('/').filter(Boolean)
+      const name = parts.pop() || u.host
+      const file = u.protocol === 'file:'
+      return { name, where: file ? parts.slice(-2).join('/') : u.host, full: file ? path.replace(/^\/(?=[A-Za-z]:)/, '') : url }
+    } catch {
+      return { name: url, where: '', full: url }
+    }
+  }
+  const updateRecent = msg => chrome.runtime.sendMessage({ type: 'recent-update', ...msg }).catch(() => {})
+  function recentRow(entry, pinned) {
+    const { name, where, full } = describe(entry.url)
+    const open = node('button', { type: 'button', className: 'recent-open', title: full }, [
+      node('span', { className: 'recent-title', textContent: entry.title || name }),
+      node('span', { className: 'recent-where', textContent: where }),
+    ])
+    open.addEventListener('click', () => {
+      chrome.tabs.create({ url: entry.url })
+      window.close()
+    })
+    const label = t(pinned ? 'recentUnpin' : 'recentPin')
+    const pin = node('button', { type: 'button', className: 'icon-btn', title: label }, [Markloupe.icon('pin')])
+    pin.setAttribute('aria-pressed', String(pinned))
+    pin.setAttribute('aria-label', label)
+    pin.addEventListener('click', async () => {
+      const res = await updateRecent({ action: pinned ? 'unpin' : 'pin', url: entry.url, title: entry.title })
+      if (res?.status === 'full') say(t('recentPinFull', res.limit), 4000)
+    })
+    const kids = [open, pin]
+    if (!pinned) {
+      const remove = node('button', { type: 'button', className: 'icon-btn', title: t('recentRemove') }, [Markloupe.icon('close')])
+      remove.setAttribute('aria-label', t('recentRemove'))
+      remove.addEventListener('click', () => updateRecent({ action: 'remove', url: entry.url }))
+      kids.push(remove)
+    }
+    return node('li', { className: 'recent-item' }, kids)
+  }
+  async function renderRecent() {
+    const data = await chrome.storage.local.get([Markloupe.RECENT_KEY, Markloupe.PINNED_KEY])
+    const pinned = data[Markloupe.PINNED_KEY] || []
+    const pinnedUrls = new Set(pinned.map(e => e.url))
+    const recent = (data[Markloupe.RECENT_KEY] || []).filter(e => !pinnedUrls.has(e.url))
+    const shown = recentAll ? recent : recent.slice(0, RECENT_SHOWN)
+    $('#recent-list').replaceChildren(...pinned.map(e => recentRow(e, true)), ...shown.map(e => recentRow(e, false)))
+    $('#recent-empty').hidden = pinned.length + recent.length > 0
+    const more = $('#recent-more')
+    more.hidden = shown.length === recent.length
+    more.textContent = t('recentMore', recent.length - shown.length)
+    $('#recent-clear').disabled = !(data[Markloupe.RECENT_KEY] || []).length
+  }
+  $('#recent-more').addEventListener('click', () => {
+    recentAll = true
+    renderRecent()
+  })
+  $('#recent-clear').addEventListener('click', () => updateRecent({ action: 'clear' }))
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && (Markloupe.RECENT_KEY in changes || Markloupe.PINNED_KEY in changes)) renderRecent()
+  })
+  renderRecent()
+
   fill({ ...(await Markloupe.loadSettings()), syncEnabled: await Markloupe.isSyncEnabled() })
 
   form.addEventListener('change', async e => {
@@ -422,9 +499,10 @@
    * 全螢幕狀態先取好：按下按鈕後才等待查詢，檔案選擇視窗可能因為已不是使用者操作而開不起來
    */
   const importPage = new URLSearchParams(location.search).has('import')
+  const templatePage = new URLSearchParams(location.search).has('template')
   const mac = /mac/i.test(navigator.userAgentData?.platform ?? navigator.platform)
   let importInTab = false
-  if (mac && !importPage) chrome.windows.getCurrent().then(w => (importInTab = w.state === 'fullscreen'))
+  if (mac && !importPage && !templatePage) chrome.windows.getCurrent().then(w => (importInTab = w.state === 'fullscreen'))
   $('#settings-import').addEventListener('click', () => {
     if (importInTab) chrome.tabs.create({ url: chrome.runtime.getURL('src/popup/popup.html?import') })
     else $('#settings-file').click()
@@ -449,6 +527,41 @@
     fill({ ...(await Markloupe.loadSettings()), syncEnabled: await Markloupe.isSyncEnabled() })
     say(t(result.skipped ? 'importPartial' : 'importDone', String(Object.keys(result.patch).length), String(result.skipped)), 4000)
   })
+
+  /* ---------- 匯出 Word 的範本：只存在這台電腦 ---------- */
+  async function showTemplate() {
+    const tpl = (await chrome.storage.local.get(Markloupe.DOCX_TEMPLATE_KEY))[Markloupe.DOCX_TEMPLATE_KEY]
+    $('#docx-template-name').textContent = tpl ? tpl.name : t('docxTemplateNone')
+    $('#docx-template-name').title = tpl?.name || ''
+    $('#docx-template-remove').hidden = !tpl
+  }
+  $('#docx-template-pick').addEventListener('click', () => {
+    if (importInTab) chrome.tabs.create({ url: chrome.runtime.getURL('src/popup/popup.html?template') })
+    else $('#docx-template-file').click()
+  })
+  if (templatePage) {
+    $('#docx-template-pick').closest('details').open = true
+    $('#docx-template-pick').scrollIntoView({ block: 'center' })
+    $('#docx-template-pick').focus()
+  }
+  $('#docx-template-file').addEventListener('change', async e => {
+    const file = e.target.files[0]
+    e.target.value = '' // 同一個檔案可以再選一次
+    if (!file) return
+    try {
+      const tpl = await Markloupe.readDocxTemplate(file)
+      await chrome.storage.local.set({ [Markloupe.DOCX_TEMPLATE_KEY]: tpl })
+      say(t('docxTemplateSaved', tpl.name), 4000)
+    } catch (err) {
+      say(t(err.message.startsWith('docxTemplate') ? err.message : 'docxTemplateInvalid'), 4000)
+    }
+    showTemplate()
+  })
+  $('#docx-template-remove').addEventListener('click', async () => {
+    await chrome.storage.local.remove(Markloupe.DOCX_TEMPLATE_KEY)
+    showTemplate()
+  })
+  showTemplate()
 
   Markloupe.bindWebAccess($('#web-access'))
 
