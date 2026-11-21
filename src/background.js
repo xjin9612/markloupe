@@ -7,6 +7,8 @@ chrome.runtime.onInstalled.addListener(({ reason }) => {
   if (reason === 'install') chrome.tabs.create({ url: chrome.runtime.getURL('src/welcome/welcome.html') })
   if (reason === 'update') migrateLegacy()
   syncWebScripts()
+  // 新裝置：先套用雲端已有的設定，之後在這台改設定時才不會以預設值蓋掉其他電腦的設定
+  if (reason === 'install') Markloupe.isSyncEnabled().then(on => on && Markloupe.pullSync())
 })
 
 /** 舊名稱 MarkLens 的設定與授權資料夾搬到目前的名稱；具名函式方便測試直接呼叫 */
@@ -21,19 +23,29 @@ function migrateLegacy() {
  * 擴充功能更新後腳本清單可能改變，所以 onInstalled 也重新註冊。
  */
 let webSync = Promise.resolve()
+
+/**
+ * manifest 中本機檔案的比對網址（file:///*.md）套到已授權的網站上。
+ * 使用者在擴充功能詳細資料頁把網站存取限制為特定網站時，授權的是那幾個網站（https://example.com/*），不是全部
+ */
+function webMatches(matches, origins) {
+  const sites = origins.map(o => /^(\*|https?):\/\/([^/]+)\//.exec(o)).filter(Boolean)
+  return sites.flatMap(([, scheme, host]) => matches.map(m => m.replace(/^file:\/\/\//, `${scheme}://${host}/`)))
+}
+
 /** 依目前的網站權限註冊或移除網頁用的 content script；依序執行，避免同時註冊同一個 id */
 function syncWebScripts() {
   const run = async () => {
-    const granted = await chrome.permissions.contains({ origins: Markloupe.WEB_ORIGINS })
+    const { origins = [] } = await chrome.permissions.getAll()
     const groups = chrome.runtime.getManifest().content_scripts
     const ids = groups.map((_, i) => `web-${i}`)
     const existing = (await chrome.scripting.getRegisteredContentScripts({ ids })).map(s => s.id)
     if (existing.length) await chrome.scripting.unregisterContentScripts({ ids: existing })
-    if (!granted) return
+    if (!webMatches(['file:///'], origins).length) return
     await chrome.scripting.registerContentScripts(
       groups.map((g, i) => ({
         id: ids[i],
-        matches: g.matches.map(m => m.replace(/^file:\/\/\//, '*://*/')),
+        matches: webMatches(g.matches, origins),
         js: g.js,
         css: g.css,
         runAt: g.run_at,
@@ -69,7 +81,7 @@ chrome.commands.onCommand.addListener(onCommand)
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (sender.id !== chrome.runtime.id) return
-  const handler = HANDLERS[msg?.type]
+  const handler = Object.hasOwn(HANDLERS, msg?.type) && HANDLERS[msg.type]
   if (!handler) return
   handler(msg, sender).then(reply, err => reply({ status: 'error', error: `${err.name}: ${err.message}` }))
   return true // 非同步回覆
@@ -91,6 +103,32 @@ function sameBytes(a, b) {
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
   return true
 }
+
+/*
+ * 檔案分頁的狀態與清單快取：依分頁存在 storage.session（只有擴充功能讀得到，關閉瀏覽器即清除）。
+ * 不放頁面的 sessionStorage：同一分頁之後開啟的本機 HTML 讀得到，等於讓它取得任意資料夾的清單
+ */
+const FILES_CACHE_LIMIT = 50 // 每個分頁最多快取幾個資料夾的清單，超過時丟掉最舊的
+const filesKey = tabId => `files:${tabId}`
+let filesWrites = Promise.resolve()
+async function filesState(tabId) {
+  const k = filesKey(tabId)
+  return (await chrome.storage.session.get(k))[k] || { root: null, open: [], dirs: {} }
+}
+function updateFiles(tabId, fn) {
+  filesWrites = filesWrites
+    .then(async () => {
+      const s = await filesState(tabId)
+      fn(s)
+      await chrome.storage.session.set({ [filesKey(tabId)]: s })
+    })
+    .catch(() => {})
+  return filesWrites
+}
+chrome.tabs.onRemoved.addListener(tabId => chrome.storage.session.remove(filesKey(tabId)))
+
+const POS_LIMIT = 300 // 閱讀位置最多記幾份文件，超過時丟掉最久沒讀的
+let positions = Promise.resolve() // 閱讀位置依序寫入，各分頁同時捲動也不會互相蓋掉
 
 const HANDLERS = {
   /**
@@ -129,11 +167,49 @@ const HANDLERS = {
 
   'toggle-task': toggleTask,
 
+  /** popup 與閱讀頁的設定寫入（Markloupe.saveSettings、setSyncEnabled）在這裡依序執行 */
+  async 'save-settings'(msg) {
+    if (!msg.value || typeof msg.value !== 'object' || Array.isArray(msg.value)) return { status: 'error', error: 'invalid patch' }
+    return { status: 'ok', value: await Markloupe.saveSettings(msg.value) }
+  },
+  async 'set-sync'(msg) {
+    await Markloupe.setSyncEnabled(msg.value === true)
+    return { status: 'ok' }
+  },
+
+  /** 記住閱讀位置；無痕視窗不記：storage.local 在關閉無痕視窗後仍在 */
+  async 'save-position'(msg, sender) {
+    if (sender.tab?.incognito || !Number.isFinite(msg.y)) return { status: 'ok' }
+    const key = (sender.url || '').split('#')[0]
+    positions = positions.then(async () => {
+      const data = (await chrome.storage.local.get(Markloupe.POS_KEY))[Markloupe.POS_KEY] || {}
+      delete data[key] // 重新插入，讓最近使用的排在最後
+      data[key] = msg.y
+      const keys = Object.keys(data)
+      for (const k of keys.slice(0, Math.max(0, keys.length - POS_LIMIT))) delete data[k]
+      await chrome.storage.local.set({ [Markloupe.POS_KEY]: data })
+    })
+    positions = positions.catch(() => {})
+    await positions
+    return { status: 'ok' }
+  },
+
+  /** 檔案分頁的起點、展開的子資料夾與快取的清單（只限發出請求的分頁） */
+  async 'files-state'(msg, sender) {
+    if (sender.tab?.id == null) return { status: 'error' }
+    return { status: 'ok', ...(await filesState(sender.tab.id)) }
+  },
+  async 'files-save'(msg, sender) {
+    if (sender.tab?.id == null || typeof msg.root !== 'string' || !isLocalFolder(msg.root)) return { status: 'error', error: 'invalid root' }
+    const open = Array.isArray(msg.open) ? msg.open.filter(p => typeof p === 'string').slice(0, 500) : []
+    await updateFiles(sender.tab.id, s => Object.assign(s, { root: msg.root, open }))
+    return { status: 'ok' }
+  },
+
   /**
    * 側邊欄「檔案」分頁：列出資料夾的 Markdown 與子資料夾（讀取 Chrome 對 file:// 資料夾產生的清單頁）
-   * root：樹的起點（本機資料夾網址，預設為頁面所在資料夾），由檔案分頁保存在分頁的 sessionStorage。
-   *   同一分頁中的其他 file:// 頁面理論上能改寫它，所以這裡只接受本機路徑：不接受網路位置（UNC，
-   *   file://主機/… 或 file:////主機/…），避免被誘導去連線其他電腦
+   * root：樹的起點（本機資料夾網址，預設為頁面所在資料夾）。只接受本機路徑：不接受網路位置（UNC，
+   *   file://主機/… 或 file:////主機/…），避免連線其他電腦
    * path：從起點往下的資料夾名稱陣列，不接受 .. 等跳脫
    */
   async 'list-dir'(msg, sender) {
@@ -149,38 +225,69 @@ const HANDLERS = {
       return { status: 'error', error: 'invalid path' }
     }
     const dir = root + segs.map(s => `${encodeURIComponent(s)}/`).join('')
-    let html
-    try {
-      html = await (await fetch(dir)).text()
-    } catch {
-      return { status: 'error' }
-    }
+    const entries = await dirEntries(dir)
+    if (!entries) return { status: 'error' }
     const ignore = ignorePatterns((await Markloupe.loadSettings()).fileIgnore)
-    const decode = s => {
-      try {
-        return decodeURIComponent(s)
-      } catch {
-        return s
-      }
-    }
-    // addRow("顯示名稱", "編碼後的網址", 是否為資料夾, …)；非 ASCII 檔名的顯示名稱可能是空字串，所以用網址欄位
     const dirs = []
     const files = []
-    for (const m of html.matchAll(/addRow\("(?:[^"\\]|\\.)*","((?:[^"\\]|\\.)*)",([01]),/g)) {
-      let href
-      try {
-        href = JSON.parse(`"${m[1]}"`)
-      } catch {
-        continue
-      }
-      const name = decode(href.replace(/\/$/, ''))
-      if (!name || name === '..' || ignore.some(re => re.test(name))) continue
-      if (m[2] === '1') dirs.push(name)
+    for (const { name, href, isDir } of entries) {
+      if (ignore.some(re => re.test(name))) continue
+      if (isDir) dirs.push(name)
       else if (MD_FILE_RE.test(name)) files.push({ name, url: dir + href })
     }
     dirs.sort(NATURAL.compare)
     files.sort((a, b) => NATURAL.compare(a.name, b.name))
+    if (sender.tab?.id != null) {
+      await updateFiles(sender.tab.id, s => {
+        delete s.dirs[dir] // 重新插入，讓它排到最後（最新）
+        s.dirs[dir] = { dirs, files }
+        const urls = Object.keys(s.dirs)
+        for (const old of urls.slice(0, Math.max(0, urls.length - FILES_CACHE_LIMIT))) delete s.dirs[old]
+      })
+    }
     return { status: 'ok', dirs, files }
+  },
+
+  /**
+   * 標出失效的相對連結：回傳指向的本機檔案或資料夾不存在的網址。
+   * 只讀連結所在資料夾的清單頁（檔名），不讀檔案內容；資料夾讀不到時再看上一層有沒有它，
+   * 上一層也讀不到就當成存在，不標示
+   */
+  async 'check-links'(msg, sender) {
+    const page = (sender.url || '').split(/[?#]/)[0]
+    if (!page.startsWith('file:') || !isLocalFile(page)) return { status: 'unsupported' }
+    const urls = (Array.isArray(msg.urls) ? msg.urls : []).filter(u => typeof u === 'string').slice(0, LINK_CHECK_MAX)
+    // Windows 與 macOS 的檔案系統預設不分大小寫
+    const os = (await chrome.runtime.getPlatformInfo()).os
+    const fold = os === 'win' || os === 'mac' ? s => s.toLowerCase() : s => s
+    const listings = new Map()
+    const names = dir => {
+      if (!listings.has(dir)) {
+        listings.set(
+          dir,
+          listings.size >= LINK_CHECK_DIRS || !isLocalFolder(dir)
+            ? Promise.resolve(null)
+            : dirEntries(dir).then(list => list && new Set(list.map(e => fold(e.name)))),
+        )
+      }
+      return listings.get(dir)
+    }
+    const exists = async path => {
+      const cut = path.replace(/\/$/, '').lastIndexOf('/') + 1
+      const dir = path.slice(0, cut)
+      const name = fold(decodeName(path.slice(cut).replace(/\/$/, '')))
+      if (!name || dir === 'file:///') return true
+      const list = await names(dir)
+      if (list) return list.has(name)
+      return exists(dir)
+    }
+    const missing = []
+    for (const u of urls) {
+      const path = u.split(/[?#]/)[0]
+      if (!path.startsWith('file:///') || !isLocalFile(path)) continue
+      if (!(await exists(path))) missing.push(u)
+    }
+    return { status: 'ok', missing }
   },
 
   /** content script 透過這裡取得整份語系檔（content script 無權直接讀取擴充功能內的檔案） */
@@ -338,6 +445,41 @@ function isLocalFolder(root) {
 }
 
 const MD_FILE_RE = /\.(md|markdown|mkd|mdx)$/i
+const LINK_CHECK_MAX = 500 // 一份文件最多檢查的連結數
+const LINK_CHECK_DIRS = 50 // 最多讀取的資料夾清單數
+
+function decodeName(s) {
+  try {
+    return decodeURIComponent(s)
+  } catch {
+    return s
+  }
+}
+
+/**
+ * 讀取 Chrome 對 file:// 資料夾產生的清單頁，回傳 [{ name, href, isDir }]；讀不到時回傳 null。
+ * 清單頁每一列是 addRow("顯示名稱", "編碼後的網址", 是否為資料夾, …)；非 ASCII 檔名的顯示名稱可能是空字串，所以用網址欄位
+ */
+async function dirEntries(dir) {
+  let html
+  try {
+    html = await (await fetch(dir)).text()
+  } catch {
+    return null
+  }
+  const out = []
+  for (const m of html.matchAll(/addRow\("(?:[^"\\]|\\.)*","((?:[^"\\]|\\.)*)",([01]),/g)) {
+    let href
+    try {
+      href = JSON.parse(`"${m[1]}"`)
+    } catch {
+      continue
+    }
+    const name = decodeName(href.replace(/\/$/, ''))
+    if (name && name !== '..') out.push({ name, href, isDir: m[2] === '1' })
+  }
+  return out
+}
 
 /** 「檔案列表略過」設定：逗號或換行分隔，* 為萬用字元，不分大小寫（.* 代表以 . 開頭的名稱） */
 function ignorePatterns(text) {
@@ -353,16 +495,17 @@ const ASSET_RE = /^(?:src\/shared\/tokens\.css|src\/content\/content\.css|vendor
 
 /* ---------- 任務勾選寫回 ---------- */
 
-// 任務清單行：可有引用前綴（>）、縮排，無序（- * +）或有序（1. 1)）清單，後接 [ ] / [x]
+// 任務清單行：可有引用前綴（>）、縮排，無序（- * +）或有序（1. 1)）清單，後接 [ ] / [x]。
+// 清單符號可以有多個（- - [ ]），也可以沒有（項目第一行只有 -，[ ] 寫在下一行）；行號由解析器標記，不會對到清單外的行
 // > 之後的空白只由下一段的 [ \t]* 比對：同一段空白有兩種切法時，對不上的長行會指數回溯（ReDoS）
-const TASK_LINE_RE = /^((?:[ \t]*>)*[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+\[)([ xX])(\])/
+const TASK_LINE_RE = /^((?:[ \t]*>)*[ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)*\[)([ xX])(\])/
 
 /**
  * 切換原文第 line 行（0 起算）的勾選狀態
  * @param {{line:number, from:' '|'x', to:' '|'x', hash:string}} msg
  *   from：頁面認為目前的狀態；hash：頁面持有的原文 SHA-256，用來偵測檔案是否已被其他地方修改
  * @returns {{status:'ok'|'no-root'|'permission'|'ambiguous'|'conflict'|'not-utf8'|'unsupported'|'error', text?:string, root?:string, path?:string}}
- *   no-root：授權資料夾中沒有這個路徑，或同路徑的檔案內容與頁面不同（是別處的同名檔案）
+ *   no-root：授權資料夾中沒有這個路徑，或同路徑的是別處的同名檔案（內容與頁面不同，或寫入後頁面所在的檔案沒變）
  *   ambiguous：多個授權資料夾都有內容相同的這個檔案，無法判斷是哪一份；path：寫入的檔案（授權資料夾名稱起算）
  */
 async function toggleTask(msg, sender) {
@@ -387,23 +530,27 @@ async function toggleTask(msg, sender) {
   if (!granted.length) return { status: 'permission', root: candidates[0].root.handle.name }
 
   // 授權資料夾只以名稱對應到網址路徑，可能對到別處的同名檔案（例如授權 D:\notes，開的是 E:\backup\notes\todo.md）：
-  // 與頁面實際所在的檔案內容一致的才是同一個檔案
-  const read = async c => new Uint8Array(await (await c.file.getFile()).arrayBuffer())
+  // 與頁面實際所在的檔案內容一致的才可能是同一個檔案，寫入後再確認頁面所在的檔案確實變了
+  const read = async c => {
+    const file = await c.file.getFile()
+    return { file, bytes: new Uint8Array(await file.arrayBuffer()) }
+  }
+  const readPage = async () => new Uint8Array(await (await fetch(url, { cache: 'no-store' })).arrayBuffer())
   let pageBytes
   try {
-    pageBytes = new Uint8Array(await (await fetch(url, { cache: 'no-store' })).arrayBuffer())
+    pageBytes = await readPage()
   } catch (err) {
     return { status: 'error', error: `${err.name}: ${err.message}` }
   }
   const same = []
   for (const c of granted) {
-    const b = await read(c)
-    if (sameBytes(b, pageBytes)) same.push([c, b])
+    const r = await read(c)
+    if (sameBytes(r.bytes, pageBytes)) same.push([c, r])
   }
   if (!same.length) return { status: 'no-root' }
   // 兩份內容完全相同的副本：無法確定是哪一個檔案，不寫入
   if (same.length > 1) return { status: 'ambiguous' }
-  const [found, bytes] = same[0]
+  const [found, { file: before, bytes }] = same[0]
   const hasBom = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf
   let text
   try {
@@ -423,8 +570,26 @@ async function toggleTask(msg, sender) {
 
   lines[msg.line] = m[1] + msg.to + m[3] + line.slice(m[0].length)
   const updated = lines.join('')
-  const writable = await found.file.createWritable()
-  await writable.write((hasBom ? '\uFEFF' : '') + updated)
-  await writable.close()
+  // 讀檔之後又被改過（例如編輯器剛存檔）：不以舊內容覆寫
+  const now = await found.file.getFile()
+  if (now.lastModified !== before.lastModified || now.size !== before.size) return { status: 'conflict', text: await now.text() }
+  await writeFile(found.file, (hasBom ? '\uFEFF' : '') + updated)
+  // 頁面所在的檔案沒變：寫到的是別處內容相同的同名檔案，還原它
+  let after
+  try {
+    after = await readPage()
+  } catch {
+    after = pageBytes
+  }
+  if (sameBytes(after, pageBytes)) {
+    await writeFile(found.file, bytes)
+    return { status: 'no-root' }
+  }
   return { status: 'ok', text: updated, path: found.path }
+}
+
+async function writeFile(handle, data) {
+  const writable = await handle.createWritable()
+  await writable.write(data)
+  await writable.close()
 }

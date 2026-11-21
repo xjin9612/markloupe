@@ -261,6 +261,9 @@
   "taskConflict": {
     "message": "檔案已在其他地方修改，已重新載入，請再點一次"
   },
+  "taskUndoStale": {
+    "message": "這一行已被修改，無法復原"
+  },
   "taskReadonlyRemote": {
     "message": "只有本機檔案的任務可以勾選寫回"
   },
@@ -332,6 +335,30 @@
   },
   "mermaidFullscreenTitle": {
     "message": "全螢幕檢視：滾輪縮放、拖曳移動、雙擊重設（Esc 離開）"
+  },
+  "mermaidImage": {
+    "message": "圖片"
+  },
+  "mermaidImageTitle": {
+    "message": "把圖表複製或下載成圖片（淺色）"
+  },
+  "imageCopyPng": {
+    "message": "複製為 PNG"
+  },
+  "imageDownloadPng": {
+    "message": "下載 PNG"
+  },
+  "imageDownloadSvg": {
+    "message": "下載 SVG"
+  },
+  "imageCopied": {
+    "message": "已複製圖表圖片"
+  },
+  "imageFailed": {
+    "message": "無法產生圖片"
+  },
+  "imageCopyUnavailable": {
+    "message": "複製圖片需要 https 網頁或本機檔案，請改用下載 PNG"
   },
   "zoomIn": {
     "message": "放大"
@@ -507,11 +534,20 @@
   "optCodeWrap": {
     "message": "程式碼自動換行"
   },
+  "optCodeLineNumbers": {
+    "message": "程式碼區塊顯示行號"
+  },
   "optRememberScroll": {
     "message": "記住閱讀位置"
   },
   "optLinkNewTab": {
     "message": "外部連結在新分頁開啟"
+  },
+  "optLinkCheck": {
+    "message": "標出指向不存在本機檔案的連結"
+  },
+  "linkBroken": {
+    "message": "找不到這個檔案"
   },
   "optMermaid": {
     "message": "繪製 Mermaid 圖表"
@@ -578,6 +614,15 @@
   },
   "refreshInterval": {
     "message": "檢查間隔 (ms)"
+  },
+  "optRefreshHighlight": {
+    "message": "自動更新後標出改動"
+  },
+  "changesCount": {
+    "message": "$1 處改動"
+  },
+  "changesCountTitle": {
+    "message": "跳到下一處改動"
   },
   "shortcutSettings": {
     "message": "快捷鍵設定"

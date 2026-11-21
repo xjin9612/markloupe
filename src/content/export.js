@@ -49,10 +49,11 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
   /**
    * 複製文章並整理成靜態內容
-   * @param {{portable?: boolean}} [opts] portable：指向本機檔案的網址保留原文的寫法，.md 連結改成匯出後的 .html，
-   *   匯出檔不帶出本機路徑；原文自己寫的 file: 網址照原文保留。其餘網址一律改成絕對網址
+   * @param {{portable?: boolean, localLinks?: boolean}} [opts] portable：指向本機檔案的網址保留原文的寫法，.md 連結改成匯出後的 .html，
+   *   匯出檔不帶出本機路徑；原文自己寫的 file: 網址照原文保留。其餘網址一律改成絕對網址。
+   *   localLinks：只有指向本機檔案的連結保留原文的寫法，圖片照樣改成絕對網址
    */
-  function staticArticle(article, { portable = false } = {}) {
+  function staticArticle(article, { portable = false, localLinks = false } = {}) {
     const clone = article.cloneNode(true)
     for (const el of clone.querySelectorAll(REMOVE)) el.remove()
     for (const el of clone.querySelectorAll('[data-ml-line]')) {
@@ -65,6 +66,17 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       delete el.dataset.mlFold
     }
     for (const el of clone.querySelectorAll('.ml-folded')) el.classList.remove('ml-folded')
+    for (const a of clone.querySelectorAll('a.ml-link-broken')) {
+      a.classList.remove('ml-link-broken')
+      if (!a.classList.length) a.removeAttribute('class')
+      if (a.dataset.mlTitle) a.title = a.dataset.mlTitle
+      else a.removeAttribute('title')
+      delete a.dataset.mlTitle
+    }
+    for (const el of clone.querySelectorAll('.ml-changed, .ml-changed-del, .ml-changed-del-end, .ml-changed-current')) {
+      el.classList.remove(...Markloupe.CHANGE_CLASSES)
+      if (!el.classList.length) el.removeAttribute('class')
+    }
     // 全螢幕中的圖表回到文件裡，縮放與位移不帶進匯出檔
     for (const el of clone.querySelectorAll('.ml-mermaid-full')) {
       el.classList.remove('ml-mermaid-full')
@@ -97,8 +109,9 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       const raw = el.getAttribute(attr)
       if (attr === 'href' && raw.startsWith('#')) return
       const abs = absolute(raw)
-      if (!portable || !/^file:/i.test(abs)) el.setAttribute(attr, abs)
-      else if (attr === 'href' && !/^\s*file:/i.test(raw)) el.setAttribute(attr, mdToHtml(raw))
+      if (!/^file:/i.test(abs)) el.setAttribute(attr, abs)
+      else if (portable && attr === 'href' && !/^\s*file:/i.test(raw)) el.setAttribute(attr, mdToHtml(raw))
+      else if (!portable && !(localLinks && attr === 'href')) el.setAttribute(attr, abs)
     }
     for (const el of clone.querySelectorAll('img[src], source[src], video[src], audio[src]')) rewrite(el, 'src')
     for (const el of clone.querySelectorAll('video[poster]')) rewrite(el, 'poster')
@@ -151,11 +164,47 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     return s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
   }
 
-  /** 部分內容（例如一個章節）整理成靜態 HTML，供複製到剪貼簿 */
-  Markloupe.staticHtml = function (nodes) {
+  function staticNodes(nodes, opts) {
     const box = document.createElement('article')
     for (const n of nodes) box.append(n.cloneNode(true))
-    return staticArticle(box).innerHTML
+    return staticArticle(box, opts)
+  }
+
+  /** 部分內容（例如一個章節）整理成靜態 HTML，供複製到剪貼簿；opts 同 staticArticle */
+  Markloupe.staticHtml = (nodes, opts) => staticNodes(nodes, opts).innerHTML
+
+  const dataUrl = blob =>
+    new Promise((resolve, reject) => {
+      const r = new FileReader()
+      r.onload = () => resolve(r.result)
+      r.onerror = () => reject(r.error)
+      r.readAsDataURL(blob)
+    })
+
+  /**
+   * 複製到剪貼簿的 HTML：畫好的 Mermaid 圖換成淺色 PNG 的 <img>。
+   * Word、Google Docs 不收內嵌的 SVG，也不套用頁面的 CSS，留著 SVG 只會貼出原本藏起來的原始碼
+   */
+  Markloupe.clipboardHtml = async function (nodes) {
+    const wraps = nodes.flatMap(n =>
+      n.nodeType !== Node.ELEMENT_NODE ? [] : [...(n.matches('.ml-mermaid') ? [n] : []), ...n.querySelectorAll('.ml-mermaid')],
+    )
+    const images = wraps.length ? await Markloupe.mermaidImages(wraps) : new Map()
+    const box = staticNodes(nodes)
+    // 複製出來的圖表與原本的順序相同
+    const copies = box.querySelectorAll('.ml-mermaid')
+    for (const [i, wrap] of wraps.entries()) {
+      const png = images.get(wrap)
+      if (!png || !copies[i]) continue
+      const img = Markloupe.h('img', {
+        src: await dataUrl(png.blob),
+        alt: (wrap.dataset.mlMermaidCode || '').trim().split('\n')[0] || 'Mermaid',
+        width: Math.round(png.width),
+        height: Math.round(png.height),
+      })
+      copies[i].replaceWith(Markloupe.h('p', {}, [img]))
+    }
+    return box.innerHTML
   }
 
   /**

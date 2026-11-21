@@ -261,6 +261,9 @@
   "taskConflict": {
     "message": "The file was changed elsewhere and has been reloaded. Click again."
   },
+  "taskUndoStale": {
+    "message": "This line has changed and can no longer be undone"
+  },
   "taskReadonlyRemote": {
     "message": "Only tasks in local files can be saved"
   },
@@ -332,6 +335,30 @@
   },
   "mermaidFullscreenTitle": {
     "message": "Fullscreen: scroll to zoom, drag to move, double-click to reset (Esc to exit)"
+  },
+  "mermaidImage": {
+    "message": "Image"
+  },
+  "mermaidImageTitle": {
+    "message": "Copy or download the diagram as an image (light colors)"
+  },
+  "imageCopyPng": {
+    "message": "Copy as PNG"
+  },
+  "imageDownloadPng": {
+    "message": "Download PNG"
+  },
+  "imageDownloadSvg": {
+    "message": "Download SVG"
+  },
+  "imageCopied": {
+    "message": "Copied the diagram as an image"
+  },
+  "imageFailed": {
+    "message": "Couldn't create the image"
+  },
+  "imageCopyUnavailable": {
+    "message": "Copying images needs an https page or a local file. Download the PNG instead"
   },
   "zoomIn": {
     "message": "Zoom in"
@@ -507,11 +534,20 @@
   "optCodeWrap": {
     "message": "Wrap code"
   },
+  "optCodeLineNumbers": {
+    "message": "Show line numbers in code blocks"
+  },
   "optRememberScroll": {
     "message": "Remember reading position"
   },
   "optLinkNewTab": {
     "message": "Open external links in a new tab"
+  },
+  "optLinkCheck": {
+    "message": "Mark links to missing local files"
+  },
+  "linkBroken": {
+    "message": "File not found"
   },
   "optMermaid": {
     "message": "Draw Mermaid diagrams"
@@ -578,6 +614,15 @@
   },
   "refreshInterval": {
     "message": "Check interval (ms)"
+  },
+  "optRefreshHighlight": {
+    "message": "Highlight changes after auto refresh"
+  },
+  "changesCount": {
+    "message": "Changes: $1"
+  },
+  "changesCountTitle": {
+    "message": "Jump to the next change"
   },
   "shortcutSettings": {
     "message": "Shortcuts"

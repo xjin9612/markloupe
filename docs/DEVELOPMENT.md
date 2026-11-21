@@ -65,7 +65,7 @@ src/
     menu.js              下拉選單（工具列寬度／主題／字級、檔案分頁資料夾選單）與鍵盤操作
     fonts.js             程式碼區塊中英字寬對齊
     sanitize.js          HTML 白名單過濾
-    markdown.js          markdown-it 設定、==mark==、Alert、front matter、數學公式標記
+    markdown.js          markdown-it 設定、==mark==、Alert 與 callout、wikilink、front matter、數學公式標記
     enhance.js           標題錨點與摺疊、行內內容歸組、任務清單、程式碼區塊、圖片、字數
     mermaid.js           Mermaid 圖表（依需載入）
     math.js              KaTeX 數學公式（依需載入）
@@ -77,6 +77,7 @@ src/
     toc.js               側邊欄：目錄／檔案分頁、搜尋、目前章節高亮
     files.js             檔案分頁：資料夾清單、子資料夾依需讀取
     source.js            渲染結果對應回原文：區塊與章節的行號範圍、位置文字（複製位置、複製原文）
+    changes.js           自動更新時逐行比對原文，標出改動的區塊
     main.js              進入點：版面組裝、工具列、快捷鍵、分頁狀態、自動更新、勾選寫回、列印
     content.css          所有樣式（限定在 html.markloupe 底下）
   popup/                 設定面板
@@ -85,6 +86,7 @@ scripts/
   setup-linux.sh         Linux／WSL 開發環境安裝
   vendor.mjs             升級 vendor
   release.mjs            發版輔助：版本與商店欄位長度檢查、取出 Release 說明、打包
+  crx.mjs                把 Release 的商店版 zip 簽成 CRX（Verified CRX uploads）
   screenshots.mjs        README 與商店截圖（npm run screenshots）
   demo-gifs.mjs          README 的示範動畫（npm run gifs）
   layout-audit.mjs       版面檢查（npm run audit:layout）
@@ -93,12 +95,13 @@ docs/
   DEVELOPMENT.md         本文件
   demo.md、demo.zh-TW.md 截圖用的示範文件
   screenshots/           README 用的示範動畫（*.gif）與截圖（<語系>/）
-  store/                 商店截圖、宣傳圖、示範表格與送審資料（listing.md）
+  store/                 商店截圖、宣傳圖、示範表格、送審資料（listing.md）與 CRX 簽署公鑰
 .github/workflows/       自動測試（ci.yml）、自動發布（release.yml）、Linux 視覺基準圖（visual-baselines.yml）
 .github/dependabot.yml   每月更新 Actions 與 npm 開發套件
 test/
   e2e.mjs                端對端測試
   visual.mjs             視覺回歸測試
+  crx.mjs                CRX 簽署與驗證的測試
   fixtures/              測試文件（含 security.md 攻擊樣本）
   visual/<平台>/          視覺回歸的基準圖，依作業系統分開
   manual/                手動測試清單
@@ -123,25 +126,28 @@ flowchart LR
 ```
 
 - **HTML 白名單**（`src/content/sanitize.js`）：保留 `<details>`、`<kbd>`、表格等常用標籤。移除 `<script>`、`<iframe>`、`<svg>`、事件屬性與 `style`（表格對齊除外）。也移除 `javascript:` 與非圖片的 `data:` 連結。
-- **不能借用介面**：文件中的 HTML 不能使用 `ml-` 開頭的 class 與 id，無法蓋出假的提示。`name` 屬性只保留給 `<a>`，防止 DOM clobbering。
+- **不能借用介面**：文件中的 HTML 不能使用 `ml-` 開頭的 class 與 id，無法蓋出假的提示。id 也不能用 mermaid 暫存容器的 `dml-`；標題自動產生的 id 遇到這兩種開頭時加上 `h-`。`name` 屬性只保留給 `<a>`，防止 DOM clobbering。
 - **數學公式**：KaTeX 以 `trust: false` 繪製，停用 `\href`、`\url`、`\includegraphics` 與 `\html…`。巨集展開次數有上限。
-- **Mermaid**：以 `securityLevel: 'strict'` 繪製。標籤經 DOMPurify 過濾，點擊事件停用。`htmlLabels: false` 讓標籤畫成 SVG 文字，圖表裡沒有 `foreignObject` 與任何 HTML 元素。
+- **Mermaid**：以 `securityLevel: 'strict'` 繪製。標籤經 DOMPurify 過濾，點擊事件停用。`htmlLabels: false` 讓標籤畫成 SVG 文字，圖表裡沒有 `foreignObject` 與任何 HTML 元素。`htmlLabels` 列在 mermaid 的 `secure` 清單，文件內的 `%%{init}%%` 與 front matter 改不了。
 - **程式庫不讓網站探測**：Mermaid 與 KaTeX 用到時才載入，所以列為 web accessible resources。
   - 兩者都開放給所有網頁，但設 `use_dynamic_url`，網址每個工作階段都不同，網站無法以固定的擴充功能 ID 探測。
   - 動態網址下，模組內的相對路徑 import 會被解析成固定 ID 的網址而被擋，所以程式庫必須是單一檔案。Mermaid 官方的 ESM 版拆成多個 chunk，`scripts/vendor.mjs` 改取單檔版，把結尾掛上 `globalThis` 的那一行改成 `export default`。
   - KaTeX 樣式表裡字型的相對路徑會被解析成固定 ID 的網址而被擋，`math.js` 讀取樣式表後改寫成動態網址，再以 constructable stylesheet 套用。
 - **匯出的 HTML**：不含 JavaScript，並以 CSP 禁止執行腳本。選「圖片保留連結」時，遠端圖片在開啟時仍會載入。
 - **單一檔不帶出本機路徑**：指向本機檔案的網址保留原文的寫法，內嵌失敗的圖片也一樣，匯出器不產生 `file:` 網址。原文自己寫的 `file:` 網址照原文保留。sanitizer 不允許 `srcset`；開放時要一併改寫。
+- **Word 文件不帶出本機路徑**：指向本機檔案的連結保留原文的相對寫法，不寫入絕對路徑。
 - **內嵌圖片**：選「單一檔」時，由背景程式讀取圖片，依檔頭確認是圖片才內嵌，單張上限 10 MB，讀取中超過上限就中斷。匯出檔可能被分享出去，所以網路上的文件不能內嵌 `file://` 圖片，也不能內嵌內網與本機服務的圖片（`localhost`、`.local`、沒有點號的主機名稱、私有 IP），與文件同源的除外；重新導向後的網址也要符合。以一般網域名稱指向內網的主機判斷不到。
 - **最小權限**：安裝時只要求 `storage` 與 `scripting`，manifest 的 content script 只處理本機檔案，安裝時沒有網站權限警告。
-  - 網頁上的 `.md` 是選用的 `optional_host_permissions`（`*://*/*`）。使用者在 popup 或引導頁開啟後，background 以 manifest 中同樣的兩組腳本註冊到網頁網址（`syncWebScripts`），撤銷權限時移除。
+  - 網頁上的 `.md` 是選用的 `optional_host_permissions`（`*://*/*`）。使用者在 popup 或引導頁開啟後，background 以 manifest 中同樣的兩組腳本註冊到網頁網址（`syncWebScripts`），撤銷權限時移除。在擴充功能詳細資料頁把網站存取限制為特定網站時，只註冊到那些網站。
   - 腳本只比對 Markdown 副檔名結尾的網址。Chrome 的主機權限不能限制路徑，所以權限對話框仍顯示為所有網站。
 - **讀取本機檔案**：background 只讀取發出請求的頁面自己的網址。
 - **不載入其他電腦的檔案**：文件中指向其他主機的 `file://` 網址（`file://主機/…`、`file:////主機/…`）會被移除，不會載入網路共用上的檔案。
 - **資料夾清單**：background 只接受 `file://` 本機資料夾，不含網路共用與 `.`、`..`。只回傳 Markdown 檔名與子資料夾名稱，不讀內容。
-- **寫入**：只在點擊任務勾選框時發生。授權資料夾只以名稱對應到網址路徑，background 先比對授權資料夾中的檔案與頁面所在的檔案內容相同，再確認原文雜湊一致，才修改那一行。行號只接受非負整數，勾選狀態只接受空白與 `x`。可寫回的勾選框由 Markdown 解析器標記，並帶有每次渲染隨機產生的 nonce，文件內的 HTML 無法偽造。
+- **資料夾樹的狀態**：起點、展開的子資料夾與讀過的清單，由 background 依分頁存在 `storage.session`。不放頁面的 `sessionStorage`：同一分頁之後開啟的本機 HTML 讀得到。
+- **寫入**：只在點擊任務勾選框時發生。授權資料夾只以名稱對應到網址路徑，background 先比對授權資料夾中的檔案與頁面所在的檔案內容相同，再確認原文雜湊一致，才修改那一行。寫入前檔案的修改時間或大小變了就不寫。寫入後頁面所在的檔案沒變，表示寫到別處內容相同的同名檔案，立即還原。行號只接受非負整數，勾選狀態只接受空白與 `x`。可寫回的勾選框由 Markdown 解析器標記，並帶有每次渲染隨機產生的 nonce，文件內的 HTML 無法偽造。
 - **授權資料夾**：存在擴充功能自己的 IndexedDB，一般網頁與本機 HTML 檔都取不到。
-- **設定同步**：只同步 `settings.js` 的 `SYNC_KEYS` 與自訂 CSS，由瀏覽器帳號處理。授權資料夾、閱讀位置、編輯器網址不同步。
+- **設定同步**：只同步 `settings.js` 的 `SYNC_KEYS` 與自訂 CSS，由瀏覽器帳號處理。授權資料夾、閱讀位置、編輯器網址不同步。本機的自訂 CSS 超過 8000 bytes 時不上傳，也不套用雲端的 CSS。
+- **設定寫入**：設定是 `storage.local` 裡的一整個物件。popup 與閱讀頁以訊息請 background 寫入，所有寫入與同步在 background 依序執行，不會互相蓋掉。上傳到 `storage.sync` 至少間隔 1 秒（每分鐘上限 120 次），期間的連續修改合併成一次。閱讀位置同樣由 background 寫入，無痕視窗不記錄。
 - **舊名稱的資料**：更新時，background 把舊名稱 MarkLens 的儲存鍵（`marklens:`）與資料庫（`marklens`）搬到新名稱。頁面的 `localStorage` 與 `sessionStorage` 只存主題快取、分頁狀態與 popup 區塊的展開狀態，不搬移。
 - **自訂 CSS**：寫進匯出檔時跳脫 `</style`，不能跳出樣式區塊。
 - **列印**：以 `@page` 頁邊方塊取代 Chrome 的頁首頁尾，PDF 不含本機檔案路徑。
@@ -175,6 +181,7 @@ flowchart LR
 | Actions 釘選 | 所有 workflow | 以 commit SHA 引用，註解標示版本 |
 | 自動更新 | `.github/dependabot.yml` | 每月為 Actions 與 npm 開 PR，新版滿 7 天才提議 |
 | 建置來源證明 | `release.yml` | Release 的 zip 附 GitHub 的 build provenance |
+| 簽署上傳 | `scripts/crx.mjs` | 商店只接受以開發者私鑰簽署的 CRX（Verified CRX uploads）；私鑰離線保存 |
 | 不執行安裝腳本 | `.npmrc` | `ignore-scripts=true`：`npm ci` 不執行套件的 install 腳本 |
 
 - 重現 vendor 證明 repo 中的檔案等於 npm 上的官方套件，加上 `vendor.mjs` 寫明的轉換。`npm pack` 下載時會比對 registry 的雜湊。
@@ -192,7 +199,7 @@ flowchart LR
 npm test
 ```
 
-以 Chromium 載入擴充功能，開啟本機與 http 的測試文件。push 到 `main` 與 pull request 時由 CI 在 Linux、macOS、Windows 上執行。截圖輸出到 `SHOT_DIR`，預設為系統暫存目錄。涵蓋：
+以 Chromium 載入擴充功能，開啟本機與 http 的測試文件。pull request 時由 CI 在 Linux、macOS、Windows 上執行；push 到 `main` 與發版時只在 Linux 上執行（main 只能經由 PR 合併，合併前要與 main 同步）。截圖輸出到 `SHOT_DIR`，預設為系統暫存目錄。涵蓋：
 
 - 渲染：GFM、任務清單（緊湊／鬆散清單）、腳註（滑過或聚焦上標時預覽，Esc 收起）、Alert、front matter（單層 key: value 以鍵值清單顯示，巢狀時顯示原文）、程式碼高亮、Emoji 短碼、比照 GitHub 的自動連結
 - 載入：換檔時保留舊畫面到新頁排好版、載入中背景沿用上次的主題、停用 Markloupe 時原文照常顯示、非 Markdown 網址不接管
@@ -208,13 +215,21 @@ npm test
 - 連結：外部連結開新分頁（含關閉設定）、編輯器按鈕與網址範本的限制
 - 無障礙：每個按鈕都有可念的名稱、鍵盤焦點外框、點擊範圍至少 24×24、用鍵盤排序表格與放大圖片
 - 勾選寫回：寫入正確的行（含 front matter、單獨的 `\r` 換行）、引用區塊與有序清單、復原、衝突偵測、保留 CRLF 與 BOM、未授權、只授權了別處的同名檔案、關閉功能、非 UTF-8 檔案（含手動測試的真實 Big5 文件）。資料夾授權以瀏覽器私有檔案系統（OPFS）模擬，資料夾選擇視窗需手動測試
-- 複製：工具列與章節的選單、附 HTML 格式、位置的路徑與行號、引用中的標題與章節範圍、選取文字（含從任務勾選框開始的選取）、原始文字的行號
+- 複製：工具列與章節的選單、附 HTML 格式（Mermaid 圖換成淺色 PNG、語法錯誤的保留原始碼）、位置的路徑與行號、引用中的標題與章節範圍、選取文字（含從任務勾選框開始的選取）、原始文字的行號
 - 網站權限：manifest 只固定注入本機檔案、安裝時沒有權限警告、授予後註冊的腳本與 manifest 相同、popup 開關反映權限。Chrome 的權限對話框無法自動化，測試載入一份把網站權限改成安裝時授予的副本
-- Mermaid（`test/fixtures/mermaid.md`）：沒有圖表時不載入、繪製、語法錯誤、標籤注入與點擊事件、切換原始碼、全螢幕縮放與平移、主題切換重繪、自動更新不閃爍、http 不繪製並說明原因、關閉設定
+- Mermaid（`test/fixtures/mermaid.md`）：沒有圖表時不載入、繪製、語法錯誤、標籤注入與點擊事件、切換原始碼、全螢幕縮放與平移、圖片選單（深色主題下也輸出淺色的 PNG 與 SVG、PNG 尺寸與不透明背景、SVG 不含腳本、複製 PNG、不安全的 http 頁面不能複製）、主題切換重繪、自動更新不閃爍、http 不繪製並說明原因、關閉設定
 - 數學公式（`test/fixtures/math.md`）：行內、獨立、` ```math `、表格內，金額與跳脫不轉換、語法錯誤、點公式複製 LaTeX（選取文字時不複製）、自動更新、http 不繪製並說明原因、關閉設定
 - 匯出與列印：單一檔案不含程式碼、段落展開、樣式與勾選狀態保留、公式字型內嵌，內嵌本機與網路圖片、讀不到或不是圖片的維持原網址、單一檔的本機連結保留相對路徑並改成 .html、front matter 的 lang、網路上的文件不內嵌本機與內網圖片、超過大小上限與連不上的回報；列印樣式展開摺疊、深色主題改用淺色、圖表以淺色重繪後還原；匯出 Word 的每個 XML 都能解析，標題書籤、文字格式、清單（含鬆散清單與起始編號）、程式碼、提示框、表格、連結、圖片與圖表、公式轉成 Word 原生公式（運算子、函數、對齊式；語法錯誤保留原文）、腳註轉成 Word 腳註（重複引用各一份、腳註內的連結與圖片）、HTML 表格的跨列與跨欄儲存格、front matter 的標題區與文件屬性、中日韓文字的東亞字型標記，以及設定的字型、字級與紙張
 - 介面語言：兩份語系檔鍵值一致、指定介面語言、英文介面冒煙測試
 - 安裝後的引導頁、popup 設定、擴充功能重新載入後舊分頁的提示
+
+### CRX 簽署測試
+
+```bash
+npm run test:crx
+```
+
+以臨時金鑰檢查 `scripts/crx.mjs`：簽出的 CRX 要與 Chromium `--pack-extension` 的結果逐位元組相同；內容、簽章或 CRX ID 被改過時驗證失敗。
 
 ### 視覺回歸測試
 
@@ -308,10 +323,45 @@ chrome.exe --remote-debugging-port=9222 --user-data-dir="$env:TEMP\markloupe-cdp
 
 1. 確認標籤、`manifest.json`、`package.json`、`CHANGELOG.md` 的版本一致。
 2. 確認名稱與說明符合商店的長度上限。
-3. 跑測試，打包擴充功能的檔案。
+3. 在 Linux 上跑測試（三個平台已在 PR 測過），打包擴充功能的檔案。
 4. 為兩個 zip 產生建置來源證明。
 5. 以該版 CHANGELOG 段落為說明，發布 GitHub Release，附兩個 zip：
    - `markloupe-vX.Y.Z.zip`：內含 `markloupe-vX.Y.Z/` 資料夾，供「載入未封裝項目」使用
-   - `markloupe-vX.Y.Z-store.zip`：`manifest.json` 位於根目錄，上傳 Chrome Web Store 與 Edge Add-ons 用
+   - `markloupe-vX.Y.Z-store.zip`：`manifest.json` 位於根目錄，簽成 CRX 後上傳 Chrome Web Store（見下方）
 
 商店後台要填的文字與圖片見 [docs/store/listing.md](store/listing.md)。
+
+### 簽署並上傳 Chrome Web Store
+
+商店項目已啟用 [Verified CRX uploads](https://developer.chrome.com/docs/webstore/update)：只接受以開發者私鑰簽署的 CRX，上傳 zip 或其他金鑰簽的 CRX 都會被拒絕。帳號被盜也無法發布新版。
+
+Release 完成後，在打標籤的那份 repo 執行（WSL 或 macOS／Linux，需要 node 22 與已登入的 `gh`）：
+
+```bash
+node scripts/crx.mjs sign vX.Y.Z --key <私鑰.pem>
+```
+
+1. 讀取本機標籤 `vX.Y.Z` 指向的 commit。
+2. 下載 Release 的 `markloupe-vX.Y.Z-store.zip`，讀進記憶體並計算 SHA-256。
+3. 以 `gh attestation verify` 驗證建置來源證明：來自 `refs/tags/vX.Y.Z` 與上述 commit 的 `release.yml`，且證明的對象就是這份 zip。遠端標籤被刪除重推到其他 commit 時，驗證失敗。
+4. 確認 zip 中 `manifest.json` 的版本是 X.Y.Z。
+5. 詢問私鑰密碼，確認私鑰與 `docs/store/markloupe-crx.pub.pem` 是同一對。
+6. 把 zip 原封不動簽成 `dist/markloupe-vX.Y.Z.crx`，印出 SHA-256。
+
+任一步驗證失敗就刪除下載的 zip，不簽署。
+
+在開發人員資訊主頁的 **Package** → **Upload New Package** 上傳這個 CRX。腳本印出的 CRX ID 由簽署金鑰算出，與商店項目的 ID 不同。商店驗證簽章後，會以原本的金鑰重新簽署，項目 ID 不變。
+
+`node scripts/crx.mjs verify <檔案.crx>` 可檢查任一 CRX 的簽章，以及是否以 repo 的公鑰簽署。
+
+#### 金鑰
+
+- 私鑰以密碼加密（AES-256），產生方式：
+  ```bash
+  openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -aes-256-cbc -out markloupe-crx.pem
+  openssl rsa -in markloupe-crx.pem -pubout -out docs/store/markloupe-crx.pub.pem
+  ```
+- 私鑰不進 repo（`.gitignore` 忽略所有 `*.pem`，只放行公鑰），也不放 Google 帳號或雲端硬碟。
+- 私鑰檔至少存兩份離線備份，密碼另存密碼管理器。
+- 私鑰遺失或外洩時，要聯絡 Chrome Web Store 客服更換公鑰，最長一週；這段期間無法發布新版。
+
