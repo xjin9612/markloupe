@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-10
+
 ### Added
 - Focus mode shows an **Exit focus mode** button at the top right, so you can leave it without the keyboard. In narrow windows, focus mode is in the font size menu
 - Switching between the reading view and the raw source keeps your place: the line at the top of the screen stays at the top. Folded sections open when needed
