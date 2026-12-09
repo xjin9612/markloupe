@@ -868,10 +868,16 @@
     "message": "專注模式（f）"
   },
   "focusOn": {
-    "message": "專注模式：已隱藏工具列與側邊欄，按 f 離開"
+    "message": "專注模式：已隱藏工具列與側邊欄，按 f 或右上角的按鈕離開"
   },
   "focusOff": {
     "message": "已離開專注模式"
+  },
+  "focusExit": {
+    "message": "離開專注模式"
+  },
+  "focusExitTitle": {
+    "message": "離開專注模式（f）"
   },
   "keyFocus": {
     "message": "專注模式：隱藏工具列與側邊欄"

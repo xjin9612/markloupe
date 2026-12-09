@@ -759,7 +759,7 @@ try {
       await np.close()
     }
   })
-  await check('專注模式：f 或寬度選單進入，隱藏工具列與側邊欄；重新整理後保留，再按 f 離開', async () => {
+  await check('專注模式：f 或寬度選單（窄螢幕為字級選單）進入，隱藏工具列與側邊欄；重新整理後保留，按 f 或右上角按鈕離開', async () => {
     const fp = await openDoc()
     const visible = sel => fp.locator(sel).first().isVisible()
     try {
@@ -768,7 +768,7 @@ try {
       await fp.waitForFunction(() => document.documentElement.classList.contains('ml-focus'))
       assert.equal(await visible('.ml-toolbar'), false)
       assert.equal(await visible('.ml-toc'), false)
-      assert.ok((await fp.textContent('.ml-toast')).includes('按 f 離開'))
+      assert.ok((await fp.textContent('.ml-toast')).includes('按 f 或右上角的按鈕離開'))
       // 只影響目前分頁，重新整理後保留
       await fp.reload()
       await fp.waitForFunction(() => document.documentElement.classList.contains('ml-focus'))
@@ -779,7 +779,17 @@ try {
       await fp.click('.ml-tool-width')
       await fp.click('.ml-menu-item:has-text("專注模式")')
       await fp.waitForFunction(() => document.documentElement.classList.contains('ml-focus'))
-      await fp.keyboard.press('f')
+      // 只用滑鼠：右上角的按鈕離開
+      await fp.click('.ml-focus-exit')
+      await fp.waitForFunction(() => !document.documentElement.classList.contains('ml-focus'))
+      assert.equal(await visible('.ml-focus-exit'), false)
+      // 窄螢幕藏起寬度按鈕，改從字級選單進入
+      await fp.setViewportSize({ width: 700, height: 800 })
+      await fp.click('.ml-tool-font')
+      await fp.click('.ml-menu-item:has-text("專注模式")')
+      await fp.waitForFunction(() => document.documentElement.classList.contains('ml-focus'))
+      await fp.click('.ml-focus-exit')
+      await fp.waitForFunction(() => !document.documentElement.classList.contains('ml-focus'))
     } finally {
       await fp.close()
     }
