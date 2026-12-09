@@ -1118,6 +1118,26 @@ try {
     assert.equal(await page2.evaluate(() => document.documentElement.classList.contains('ml-toc-open')), false)
     assert.ok(await page2.evaluate(() => document.activeElement.classList.contains('ml-tool-toc')))
   })
+  await check('矮視窗：選單不超出視窗，在選單內捲動', async () => {
+    await page2.setViewportSize({ width: 420, height: 240 })
+    try {
+      await page2.click('.ml-tool-font')
+      const m = await page2.locator('.ml-menu').evaluate(el => {
+        const r = el.getBoundingClientRect()
+        return { top: r.top, bottom: r.bottom, scrolls: el.scrollHeight > el.clientHeight }
+      })
+      assert.ok(m.top >= 8 && m.bottom <= 240 - 8 && m.scrolls, JSON.stringify(m))
+      await page2.keyboard.press('End')
+      assert.ok(await page2.locator('.ml-menu-item').last().evaluate(el => {
+        const r = el.getBoundingClientRect()
+        const box = el.parentElement.getBoundingClientRect()
+        return r.bottom <= box.bottom + 1
+      }), '按 End 移到的最後一項捲進選單可見範圍')
+      await page2.keyboard.press('Escape')
+    } finally {
+      await page2.setViewportSize({ width: 420, height: 800 })
+    }
+  })
 
   /* ---------- http ---------- */
   const p4 = await openDoc(`http://127.0.0.1:${port}/docs/readme.md`)
