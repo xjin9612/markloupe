@@ -154,7 +154,7 @@ On a reading page (ignored while typing in a text box):
 | `/` | Search headings (Outline tab), file names (Files tab) or recent documents (Recent tab) |
 | `[` / `]` | Fold all / unfold all |
 | `n` / `p` | Next / previous heading |
-| `f` | Focus mode: hide the toolbar and sidebar (current tab) |
+| `f` | Focus mode: hide the toolbar and sidebar (current tab). Press `f` again or the button at the top right to leave |
 | `w` | Cycle text width (current tab) |
 | `d` | Cycle theme: auto → light → dark (all tabs) |
 | `+` (or `=`) / `-` / `0` | Larger / smaller / reset font size (all tabs) |

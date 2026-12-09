@@ -868,10 +868,16 @@
     "message": "专注模式（f）"
   },
   "focusOn": {
-    "message": "专注模式：已隐藏工具栏与侧边栏，按 f 退出"
+    "message": "专注模式：已隐藏工具栏与侧边栏，按 f 或右上角的按钮退出"
   },
   "focusOff": {
     "message": "已退出专注模式"
+  },
+  "focusExit": {
+    "message": "退出专注模式"
+  },
+  "focusExitTitle": {
+    "message": "退出专注模式（f）"
   },
   "keyFocus": {
     "message": "专注模式：隐藏工具栏与侧边栏"

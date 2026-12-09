@@ -868,10 +868,16 @@
     "message": "Focus mode (f)"
   },
   "focusOn": {
-    "message": "Focus mode: toolbar and sidebar hidden. Press f to leave"
+    "message": "Focus mode: toolbar and sidebar hidden. Press f or the button at the top right to leave"
   },
   "focusOff": {
     "message": "Focus mode off"
+  },
+  "focusExit": {
+    "message": "Exit focus mode"
+  },
+  "focusExitTitle": {
+    "message": "Exit focus mode (f)"
   },
   "keyFocus": {
     "message": "Focus mode: hide the toolbar and sidebar"

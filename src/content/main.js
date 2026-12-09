@@ -119,7 +119,10 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.rawView = h('div', { class: 'ml-source-view', on: { click: e => this.onRawClick(e) } })
       this.main = h('main', { class: 'ml-main' }, [this.toolbar, this.article, this.pre, this.rawView])
       this.backdrop = h('div', { class: 'ml-backdrop', on: { click: () => this.setTocOpen(false) } })
-      this.appRoot = h('div', { id: 'ml-root' }, [this.progress, this.toc.el, this.backdrop, this.main])
+      // 專注模式藏起工具列，只用滑鼠的人從這個按鈕離開
+      const focusExit = h('button', { class: 'ml-tool ml-focus-exit', title: t('focusExitTitle'), on: { click: () => this.toggleFocus(false) } })
+      setTool(focusExit, 'close', t('focusExit'))
+      this.appRoot = h('div', { id: 'ml-root' }, [this.progress, this.toc.el, this.backdrop, this.main, focusExit])
       document.body.append(this.appRoot)
 
       Markloupe.bindFoldSearch(this.article)
@@ -297,6 +300,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         })),
       ]
       if (!Markloupe.FONT_PRESETS.includes(cur)) items.push({ label: t('fontCustomItem', cur), checked: true, fn: () => {} })
+      // 窄螢幕藏起寬度按鈕，專注模式改從這裡進入
+      if (this.isNarrow()) items.push({ label: t('focusMode'), fn: () => this.toggleFocus(true) })
       Markloupe.openMenu({ anchor: this.fontBtn, items, radio: true, label: t('fontMenu') })
     }
 
@@ -342,7 +347,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       }
     }
 
-    /** 專注模式只影響目前分頁；工具列藏起來後只能按 f 離開，所以進入時提示 */
+    /** 專注模式只影響目前分頁；工具列藏起來，進入時提示離開的方法 */
     toggleFocus(force) {
       const on = force ?? !this.view.focus
       this.setView({ focus: on })
