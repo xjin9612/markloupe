@@ -735,6 +735,9 @@
   "statusSavedReload": {
     "message": "已儲存，重新整理分頁後套用"
   },
+  "reloadTab": {
+    "message": "重新整理分頁"
+  },
   "grantPageTitle": {
     "message": "Markloupe：檔案寫回授權"
   },

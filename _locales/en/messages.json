@@ -735,6 +735,9 @@
   "statusSavedReload": {
     "message": "Saved — reload tabs to apply"
   },
+  "reloadTab": {
+    "message": "Reload tab"
+  },
   "grantPageTitle": {
     "message": "Markloupe: folder access"
   },

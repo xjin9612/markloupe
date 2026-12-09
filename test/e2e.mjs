@@ -1578,6 +1578,42 @@ try {
     assert.equal(await pop.locator('#custom-width-row').isVisible(), false)
     await sw.evaluate(() => Markloupe.saveSettings({ textWidth: 1200 }))
   })
+  await check('popup：需要重新整理的設定，目前分頁是閱讀頁時附「重新整理分頁」按鈕', async () => {
+    // 設定頁開在分頁裡：沒有要重新整理的閱讀頁
+    await pop.selectOption('[name=textWidth]', '960')
+    await pop.waitForFunction(() => document.querySelector('#status').textContent === '已儲存，重新整理分頁後套用')
+    assert.equal(await pop.locator('#status button').count(), 0)
+    const readers = () =>
+      sw.evaluate(async () => {
+        const ids = []
+        for (const tab of await chrome.tabs.query({})) {
+          if ((await chrome.tabs.sendMessage(tab.id, { type: 'ping' }).catch(() => null))?.ok) ids.push(tab.id)
+        }
+        return ids
+      })
+    const before = await readers()
+    const rp = await openDoc()
+    const pp = await ctx.newPage()
+    try {
+      const [id] = (await readers()).filter(i => !before.includes(i))
+      // 模擬從工具列開啟 popup：不在分頁裡，目前分頁是 rp
+      await pp.addInitScript(tabId => {
+        chrome.tabs.getCurrent = async () => undefined
+        chrome.tabs.query = async () => [{ id: tabId }]
+      }, id)
+      await pp.goto(`chrome-extension://${extId}/src/popup/popup.html`)
+      await pp.selectOption('[name=textWidth]', '1200')
+      await pp.locator('#status button', { hasText: '重新整理分頁' }).waitFor()
+      await rp.evaluate(() => (window.mlBeforeReload = true))
+      await Promise.all([rp.waitForEvent('load'), pp.click('#status button')])
+      await rp.waitForSelector('#ml-root .markdown-body h1')
+      assert.equal(await rp.evaluate(() => window.mlBeforeReload), undefined)
+    } finally {
+      await pp.close().catch(() => {})
+      await rp.close()
+      await sw.evaluate(() => Markloupe.saveSettings({ textWidth: 1200 }))
+    }
+  })
   await check('popup 下拉選單在三種介面語言都放得下最長的選項', async () => {
     const too = []
     try {
