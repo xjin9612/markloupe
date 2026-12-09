@@ -238,10 +238,9 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       if (on) title.textContent = fullTitle()
       fullBtn.textContent = t(on ? 'tableExitFullscreen' : 'tableFullscreen')
       document.documentElement.classList.toggle('ml-noscroll', on)
+      Markloupe.fullscreenChanged(wrap, on, title.textContent, fullBtn)
     }
-    wrap.addEventListener('keydown', e => {
-      if (e.key === 'Escape' && wrap.classList.contains('ml-table-full')) toggleFull(false)
-    })
+    Markloupe.registerFullscreen(wrap, toggleFull)
 
     /* ----- 排序 ----- */
     let sortCol = -1
@@ -375,6 +374,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
           filter: filter ? filter.value : '',
           nowrap: wrap.classList.contains('ml-nowrap'),
           full: wrap.classList.contains('ml-table-full'),
+          // 篩選框有焦點：重新渲染後放回焦點與游標，接著打的字才不會變成頁面快捷鍵
+          filterFocus: filter && document.activeElement === filter ? [filter.selectionStart, filter.selectionEnd] : null,
         }
       },
       /** 表頭內容不同就不套用，避免把狀態套到錯的欄位 */
@@ -394,6 +395,10 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
           applyFilter()
         }
         if (st.full) toggleFull(true)
+        if (filter && st.filterFocus) {
+          filter.focus({ preventScroll: true })
+          filter.setSelectionRange(...st.filterFocus)
+        }
         return true
       },
     }

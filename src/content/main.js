@@ -371,12 +371,21 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.toc.setTarget(el)
     }
 
-    /** 頁內單鍵快捷鍵；輸入框有焦點或按著修飾鍵時不觸發 */
+    /** 頁內單鍵快捷鍵；輸入框有焦點、按著修飾鍵或有疊層開著時不觸發 */
     onKey(e) {
       if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
       const t = e.target
-      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
       if (t?.closest?.('.ml-menu')) return // 選單開著時按鍵交給選單
+      if (document.querySelector('.ml-viewer.open')) return // 圖片檢視器自己處理 Esc 與 Tab
+      const full = Markloupe.currentFullscreen()
+      if (full) {
+        if (e.key === 'Escape' && !e.defaultPrevented) {
+          e.preventDefault()
+          Markloupe.setFullscreen(full, false)
+        } else if (e.key === 'Tab') Markloupe.trapTab(e, full)
+        return
+      }
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
       if (e.key === '/') {
         e.preventDefault()
         return this.toc.openSearch()
@@ -462,6 +471,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       const y = scrollY
       const folded = Array.from(this.article.querySelectorAll(':scope > .ml-folded'), el => el.id)
       const tableStates = this.tables.map(t => t.getState())
+      const mermaidFull = this.article.querySelector('.ml-mermaid-full')
+      const mermaidIndex = mermaidFull ? [...this.article.querySelectorAll('.ml-mermaid')].indexOf(mermaidFull) : -1
       // 全螢幕表格會鎖住頁面捲動，先解除，還原狀態時再套回
       document.documentElement.classList.remove('ml-noscroll')
       const old = this.raw
@@ -473,11 +484,20 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.showChanges(old, src)
       this.syncRawView()
       this.tables.forEach((t, i) => t.setState(tableStates[i]))
+      if (mermaidFull) this.restoreMermaidFull(mermaidFull.dataset.mlMermaidCode, mermaidIndex)
       for (const id of folded) {
         const el = document.getElementById(id)
         if (el && el.parentElement === this.article) Markloupe.toggleFold(el, true)
       }
       scrollTo(0, y)
+    }
+
+    /** 自動更新前全螢幕的 Mermaid 圖表：找原文相同、位置最接近的一張重新開啟 */
+    restoreMermaidFull(code, index) {
+      const wraps = [...this.article.querySelectorAll('.ml-mermaid')]
+      const same = wraps.filter(w => w.dataset.mlMermaidCode === code)
+      const wrap = same.sort((a, b) => Math.abs(wraps.indexOf(a) - index) - Math.abs(wraps.indexOf(b) - index))[0]
+      if (wrap) Markloupe.setFullscreen(wrap, true)
     }
 
     /** 本機文件裡指向不存在的本機檔案或資料夾的連結，加上 ml-link-broken 與提示 */
