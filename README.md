@@ -104,7 +104,7 @@ Add `lang` to the front matter (for example `lang: zh-TW`) to set the document l
 - Remembers where you stopped reading each file
 - Relative `.md` links open in the reader; external links open in a new tab (can be turned off)
 - In local documents, links to files or folders that do not exist get a wavy underline (can be turned off). Markloupe checks only the file names in the linked folders
-- Raw source view, one key away, with line numbers; click one to copy that line's location
+- Raw source view, one key away, opening at the line you were reading; click a line number to copy that line's location
 
 **Tables**
 - Drag to resize columns (double-click the handle to fit), click headers to sort (a third click restores the original order)

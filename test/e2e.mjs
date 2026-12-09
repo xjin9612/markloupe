@@ -615,6 +615,34 @@ try {
   })
 
   /* ---------- 原始文字 ---------- */
+  await check('原始文字：切換時捲到畫面頂端的同一行，在頁首時留在頁首', async () => {
+    const heading = page.locator('.markdown-body h2', { hasText: '程式碼' })
+    await heading.evaluate(el => scrollTo(0, scrollY + el.getBoundingClientRect().top - document.querySelector('.ml-toolbar').getBoundingClientRect().bottom))
+    const line = Number(await heading.getAttribute('data-ml-line')) + 1
+    await page.click('.ml-tool-raw')
+    const row = await page.evaluate(() => {
+      const t = document.querySelector('.ml-toolbar').getBoundingClientRect().bottom
+      const el = [...document.querySelectorAll('.ml-src-line')].find(r => Math.abs(r.getBoundingClientRect().top - t) < 1)
+      return el ? Number(el.dataset.n) : null
+    })
+    assert.equal(row, line)
+    // 原文往下捲兩行再切回：捲到涵蓋那一行的區塊（程式碼區塊）裡對應的位置
+    await page.evaluate(() => scrollBy(0, document.querySelector('.ml-src-line').getBoundingClientRect().height * 2))
+    await page.click('.ml-tool-raw')
+    const block = await page.evaluate(n => {
+      const t = document.querySelector('.ml-toolbar').getBoundingClientRect().bottom
+      const el = [...document.querySelectorAll('.markdown-body [data-ml-line][data-ml-end]')].findLast(e => +e.dataset.mlLine <= n && n < +e.dataset.mlEnd)
+      const r = el.getBoundingClientRect()
+      return { tag: el.tagName, covers: r.top <= t + 1 && r.bottom > t }
+    }, line + 1)
+    assert.ok(block.covers, JSON.stringify(block))
+    // 在頁首切換：留在頁首
+    await page.evaluate(() => scrollTo(0, 0))
+    await page.click('.ml-tool-raw')
+    assert.equal(await page.evaluate(() => scrollY), 0)
+    await page.click('.ml-tool-raw')
+    assert.equal(await page.evaluate(() => scrollY), 0)
+  })
   await check('原始文字：工具列可返回', async () => {
     await page.click('.ml-tool-raw')
     assert.equal(await visible(page, '.ml-source-view'), true)
