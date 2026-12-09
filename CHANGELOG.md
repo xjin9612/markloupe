@@ -5,6 +5,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- Focus mode shows an **Exit focus mode** button at the top right, so you can leave it without the keyboard. In narrow windows, focus mode is in the font size menu
+- Switching between the reading view and the raw source keeps your place: the line at the top of the screen stays at the top. Folded sections open when needed
+- When a popup setting applies only after a reload, the message stays longer and offers **Reload tab** for the reading page you are on
+
+### Fixed
+- In local documents, Markdown links and images to local files (`[text](file:///…)`) work like the same links written in HTML. Links to files on other computers are still removed
+- Fullscreen tables and Mermaid diagrams behave like dialogs: Tab stays inside, Esc closes them even after you click a cell, focus returns to the **Fullscreen** button, and single-key shortcuts such as `r` do nothing while they are open. Esc on an image opened over a fullscreen table closes only the image
+- Live reload keeps the cursor in the table filter box you are typing in, so the next keys are not taken as shortcuts, and keeps a Mermaid diagram in fullscreen
+- In narrow windows, Esc closes the sidebar drawer, and opening the drawer moves keyboard focus to the current section in the outline
+- Menus taller than the window scroll instead of being cut off
+- On touch screens, the heading, code block and table buttons are always shown, faded, instead of only on hover. The table toolbar sits above the table instead of covering the text above it
+
 ## [1.11.0] - 2026-11-21
 
 ### Added
