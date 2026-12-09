@@ -735,6 +735,9 @@
   "statusSavedReload": {
     "message": "已保存，刷新标签页后应用"
   },
+  "reloadTab": {
+    "message": "刷新标签页"
+  },
   "grantPageTitle": {
     "message": "Markloupe：文件写回授权"
   },
