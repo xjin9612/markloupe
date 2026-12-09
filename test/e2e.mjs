@@ -1111,6 +1111,13 @@ try {
     assert.ok(r1[0] >= 0, JSON.stringify(r1))
     await page2.screenshot({ path: join(shotDir, 'ml-narrow.png') })
   })
+  await check('窄螢幕：開抽屜時焦點移進目錄，Esc 關閉並把焦點還給目錄按鈕', async () => {
+    // 接續上一項：抽屜開著
+    assert.ok(await page2.evaluate(() => document.querySelector('.ml-toc').contains(document.activeElement)))
+    await page2.keyboard.press('Escape')
+    assert.equal(await page2.evaluate(() => document.documentElement.classList.contains('ml-toc-open')), false)
+    assert.ok(await page2.evaluate(() => document.activeElement.classList.contains('ml-tool-toc')))
+  })
 
   /* ---------- http ---------- */
   const p4 = await openDoc(`http://127.0.0.1:${port}/docs/readme.md`)

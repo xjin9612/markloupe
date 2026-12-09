@@ -390,6 +390,11 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         } else if (e.key === 'Tab') Markloupe.trapTab(e, full)
         return
       }
+      // 窄螢幕的目錄抽屜：Esc 關閉（目錄搜尋框的 Esc 先關搜尋，會標記已處理）
+      if (e.key === 'Escape' && !e.defaultPrevented && document.documentElement.classList.contains('ml-toc-open')) {
+        e.preventDefault()
+        return this.setTocOpen(false)
+      }
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
       if (e.key === '/') {
         e.preventDefault()
@@ -1041,12 +1046,15 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     }
 
     toggleToc() {
-      if (this.isNarrow()) this.setTocOpen(!document.documentElement.classList.contains('ml-toc-open'))
+      if (this.isNarrow()) this.setTocOpen(!document.documentElement.classList.contains('ml-toc-open'), true)
       else this.setView({ tocHidden: !this.view.tocHidden })
     }
 
-    setTocOpen(open) {
+    /** focus：打開時把焦點移到目前章節；關閉時焦點在抽屜裡就還給目錄按鈕（抽屜移出畫面後仍可聚焦） */
+    setTocOpen(open, focus = false) {
       document.documentElement.classList.toggle('ml-toc-open', open)
+      if (open && focus) this.toc.focusCurrent()
+      else if (!open && this.toc.el.contains(document.activeElement)) this.tocBtn.focus({ preventScroll: true })
     }
 
     /* ---------- 原始文字 ---------- */
