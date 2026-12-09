@@ -751,6 +751,12 @@ html.markloupe .ml-table-inner.ml-bar-start .ml-table-bar { left: 0; right: auto
 html.markloupe .ml-table-inner:hover .ml-table-bar,
 html.markloupe .ml-table-bar:focus-within,
 html.markloupe .ml-table.ml-filtered .ml-table-bar { opacity: 1; pointer-events: auto; }
+/* 不能滑過的裝置（觸控）：平時滑過才出現的按鈕改為淡色常駐，點得到；表格工具列改占版面，不蓋住上方的內容 */
+@media (hover: none) {
+  html.markloupe .markdown-body :is(.ml-anchor, .ml-heading-copy, .ml-code-bar) { opacity: .6; }
+  html.markloupe .markdown-body .ml-table:not(.ml-table-full) .ml-table-bar { position: static; margin-left: auto; opacity: .6; pointer-events: auto; }
+  html.markloupe .markdown-body .ml-table-inner.ml-bar-start .ml-table-bar { margin-left: 0; }
+}
 html.markloupe .ml-table-filter {
   width: 150px;
   max-width: 100%;
