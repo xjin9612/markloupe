@@ -201,6 +201,8 @@ $$
 <img id="same-host-file" src="file:///markloupe-not-exist/x.png" alt="同主機的本機檔案">
 <img id="bad-host" src="http://a&#1;b/x.png" alt="主機名稱含控制字元的網址">
 
+Markdown 語法：[md-same-host](file:///markloupe-not-exist/a.md)、[md-unc-host](file://attacker.invalid/share/a.md)、[md-unc-slashes](file:////attacker.invalid/share/a.md)、![md-same-host-img](file:///markloupe-not-exist/x.png)、![md-unc-img](file://attacker.invalid/share/x.png)
+
 ## 結尾
 
 本段應正常顯示。

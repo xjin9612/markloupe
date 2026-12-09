@@ -3919,6 +3919,14 @@ try {
     assert.equal(await src('unc-host'), null)
     assert.equal(await src('unc-slashes'), null)
     assert.equal(await src('same-host-file'), 'file:///markloupe-not-exist/x.png')
+    // Markdown 語法的連結與圖片同樣只保留同主機的
+    const md = await inSec(() => {
+      const qa = s => Array.from(Document.prototype.querySelectorAll.call(document, s))
+      const href = text => qa('.markdown-body a').find(a => a.textContent === text)?.getAttribute('href') ?? null
+      const img = alt => qa('.markdown-body img').find(i => i.alt === alt)?.getAttribute('src') ?? null
+      return [href('md-same-host'), href('md-unc-host'), href('md-unc-slashes'), img('md-same-host-img'), img('md-unc-img')]
+    })
+    assert.deepEqual(md, ['file:///markloupe-not-exist/a.md', null, null, 'file:///markloupe-not-exist/x.png', null])
   })
   await check('匯出 HTML：原文有不合法的網址時仍能匯出，該網址維持原樣', async () => {
     const { html } = await exportFrom(sp)
