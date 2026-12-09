@@ -360,6 +360,9 @@
   "mermaidFullscreenTitle": {
     "message": "全螢幕檢視：滾輪縮放、拖曳移動、雙擊重設（Esc 離開）"
   },
+  "mermaidDialog": {
+    "message": "Mermaid 圖表"
+  },
   "mermaidImage": {
     "message": "圖片"
   },

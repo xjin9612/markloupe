@@ -555,6 +555,33 @@ try {
     assert.ok(Math.abs(w2 - width) < 2, `${width} → ${w2}`)
     await page.fill('.ml-table-filter', '')
   })
+  await check('自動更新時篩選框有焦點：保留焦點與游標，接著打的字不觸發快捷鍵', async () => {
+    const filter = page.locator('.ml-table-filter').first()
+    await filter.fill('櫻花')
+    await filter.evaluate(el => el.setSelectionRange(1, 1))
+    writeFileSync(localMd, readFileSync(fixture, 'utf8').replace('# Markloupe 功能測試', '# 篩選中更新'))
+    await pageUntil(page, () => document.title === '篩選中更新', 4000)
+    const st = await page.evaluate(() => {
+      const el = document.activeElement
+      return { cls: el.className, start: el.selectionStart, end: el.selectionEnd }
+    })
+    assert.deepEqual(st, { cls: 'ml-table-filter', start: 1, end: 1 })
+    await page.keyboard.press('t')
+    assert.equal(await page.inputValue('.ml-table-filter'), '櫻t花')
+    await page.fill('.ml-table-filter', '')
+  })
+  await check('自動更新時表格全螢幕：重新開啟並把焦點移進表格，Esc 可離開', async () => {
+    const wrap = page.locator('.ml-table').first()
+    await wrap.hover()
+    await wrap.locator('.ml-table-bar button:text("全螢幕")').click()
+    writeFileSync(localMd, readFileSync(fixture, 'utf8').replace('# Markloupe 功能測試', '# 全螢幕中更新'))
+    await pageUntil(page, () => document.title === '全螢幕中更新', 4000)
+    const full = page.locator('.ml-table-full')
+    assert.equal(await full.count(), 1)
+    assert.ok(await full.evaluate(el => el.contains(document.activeElement)))
+    await page.keyboard.press('Escape')
+    assert.equal(await page.locator('.ml-table-full').count(), 0)
+  })
 
   await check('自動更新讀到寫入中途的空檔案時保留畫面，寫完後更新，表格狀態保留', async () => {
     // 寫入新內容後的前 3 次讀取回傳空內容：等同編輯器清空檔案後，隔了超過一次自動更新才寫入
@@ -1265,9 +1292,22 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.classList.contains('ml-noscroll')), true)
     assert.match(await wrap.locator('.ml-table-title').textContent(), /^.+ · \d+ 列$/, '標題是章節名稱與列數')
     assert.ok(await wrap.locator('.ml-table-esc').isVisible())
+    // 疊層開著時頁面快捷鍵不作用；點到儲存格後焦點落在 body，Esc 仍能離開
+    await page.keyboard.press('r')
+    assert.equal(await page.evaluate(() => document.documentElement.classList.contains('ml-raw')), false, 'r 不切換原始文字')
+    assert.equal(await wrap.getAttribute('role'), 'dialog')
+    assert.equal(await wrap.getAttribute('aria-modal'), 'true')
+    await wrap.locator('tbody td').first().click()
+    // Tab 停在全螢幕表格裡
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press('Tab')
+      assert.ok(await wrap.evaluate(el => el.contains(document.activeElement)), `第 ${i + 1} 次 Tab 後焦點在表格內`)
+    }
     await page.keyboard.press('Escape')
     assert.equal(await wrap.evaluate(el => el.classList.contains('ml-table-full')), false)
     assert.equal(await page.evaluate(() => document.documentElement.classList.contains('ml-noscroll')), false)
+    assert.equal(await wrap.getAttribute('role'), null)
+    assert.equal(await page.evaluate(() => document.activeElement?.textContent), '全螢幕', '焦點回到全螢幕按鈕')
   })
   await check('網址帶 #錨點 指向被摺疊的段落：展開並捲到該處', async () => {
     const hp = await openDoc()
@@ -2018,6 +2058,25 @@ try {
       { timeout: 4000, polling: 'raf' },
     )
     assert.equal(await pending.jsonValue(), 1)
+  })
+  await check('Mermaid：自動更新時保留全螢幕，Esc 可離開', async () => {
+    await mp.bringToFront()
+    const second = mp.locator('.ml-mermaid').nth(1)
+    await second.hover()
+    await second.locator('.ml-mermaid-full-btn').click()
+    writeFileSync(localMermaid, `${readFileSync(mermaidFixture, 'utf8')}\n全螢幕時寫入的段落\n`)
+    await pageUntil(mp, () => document.body.innerText.includes('全螢幕時寫入的段落'), 4000)
+    const st = await mp.evaluate(() => {
+      const full = document.querySelector('.ml-mermaid-full')
+      return {
+        index: [...document.querySelectorAll('.ml-mermaid')].indexOf(full),
+        focused: !!full?.contains(document.activeElement),
+        noscroll: document.documentElement.classList.contains('ml-noscroll'),
+      }
+    })
+    assert.deepEqual(st, { index: 1, focused: true, noscroll: true })
+    await mp.keyboard.press('Escape')
+    assert.equal(await mp.locator('.ml-mermaid-full').count(), 0)
   })
   await mp.close()
   await check('Mermaid：http(s) 頁面也繪製（含嚴格 CSP 的網站）', async () => {

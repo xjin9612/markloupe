@@ -360,6 +360,9 @@
   "mermaidFullscreenTitle": {
     "message": "全屏查看：滚轮缩放、拖动移动、双击重置（Esc 离开）"
   },
+  "mermaidDialog": {
+    "message": "Mermaid 图表"
+  },
   "mermaidImage": {
     "message": "图片"
   },

@@ -360,6 +360,9 @@
   "mermaidFullscreenTitle": {
     "message": "Fullscreen: scroll to zoom, drag to move, double-click to reset (Esc to exit)"
   },
+  "mermaidDialog": {
+    "message": "Mermaid diagram"
+  },
   "mermaidImage": {
     "message": "Image"
   },

@@ -265,9 +265,14 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       ])
       viewer = h('div', { class: 'ml-viewer', attrs: { role: 'dialog', 'aria-modal': 'true' }, on: { click: closeViewer } }, [h('img'), close])
       document.addEventListener('keydown', e => {
-        if (e.key === 'Escape') closeViewer()
+        if (!viewer.classList.contains('open')) return
+        // 標記已處理：檢視器可能開在全螢幕表格上，同一次 Esc 不能再關掉表格
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          closeViewer()
+        }
         // 只有一個可操作的按鈕：Tab 鍵停在對話框裡
-        else if (e.key === 'Tab' && viewer.classList.contains('open')) {
+        else if (e.key === 'Tab') {
           e.preventDefault()
           close.focus()
         }

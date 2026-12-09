@@ -243,3 +243,51 @@ Markloupe.toast = function (text, actions = [], ms = 5000) {
   clearTimeout(toast.timer)
   toast.timer = setTimeout(() => el.classList.remove('show'), ms)
 }
+
+/* ---------- 全螢幕的表格與 Mermaid 圖表：Esc 與 Tab 由 main.js 的 onKey 統一處理 ---------- */
+;(() => {
+  const fullscreenToggles = new WeakMap()
+
+  /** toggle(on) 切換 el 的全螢幕，供 Esc 關閉與自動更新後還原 */
+  Markloupe.registerFullscreen = function (el, toggle) {
+    fullscreenToggles.set(el, toggle)
+  }
+
+  Markloupe.setFullscreen = function (el, on) {
+    fullscreenToggles.get(el)?.(on)
+  }
+
+  Markloupe.currentFullscreen = function () {
+    return document.querySelector('.ml-table-full, .ml-mermaid-full')
+  }
+
+  /** 全螢幕時標成對話框；進入時焦點不在 el 內就移到 focusTarget，離開時焦點回到 focusTarget */
+  Markloupe.fullscreenChanged = function (el, on, label, focusTarget) {
+    if (on) {
+      el.setAttribute('role', 'dialog')
+      el.setAttribute('aria-modal', 'true')
+      el.setAttribute('aria-label', label)
+      if (!el.contains(document.activeElement)) focusTarget.focus()
+    } else {
+      for (const a of ['role', 'aria-modal', 'aria-label']) el.removeAttribute(a)
+      focusTarget.focus()
+    }
+  }
+
+  const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])'
+
+  /** Tab 鍵停在 container 裡：從最後一個往後跳回第一個，反之亦然；焦點在外面時移進來 */
+  Markloupe.trapTab = function (e, container) {
+    const items = Array.from(container.querySelectorAll(FOCUSABLE)).filter(el => el.checkVisibility())
+    if (!items.length) return e.preventDefault()
+    const active = document.activeElement
+    const i = items.indexOf(active)
+    let next = null
+    if (i < 0) next = container.contains(active) ? null : e.shiftKey ? items.at(-1) : items[0]
+    else if (e.shiftKey && i === 0) next = items.at(-1)
+    else if (!e.shiftKey && i === items.length - 1) next = items[0]
+    if (!next) return
+    e.preventDefault()
+    next.focus()
+  }
+})()
