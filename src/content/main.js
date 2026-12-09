@@ -1059,11 +1059,91 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
     /* ---------- 原始文字 ---------- */
     toggleRaw() {
-      const on = document.documentElement.classList.toggle('ml-raw')
+      const root = document.documentElement
+      const on = !root.classList.contains('ml-raw')
+      // 切換後捲到畫面頂端的同一行；在頁首時留在頁首
+      const line = scrollY > 0 ? (on ? this.readingTopLine() : this.rawTopLine()) : null
+      root.classList.toggle('ml-raw', on)
       setTool(this.rawBtn, on ? 'arrow-left' : 'code', t(on ? 'toolBack' : 'toolRaw'))
       this.rawBtn.classList.toggle('active', on)
       this.syncRawView()
-      scrollTo(0, 0)
+      if (line == null) scrollTo(0, 0)
+      else if (on) this.scrollToRawLine(line)
+      else this.scrollToReadingLine(line)
+    }
+
+    /** 內容可見範圍的頂端：工具列下緣；專注模式藏起工具列時為 0 */
+    viewTop() {
+      const r = this.toolbar.getBoundingClientRect()
+      return r.height ? r.bottom : 0
+    }
+
+    /**
+     * 閱讀畫面頂端對應的原文行號，0 起算
+     * 取蓋住頂端的最內層區塊，依頂端在區塊內的比例推算；頂端落在區塊間的空隙時取下一個區塊的開頭
+     */
+    readingTopLine() {
+      const top = this.viewTop()
+      let hit = null
+      for (const el of this.article.querySelectorAll('[data-ml-line][data-ml-end]')) {
+        const r = el.getBoundingClientRect()
+        if (!r.height || r.bottom <= top) continue
+        if (r.top > top) {
+          hit ??= { el, r, frac: 0 }
+          break
+        }
+        hit = { el, r, frac: (top - r.top) / r.height }
+      }
+      if (!hit) return null
+      const start = +hit.el.dataset.mlLine
+      return start + Math.floor(hit.frac * (+hit.el.dataset.mlEnd - start))
+    }
+
+    /** 原始文字畫面頂端的行號，0 起算：第一個有一半以上露出的行 */
+    rawTopLine() {
+      const rows = this.rawView.children
+      if (!rows.length) return null
+      const top = this.viewTop()
+      let lo = 0
+      let hi = rows.length - 1
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1
+        const r = rows[mid].getBoundingClientRect()
+        if (r.top + r.height / 2 <= top) lo = mid + 1
+        else hi = mid
+      }
+      return lo
+    }
+
+    scrollToRawLine(line) {
+      const row = this.rawView.children[line]
+      if (row) scrollTo(0, scrollY + row.getBoundingClientRect().top - this.viewTop())
+    }
+
+    /**
+     * 捲到涵蓋這一行、畫面上看得到的最內層區塊；這一行在區塊之間（空白行）時捲到下一個區塊
+     * 區塊在摺疊的章節裡就先展開；在收合的 <details> 裡時改用外層的區塊
+     */
+    scrollToReadingLine(n) {
+      const hits = []
+      let next = null
+      for (const el of this.article.querySelectorAll('[data-ml-line][data-ml-end]')) {
+        const start = +el.dataset.mlLine
+        if (start <= n && n < +el.dataset.mlEnd) hits.push(el)
+        else if (start > n) {
+          next = el
+          break
+        }
+      }
+      const target = hits.at(-1) || next
+      if (!target) return scrollTo(0, document.documentElement.scrollHeight)
+      Markloupe.revealElement(this.article, target)
+      const el = hits.findLast(e => e.getClientRects().length) || next
+      if (!el?.getClientRects().length) return
+      const start = +el.dataset.mlLine
+      const frac = hits.includes(el) ? (n - start) / (+el.dataset.mlEnd - start) : 0
+      const r = el.getBoundingClientRect()
+      scrollTo(0, scrollY + r.top + frac * r.height - this.viewTop())
     }
 
     /** 原始文字模式才建立逐行的畫面（大檔有數萬行）；原文變了就重建 */
