@@ -555,6 +555,33 @@ try {
     assert.ok(Math.abs(w2 - width) < 2, `${width} → ${w2}`)
     await page.fill('.ml-table-filter', '')
   })
+  await check('自動更新時篩選框有焦點：保留焦點與游標，接著打的字不觸發快捷鍵', async () => {
+    const filter = page.locator('.ml-table-filter').first()
+    await filter.fill('櫻花')
+    await filter.evaluate(el => el.setSelectionRange(1, 1))
+    writeFileSync(localMd, readFileSync(fixture, 'utf8').replace('# Markloupe 功能測試', '# 篩選中更新'))
+    await pageUntil(page, () => document.title === '篩選中更新', 4000)
+    const st = await page.evaluate(() => {
+      const el = document.activeElement
+      return { cls: el.className, start: el.selectionStart, end: el.selectionEnd }
+    })
+    assert.deepEqual(st, { cls: 'ml-table-filter', start: 1, end: 1 })
+    await page.keyboard.press('t')
+    assert.equal(await page.inputValue('.ml-table-filter'), '櫻t花')
+    await page.fill('.ml-table-filter', '')
+  })
+  await check('自動更新時表格全螢幕：重新開啟並把焦點移進表格，Esc 可離開', async () => {
+    const wrap = page.locator('.ml-table').first()
+    await wrap.hover()
+    await wrap.locator('.ml-table-bar button:text("全螢幕")').click()
+    writeFileSync(localMd, readFileSync(fixture, 'utf8').replace('# Markloupe 功能測試', '# 全螢幕中更新'))
+    await pageUntil(page, () => document.title === '全螢幕中更新', 4000)
+    const full = page.locator('.ml-table-full')
+    assert.equal(await full.count(), 1)
+    assert.ok(await full.evaluate(el => el.contains(document.activeElement)))
+    await page.keyboard.press('Escape')
+    assert.equal(await page.locator('.ml-table-full').count(), 0)
+  })
 
   await check('自動更新讀到寫入中途的空檔案時保留畫面，寫完後更新，表格狀態保留', async () => {
     // 寫入新內容後的前 3 次讀取回傳空內容：等同編輯器清空檔案後，隔了超過一次自動更新才寫入
@@ -588,6 +615,34 @@ try {
   })
 
   /* ---------- 原始文字 ---------- */
+  await check('原始文字：切換時捲到畫面頂端的同一行，在頁首時留在頁首', async () => {
+    const heading = page.locator('.markdown-body h2', { hasText: '程式碼' })
+    await heading.evaluate(el => scrollTo(0, scrollY + el.getBoundingClientRect().top - document.querySelector('.ml-toolbar').getBoundingClientRect().bottom))
+    const line = Number(await heading.getAttribute('data-ml-line')) + 1
+    await page.click('.ml-tool-raw')
+    const row = await page.evaluate(() => {
+      const t = document.querySelector('.ml-toolbar').getBoundingClientRect().bottom
+      const el = [...document.querySelectorAll('.ml-src-line')].find(r => Math.abs(r.getBoundingClientRect().top - t) < 1)
+      return el ? Number(el.dataset.n) : null
+    })
+    assert.equal(row, line)
+    // 原文往下捲兩行再切回：捲到涵蓋那一行的區塊（程式碼區塊）裡對應的位置
+    await page.evaluate(() => scrollBy(0, document.querySelector('.ml-src-line').getBoundingClientRect().height * 2))
+    await page.click('.ml-tool-raw')
+    const block = await page.evaluate(n => {
+      const t = document.querySelector('.ml-toolbar').getBoundingClientRect().bottom
+      const el = [...document.querySelectorAll('.markdown-body [data-ml-line][data-ml-end]')].findLast(e => +e.dataset.mlLine <= n && n < +e.dataset.mlEnd)
+      const r = el.getBoundingClientRect()
+      return { tag: el.tagName, covers: r.top <= t + 1 && r.bottom > t }
+    }, line + 1)
+    assert.ok(block.covers, JSON.stringify(block))
+    // 在頁首切換：留在頁首
+    await page.evaluate(() => scrollTo(0, 0))
+    await page.click('.ml-tool-raw')
+    assert.equal(await page.evaluate(() => scrollY), 0)
+    await page.click('.ml-tool-raw')
+    assert.equal(await page.evaluate(() => scrollY), 0)
+  })
   await check('原始文字：工具列可返回', async () => {
     await page.click('.ml-tool-raw')
     assert.equal(await visible(page, '.ml-source-view'), true)
@@ -732,7 +787,7 @@ try {
       await np.close()
     }
   })
-  await check('專注模式：f 或寬度選單進入，隱藏工具列與側邊欄；重新整理後保留，再按 f 離開', async () => {
+  await check('專注模式：f 或寬度選單（窄螢幕為字級選單）進入，隱藏工具列與側邊欄；重新整理後保留，按 f 或右上角按鈕離開', async () => {
     const fp = await openDoc()
     const visible = sel => fp.locator(sel).first().isVisible()
     try {
@@ -741,7 +796,7 @@ try {
       await fp.waitForFunction(() => document.documentElement.classList.contains('ml-focus'))
       assert.equal(await visible('.ml-toolbar'), false)
       assert.equal(await visible('.ml-toc'), false)
-      assert.ok((await fp.textContent('.ml-toast')).includes('按 f 離開'))
+      assert.ok((await fp.textContent('.ml-toast')).includes('按 f 或右上角的按鈕離開'))
       // 只影響目前分頁，重新整理後保留
       await fp.reload()
       await fp.waitForFunction(() => document.documentElement.classList.contains('ml-focus'))
@@ -752,7 +807,17 @@ try {
       await fp.click('.ml-tool-width')
       await fp.click('.ml-menu-item:has-text("專注模式")')
       await fp.waitForFunction(() => document.documentElement.classList.contains('ml-focus'))
-      await fp.keyboard.press('f')
+      // 只用滑鼠：右上角的按鈕離開
+      await fp.click('.ml-focus-exit')
+      await fp.waitForFunction(() => !document.documentElement.classList.contains('ml-focus'))
+      assert.equal(await visible('.ml-focus-exit'), false)
+      // 窄螢幕藏起寬度按鈕，改從字級選單進入
+      await fp.setViewportSize({ width: 700, height: 800 })
+      await fp.click('.ml-tool-font')
+      await fp.click('.ml-menu-item:has-text("專注模式")')
+      await fp.waitForFunction(() => document.documentElement.classList.contains('ml-focus'))
+      await fp.click('.ml-focus-exit')
+      await fp.waitForFunction(() => !document.documentElement.classList.contains('ml-focus'))
     } finally {
       await fp.close()
     }
@@ -1074,6 +1139,55 @@ try {
     assert.ok(r1[0] >= 0, JSON.stringify(r1))
     await page2.screenshot({ path: join(shotDir, 'ml-narrow.png') })
   })
+  await check('窄螢幕：開抽屜時焦點移進目錄，Esc 關閉並把焦點還給目錄按鈕', async () => {
+    // 接續上一項：抽屜開著
+    assert.ok(await page2.evaluate(() => document.querySelector('.ml-toc').contains(document.activeElement)))
+    await page2.keyboard.press('Escape')
+    assert.equal(await page2.evaluate(() => document.documentElement.classList.contains('ml-toc-open')), false)
+    assert.ok(await page2.evaluate(() => document.activeElement.classList.contains('ml-tool-toc')))
+  })
+  await check('矮視窗：選單不超出視窗，在選單內捲動', async () => {
+    await page2.setViewportSize({ width: 420, height: 240 })
+    try {
+      await page2.click('.ml-tool-font')
+      const m = await page2.locator('.ml-menu').evaluate(el => {
+        const r = el.getBoundingClientRect()
+        return { top: r.top, bottom: r.bottom, scrolls: el.scrollHeight > el.clientHeight }
+      })
+      assert.ok(m.top >= 8 && m.bottom <= 240 - 8 && m.scrolls, JSON.stringify(m))
+      await page2.keyboard.press('End')
+      assert.ok(await page2.locator('.ml-menu-item').last().evaluate(el => {
+        const r = el.getBoundingClientRect()
+        const box = el.parentElement.getBoundingClientRect()
+        return r.bottom <= box.bottom + 1
+      }), '按 End 移到的最後一項捲進選單可見範圍')
+      await page2.keyboard.press('Escape')
+    } finally {
+      await page2.setViewportSize({ width: 420, height: 800 })
+    }
+  })
+  await check('觸控裝置（hover: none）：標題、程式碼與表格的按鈕淡色常駐，表格工具列不蓋住上方內容', async () => {
+    const cdp = await ctx.newCDPSession(page2)
+    // CDP 不能直接模擬 hover 媒體特性；開啟觸控模擬後 (hover: none) 成立
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 })
+    try {
+      assert.ok(await page2.evaluate(() => matchMedia('(hover: none)').matches), '模擬 hover: none')
+      const r = await page2.evaluate(() => {
+        const op = sel => getComputedStyle(document.querySelector(sel)).opacity
+        const bar = document.querySelector('.ml-table-bar')
+        const view = bar.parentElement.querySelector('.ml-table-view').getBoundingClientRect()
+        return {
+          ops: [op('.ml-anchor'), op('.ml-heading-copy'), op('.ml-code-bar'), op('.ml-table-bar')],
+          clickable: getComputedStyle(bar).pointerEvents,
+          barAboveTable: bar.getBoundingClientRect().bottom <= view.top + 1 && bar.getBoundingClientRect().top >= bar.parentElement.getBoundingClientRect().top - 1,
+        }
+      })
+      assert.deepEqual(r, { ops: ['0.6', '0.6', '0.6', '0.6'], clickable: 'auto', barAboveTable: true })
+    } finally {
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false })
+      await cdp.detach()
+    }
+  })
 
   /* ---------- http ---------- */
   const p4 = await openDoc(`http://127.0.0.1:${port}/docs/readme.md`)
@@ -1265,9 +1379,22 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.classList.contains('ml-noscroll')), true)
     assert.match(await wrap.locator('.ml-table-title').textContent(), /^.+ · \d+ 列$/, '標題是章節名稱與列數')
     assert.ok(await wrap.locator('.ml-table-esc').isVisible())
+    // 疊層開著時頁面快捷鍵不作用；點到儲存格後焦點落在 body，Esc 仍能離開
+    await page.keyboard.press('r')
+    assert.equal(await page.evaluate(() => document.documentElement.classList.contains('ml-raw')), false, 'r 不切換原始文字')
+    assert.equal(await wrap.getAttribute('role'), 'dialog')
+    assert.equal(await wrap.getAttribute('aria-modal'), 'true')
+    await wrap.locator('tbody td').first().click()
+    // Tab 停在全螢幕表格裡
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press('Tab')
+      assert.ok(await wrap.evaluate(el => el.contains(document.activeElement)), `第 ${i + 1} 次 Tab 後焦點在表格內`)
+    }
     await page.keyboard.press('Escape')
     assert.equal(await wrap.evaluate(el => el.classList.contains('ml-table-full')), false)
     assert.equal(await page.evaluate(() => document.documentElement.classList.contains('ml-noscroll')), false)
+    assert.equal(await wrap.getAttribute('role'), null)
+    assert.equal(await page.evaluate(() => document.activeElement?.textContent), '全螢幕', '焦點回到全螢幕按鈕')
   })
   await check('網址帶 #錨點 指向被摺疊的段落：展開並捲到該處', async () => {
     const hp = await openDoc()
@@ -1450,6 +1577,42 @@ try {
     await until(async () => (await sw.evaluate(() => Markloupe.loadSettings())).textWidth === 1600)
     assert.equal(await pop.locator('#custom-width-row').isVisible(), false)
     await sw.evaluate(() => Markloupe.saveSettings({ textWidth: 1200 }))
+  })
+  await check('popup：需要重新整理的設定，目前分頁是閱讀頁時附「重新整理分頁」按鈕', async () => {
+    // 設定頁開在分頁裡：沒有要重新整理的閱讀頁
+    await pop.selectOption('[name=textWidth]', '960')
+    await pop.waitForFunction(() => document.querySelector('#status').textContent === '已儲存，重新整理分頁後套用')
+    assert.equal(await pop.locator('#status button').count(), 0)
+    const readers = () =>
+      sw.evaluate(async () => {
+        const ids = []
+        for (const tab of await chrome.tabs.query({})) {
+          if ((await chrome.tabs.sendMessage(tab.id, { type: 'ping' }).catch(() => null))?.ok) ids.push(tab.id)
+        }
+        return ids
+      })
+    const before = await readers()
+    const rp = await openDoc()
+    const pp = await ctx.newPage()
+    try {
+      const [id] = (await readers()).filter(i => !before.includes(i))
+      // 模擬從工具列開啟 popup：不在分頁裡，目前分頁是 rp
+      await pp.addInitScript(tabId => {
+        chrome.tabs.getCurrent = async () => undefined
+        chrome.tabs.query = async () => [{ id: tabId }]
+      }, id)
+      await pp.goto(`chrome-extension://${extId}/src/popup/popup.html`)
+      await pp.selectOption('[name=textWidth]', '1200')
+      await pp.locator('#status button', { hasText: '重新整理分頁' }).waitFor()
+      await rp.evaluate(() => (window.mlBeforeReload = true))
+      await Promise.all([rp.waitForEvent('load'), pp.click('#status button')])
+      await rp.waitForSelector('#ml-root .markdown-body h1')
+      assert.equal(await rp.evaluate(() => window.mlBeforeReload), undefined)
+    } finally {
+      await pp.close().catch(() => {})
+      await rp.close()
+      await sw.evaluate(() => Markloupe.saveSettings({ textWidth: 1200 }))
+    }
   })
   await check('popup 下拉選單在三種介面語言都放得下最長的選項', async () => {
     const too = []
@@ -2018,6 +2181,25 @@ try {
       { timeout: 4000, polling: 'raf' },
     )
     assert.equal(await pending.jsonValue(), 1)
+  })
+  await check('Mermaid：自動更新時保留全螢幕，Esc 可離開', async () => {
+    await mp.bringToFront()
+    const second = mp.locator('.ml-mermaid').nth(1)
+    await second.hover()
+    await second.locator('.ml-mermaid-full-btn').click()
+    writeFileSync(localMermaid, `${readFileSync(mermaidFixture, 'utf8')}\n全螢幕時寫入的段落\n`)
+    await pageUntil(mp, () => document.body.innerText.includes('全螢幕時寫入的段落'), 4000)
+    const st = await mp.evaluate(() => {
+      const full = document.querySelector('.ml-mermaid-full')
+      return {
+        index: [...document.querySelectorAll('.ml-mermaid')].indexOf(full),
+        focused: !!full?.contains(document.activeElement),
+        noscroll: document.documentElement.classList.contains('ml-noscroll'),
+      }
+    })
+    assert.deepEqual(st, { index: 1, focused: true, noscroll: true })
+    await mp.keyboard.press('Escape')
+    assert.equal(await mp.locator('.ml-mermaid-full').count(), 0)
   })
   await mp.close()
   await check('Mermaid：http(s) 頁面也繪製（含嚴格 CSP 的網站）', async () => {
@@ -3919,6 +4101,14 @@ try {
     assert.equal(await src('unc-host'), null)
     assert.equal(await src('unc-slashes'), null)
     assert.equal(await src('same-host-file'), 'file:///markloupe-not-exist/x.png')
+    // Markdown 語法的連結與圖片同樣只保留同主機的
+    const md = await inSec(() => {
+      const qa = s => Array.from(Document.prototype.querySelectorAll.call(document, s))
+      const href = text => qa('.markdown-body a').find(a => a.textContent === text)?.getAttribute('href') ?? null
+      const img = alt => qa('.markdown-body img').find(i => i.alt === alt)?.getAttribute('src') ?? null
+      return [href('md-same-host'), href('md-unc-host'), href('md-unc-slashes'), img('md-same-host-img'), img('md-unc-img')]
+    })
+    assert.deepEqual(md, ['file:///markloupe-not-exist/a.md', null, null, 'file:///markloupe-not-exist/x.png', null])
   })
   await check('匯出 HTML：原文有不合法的網址時仍能匯出，該網址維持原樣', async () => {
     const { html } = await exportFrom(sp)

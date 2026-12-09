@@ -119,7 +119,10 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.rawView = h('div', { class: 'ml-source-view', on: { click: e => this.onRawClick(e) } })
       this.main = h('main', { class: 'ml-main' }, [this.toolbar, this.article, this.pre, this.rawView])
       this.backdrop = h('div', { class: 'ml-backdrop', on: { click: () => this.setTocOpen(false) } })
-      this.appRoot = h('div', { id: 'ml-root' }, [this.progress, this.toc.el, this.backdrop, this.main])
+      // 專注模式藏起工具列，只用滑鼠的人從這個按鈕離開
+      const focusExit = h('button', { class: 'ml-tool ml-focus-exit', title: t('focusExitTitle'), on: { click: () => this.toggleFocus(false) } })
+      setTool(focusExit, 'close', t('focusExit'))
+      this.appRoot = h('div', { id: 'ml-root' }, [this.progress, this.toc.el, this.backdrop, this.main, focusExit])
       document.body.append(this.appRoot)
 
       Markloupe.bindFoldSearch(this.article)
@@ -297,6 +300,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         })),
       ]
       if (!Markloupe.FONT_PRESETS.includes(cur)) items.push({ label: t('fontCustomItem', cur), checked: true, fn: () => {} })
+      // 窄螢幕藏起寬度按鈕，專注模式改從這裡進入
+      if (this.isNarrow()) items.push({ label: t('focusMode'), fn: () => this.toggleFocus(true) })
       Markloupe.openMenu({ anchor: this.fontBtn, items, radio: true, label: t('fontMenu') })
     }
 
@@ -342,7 +347,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       }
     }
 
-    /** 專注模式只影響目前分頁；工具列藏起來後只能按 f 離開，所以進入時提示 */
+    /** 專注模式只影響目前分頁；工具列藏起來，進入時提示離開的方法 */
     toggleFocus(force) {
       const on = force ?? !this.view.focus
       this.setView({ focus: on })
@@ -371,12 +376,26 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.toc.setTarget(el)
     }
 
-    /** 頁內單鍵快捷鍵；輸入框有焦點或按著修飾鍵時不觸發 */
+    /** 頁內單鍵快捷鍵；輸入框有焦點、按著修飾鍵或有疊層開著時不觸發 */
     onKey(e) {
       if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
       const t = e.target
-      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
       if (t?.closest?.('.ml-menu')) return // 選單開著時按鍵交給選單
+      if (document.querySelector('.ml-viewer.open')) return // 圖片檢視器自己處理 Esc 與 Tab
+      const full = Markloupe.currentFullscreen()
+      if (full) {
+        if (e.key === 'Escape' && !e.defaultPrevented) {
+          e.preventDefault()
+          Markloupe.setFullscreen(full, false)
+        } else if (e.key === 'Tab') Markloupe.trapTab(e, full)
+        return
+      }
+      // 窄螢幕的目錄抽屜：Esc 關閉（目錄搜尋框的 Esc 先關搜尋，會標記已處理）
+      if (e.key === 'Escape' && !e.defaultPrevented && document.documentElement.classList.contains('ml-toc-open')) {
+        e.preventDefault()
+        return this.setTocOpen(false)
+      }
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
       if (e.key === '/') {
         e.preventDefault()
         return this.toc.openSearch()
@@ -462,6 +481,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       const y = scrollY
       const folded = Array.from(this.article.querySelectorAll(':scope > .ml-folded'), el => el.id)
       const tableStates = this.tables.map(t => t.getState())
+      const mermaidFull = this.article.querySelector('.ml-mermaid-full')
+      const mermaidIndex = mermaidFull ? [...this.article.querySelectorAll('.ml-mermaid')].indexOf(mermaidFull) : -1
       // 全螢幕表格會鎖住頁面捲動，先解除，還原狀態時再套回
       document.documentElement.classList.remove('ml-noscroll')
       const old = this.raw
@@ -473,11 +494,20 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.showChanges(old, src)
       this.syncRawView()
       this.tables.forEach((t, i) => t.setState(tableStates[i]))
+      if (mermaidFull) this.restoreMermaidFull(mermaidFull.dataset.mlMermaidCode, mermaidIndex)
       for (const id of folded) {
         const el = document.getElementById(id)
         if (el && el.parentElement === this.article) Markloupe.toggleFold(el, true)
       }
       scrollTo(0, y)
+    }
+
+    /** 自動更新前全螢幕的 Mermaid 圖表：找原文相同、位置最接近的一張重新開啟 */
+    restoreMermaidFull(code, index) {
+      const wraps = [...this.article.querySelectorAll('.ml-mermaid')]
+      const same = wraps.filter(w => w.dataset.mlMermaidCode === code)
+      const wrap = same.sort((a, b) => Math.abs(wraps.indexOf(a) - index) - Math.abs(wraps.indexOf(b) - index))[0]
+      if (wrap) Markloupe.setFullscreen(wrap, true)
     }
 
     /** 本機文件裡指向不存在的本機檔案或資料夾的連結，加上 ml-link-broken 與提示 */
@@ -1016,21 +1046,104 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     }
 
     toggleToc() {
-      if (this.isNarrow()) this.setTocOpen(!document.documentElement.classList.contains('ml-toc-open'))
+      if (this.isNarrow()) this.setTocOpen(!document.documentElement.classList.contains('ml-toc-open'), true)
       else this.setView({ tocHidden: !this.view.tocHidden })
     }
 
-    setTocOpen(open) {
+    /** focus：打開時把焦點移到目前章節；關閉時焦點在抽屜裡就還給目錄按鈕（抽屜移出畫面後仍可聚焦） */
+    setTocOpen(open, focus = false) {
       document.documentElement.classList.toggle('ml-toc-open', open)
+      if (open && focus) this.toc.focusCurrent()
+      else if (!open && this.toc.el.contains(document.activeElement)) this.tocBtn.focus({ preventScroll: true })
     }
 
     /* ---------- 原始文字 ---------- */
     toggleRaw() {
-      const on = document.documentElement.classList.toggle('ml-raw')
+      const root = document.documentElement
+      const on = !root.classList.contains('ml-raw')
+      // 切換後捲到畫面頂端的同一行；在頁首時留在頁首
+      const line = scrollY > 0 ? (on ? this.readingTopLine() : this.rawTopLine()) : null
+      root.classList.toggle('ml-raw', on)
       setTool(this.rawBtn, on ? 'arrow-left' : 'code', t(on ? 'toolBack' : 'toolRaw'))
       this.rawBtn.classList.toggle('active', on)
       this.syncRawView()
-      scrollTo(0, 0)
+      if (line == null) scrollTo(0, 0)
+      else if (on) this.scrollToRawLine(line)
+      else this.scrollToReadingLine(line)
+    }
+
+    /** 內容可見範圍的頂端：工具列下緣；專注模式藏起工具列時為 0 */
+    viewTop() {
+      const r = this.toolbar.getBoundingClientRect()
+      return r.height ? r.bottom : 0
+    }
+
+    /**
+     * 閱讀畫面頂端對應的原文行號，0 起算
+     * 取蓋住頂端的最內層區塊，依頂端在區塊內的比例推算；頂端落在區塊間的空隙時取下一個區塊的開頭
+     */
+    readingTopLine() {
+      const top = this.viewTop()
+      let hit = null
+      for (const el of this.article.querySelectorAll('[data-ml-line][data-ml-end]')) {
+        const r = el.getBoundingClientRect()
+        if (!r.height || r.bottom <= top) continue
+        if (r.top > top) {
+          hit ??= { el, r, frac: 0 }
+          break
+        }
+        hit = { el, r, frac: (top - r.top) / r.height }
+      }
+      if (!hit) return null
+      const start = +hit.el.dataset.mlLine
+      return start + Math.floor(hit.frac * (+hit.el.dataset.mlEnd - start))
+    }
+
+    /** 原始文字畫面頂端的行號，0 起算：第一個有一半以上露出的行 */
+    rawTopLine() {
+      const rows = this.rawView.children
+      if (!rows.length) return null
+      const top = this.viewTop()
+      let lo = 0
+      let hi = rows.length - 1
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1
+        const r = rows[mid].getBoundingClientRect()
+        if (r.top + r.height / 2 <= top) lo = mid + 1
+        else hi = mid
+      }
+      return lo
+    }
+
+    scrollToRawLine(line) {
+      const row = this.rawView.children[line]
+      if (row) scrollTo(0, scrollY + row.getBoundingClientRect().top - this.viewTop())
+    }
+
+    /**
+     * 捲到涵蓋這一行、畫面上看得到的最內層區塊；這一行在區塊之間（空白行）時捲到下一個區塊
+     * 區塊在摺疊的章節裡就先展開；在收合的 <details> 裡時改用外層的區塊
+     */
+    scrollToReadingLine(n) {
+      const hits = []
+      let next = null
+      for (const el of this.article.querySelectorAll('[data-ml-line][data-ml-end]')) {
+        const start = +el.dataset.mlLine
+        if (start <= n && n < +el.dataset.mlEnd) hits.push(el)
+        else if (start > n) {
+          next = el
+          break
+        }
+      }
+      const target = hits.at(-1) || next
+      if (!target) return scrollTo(0, document.documentElement.scrollHeight)
+      Markloupe.revealElement(this.article, target)
+      const el = hits.findLast(e => e.getClientRects().length) || next
+      if (!el?.getClientRects().length) return
+      const start = +el.dataset.mlLine
+      const frac = hits.includes(el) ? (n - start) / (+el.dataset.mlEnd - start) : 0
+      const r = el.getBoundingClientRect()
+      scrollTo(0, scrollY + r.top + frac * r.height - this.viewTop())
     }
 
     /** 原始文字模式才建立逐行的畫面（大檔有數萬行）；原文變了就重建 */

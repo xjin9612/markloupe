@@ -360,6 +360,9 @@
   "mermaidFullscreenTitle": {
     "message": "全螢幕檢視：滾輪縮放、拖曳移動、雙擊重設（Esc 離開）"
   },
+  "mermaidDialog": {
+    "message": "Mermaid 圖表"
+  },
   "mermaidImage": {
     "message": "圖片"
   },
@@ -732,6 +735,9 @@
   "statusSavedReload": {
     "message": "已儲存，重新整理分頁後套用"
   },
+  "reloadTab": {
+    "message": "重新整理分頁"
+  },
   "grantPageTitle": {
     "message": "Markloupe：檔案寫回授權"
   },
@@ -865,10 +871,16 @@
     "message": "專注模式（f）"
   },
   "focusOn": {
-    "message": "專注模式：已隱藏工具列與側邊欄，按 f 離開"
+    "message": "專注模式：已隱藏工具列與側邊欄，按 f 或右上角的按鈕離開"
   },
   "focusOff": {
     "message": "已離開專注模式"
+  },
+  "focusExit": {
+    "message": "離開專注模式"
+  },
+  "focusExitTitle": {
+    "message": "離開專注模式（f）"
   },
   "keyFocus": {
     "message": "專注模式：隱藏工具列與側邊欄"

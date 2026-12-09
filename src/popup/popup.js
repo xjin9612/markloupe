@@ -11,10 +11,45 @@
   const widthSel = form.querySelector('[name=textWidth]')
   const customInput = form.querySelector('[name=customWidth]')
 
-  function say(text, ms = 1500) {
-    status.textContent = text
+  /** action：{ label, fn }，在提示後面加一顆按鈕；滑鼠停在提示上時暫停倒數 */
+  function say(text, ms = 1500, action = null) {
+    status.replaceChildren(text)
+    if (action) {
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.textContent = action.label
+      btn.addEventListener('click', action.fn)
+      status.append(' ', btn)
+    }
+    say.ms = ms
     clearTimeout(say.t)
-    say.t = setTimeout(() => (status.textContent = ''), ms)
+    say.t = setTimeout(() => status.replaceChildren(), ms)
+  }
+  status.addEventListener('mouseenter', () => clearTimeout(say.t))
+  status.addEventListener('mouseleave', () => {
+    if (status.hasChildNodes()) say.t = setTimeout(() => status.replaceChildren(), say.ms)
+  })
+
+  // 目前分頁是 Markloupe 的閱讀頁時，「重新整理後套用」的提示附上重新整理按鈕
+  // 設定頁開在分頁裡（匯入設定等）時沒有要重新整理的閱讀頁；閱讀頁的 content script 回應任何訊息
+  const readerTab = (async () => {
+    if (await chrome.tabs.getCurrent()) return null
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
+    if (!tab) return null
+    const res = await chrome.tabs.sendMessage(tab.id, { type: 'ping' }).catch(() => null)
+    return res?.ok ? tab.id : null
+  })()
+
+  async function sayReload() {
+    const tabId = await readerTab
+    if (!tabId) return say(t('statusSavedReload'), 4000)
+    say(t('statusSavedReload'), 8000, {
+      label: t('reloadTab'),
+      fn: () => {
+        chrome.tabs.reload(tabId)
+        window.close()
+      },
+    })
   }
 
   function fill(s) {
@@ -417,7 +452,8 @@
       if (el.type === 'number' && !el.checkValidity()) return say(t('statusOutOfRange'))
       await Markloupe.saveSettings({ [el.name]: readValue(el) })
     }
-    say(t(Markloupe.LIVE_KEYS.includes(el.name) || ['enabled', 'syncEnabled'].includes(el.name) ? 'statusSaved' : 'statusSavedReload'))
+    if (Markloupe.LIVE_KEYS.includes(el.name) || ['enabled', 'syncEnabled'].includes(el.name)) say(t('statusSaved'))
+    else sayReload()
   })
 
   // 可收合區塊的展開狀態：只是這台電腦上的介面偏好，存在 localStorage

@@ -209,6 +209,20 @@ html.markloupe.ml-toc-hidden .ml-toc { display: none; }
 html.markloupe.ml-focus :is(.ml-toc, .ml-toolbar, .ml-backdrop) { display: none !important; }
 html.markloupe.ml-focus .ml-main { margin-left: 0; }
 html.markloupe.ml-focus .markdown-body :is(h1, h2, h3, h4, h5, h6) { scroll-margin-top: 16px; }
+/* 離開專注模式的按鈕：平時淡化，不搶內文；在全螢幕表格與圖表（z-index 40）之下 */
+html.markloupe .ml-focus-exit { display: none; }
+html.markloupe.ml-focus .ml-focus-exit {
+  display: inline-flex;
+  position: fixed;
+  top: 8px;
+  right: 16px;
+  z-index: 30;
+  background: var(--bg);
+  border-color: var(--border);
+  opacity: .4;
+  transition: opacity var(--ml-dur-fast) var(--ml-ease);
+}
+html.markloupe.ml-focus .ml-focus-exit:is(:hover, :focus-visible) { opacity: 1; }
 /* 標題列：選單 ｜ 目錄 檔案 ｜ 搜尋，高度與工具列相同 */
 html.markloupe .ml-toc-head {
   display: flex;
@@ -737,6 +751,12 @@ html.markloupe .ml-table-inner.ml-bar-start .ml-table-bar { left: 0; right: auto
 html.markloupe .ml-table-inner:hover .ml-table-bar,
 html.markloupe .ml-table-bar:focus-within,
 html.markloupe .ml-table.ml-filtered .ml-table-bar { opacity: 1; pointer-events: auto; }
+/* 不能滑過的裝置（觸控）：平時滑過才出現的按鈕改為淡色常駐，點得到；表格工具列改占版面，不蓋住上方的內容 */
+@media (hover: none) {
+  html.markloupe .markdown-body :is(.ml-anchor, .ml-heading-copy, .ml-code-bar) { opacity: .6; }
+  html.markloupe .markdown-body .ml-table:not(.ml-table-full) .ml-table-bar { position: static; margin-left: auto; opacity: .6; pointer-events: auto; }
+  html.markloupe .markdown-body .ml-table-inner.ml-bar-start .ml-table-bar { margin-left: 0; }
+}
 html.markloupe .ml-table-filter {
   width: 150px;
   max-width: 100%;
@@ -935,7 +955,7 @@ html.markloupe .ml-viewer :focus-visible { outline: 2px solid #fff; outline-offs
 }
 
 @media print {
-  html.markloupe :is(.ml-toc, .ml-toolbar, .ml-progress, .ml-table-bar, .ml-code-bar, .ml-anchor, .ml-heading-copy, .ml-fold, .ml-col-resizer) { display: none !important; }
+  html.markloupe :is(.ml-toc, .ml-toolbar, .ml-focus-exit, .ml-progress, .ml-table-bar, .ml-code-bar, .ml-anchor, .ml-heading-copy, .ml-fold, .ml-col-resizer) { display: none !important; }
   /* 與匯出 HTML 相同：摺疊的段落與篩選掉的表格列都印出來 */
   /* hidden=until-found 由瀏覽器以 content-visibility 隱藏內容 */
   html.markloupe .markdown-body > [hidden="until-found"] { content-visibility: visible !important; }
@@ -1098,6 +1118,10 @@ html.markloupe .ml-menu {
   position: fixed;
   z-index: 60;
   min-width: 160px;
+  /* 矮視窗放不下時在選單內捲動；menu.js 再把選單夾在視窗上下 8px 內 */
+  box-sizing: border-box;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
   padding: 4px;
   background: var(--bg);
   border: 1px solid var(--border);

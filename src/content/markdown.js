@@ -509,6 +509,9 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       breaks: false,
     })
     md.set({ highlight: highlight(md) })
+    // markdown-it 預設擋下 file: 網址；放行後由 Markloupe.sanitize 只保留與頁面同主機的本機檔案
+    const validateLink = md.validateLink
+    md.validateLink = url => /^file:/i.test(url.trim()) || validateLink(url)
     if (globalThis.markdownitFootnote) md.use(globalThis.markdownitFootnote)
     // GitHub 短碼（:tada: → 🎉）；關閉 :) 之類的表情符號自動轉換，技術文件常有冒號與括號連用
     if (globalThis.markdownitEmoji) md.use(globalThis.markdownitEmoji, { shortcuts: {} })

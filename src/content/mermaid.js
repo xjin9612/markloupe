@@ -153,11 +153,9 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       fullBtn.textContent = t(on ? 'tableExitFullscreen' : 'tableFullscreen')
       document.documentElement.classList.toggle('ml-noscroll', on)
       reset()
-      if (!on) fullBtn.focus()
+      Markloupe.fullscreenChanged(wrap, on, t('mermaidDialog'), fullBtn)
     }
-    wrap.addEventListener('keydown', e => {
-      if (e.key === 'Escape' && wrap.classList.contains('ml-mermaid-full')) toggle(false)
-    })
+    Markloupe.registerFullscreen(wrap, toggle)
     wrap.addEventListener(
       'wheel',
       e => {

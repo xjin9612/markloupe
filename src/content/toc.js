@@ -103,6 +103,13 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       if (save) this.app.setView({ sideTab: tab })
     }
 
+    /** 聚焦目錄的目前章節；不在目錄分頁或章節被篩掉時，聚焦目前的分頁標籤 */
+    focusCurrent() {
+      const cur = this.tab === 'toc' ? this.items[this.activeIndex] : null
+      const target = cur && !cur.li.hidden ? cur.li.querySelector('a') : this.el.querySelector('.ml-side-tab.active')
+      target?.focus({ preventScroll: true })
+    }
+
     openSearch() {
       if (this.app.view.tocHidden && !this.app.isNarrow()) this.app.setView({ tocHidden: false })
       if (this.app.isNarrow()) this.app.setTocOpen(true)
