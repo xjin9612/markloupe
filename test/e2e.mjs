@@ -5267,25 +5267,65 @@ try {
       await vp.close()
     }
   })
-  await check('開新分頁時，等待畫面的背景沿用上次的主題（Markloupe 深色、系統淺色）', async () => {
+  await check('開新分頁時，等待畫面的每個影格都沿用上次的主題（Markloupe 深色、系統淺色），同時開好幾個分頁也一樣', async () => {
     const before = (await sw.evaluate(() => Markloupe.loadSettings())).theme
-    await sw.evaluate(() => Markloupe.saveSettings({ theme: 'dark' }))
-    try {
-      await (await openDoc()).close() // 讓深色主題寫進本機檔案的儲存空間
+    const opened = []
+    /** 開新分頁，回傳排版完成前每個影格的背景色 */
+    const waitingFrames = async url => {
       const bp = await ctx.newPage()
+      opened.push(bp)
       await bp.addInitScript(() => {
+        const frames = (window.__frames = [])
         new MutationObserver((_, obs) => {
           if (!document.querySelector('body > pre')) return
-          window.__bg = getComputedStyle(document.documentElement).backgroundColor
           obs.disconnect()
+          // 這時才排進影格：擴充功能在 document_start 排的會先執行，量到的是每個影格畫出來的背景
+          const tick = () => {
+            if (document.documentElement.classList.contains('markloupe')) return
+            frames.push(getComputedStyle(document.documentElement).backgroundColor)
+            requestAnimationFrame(tick)
+          }
+          requestAnimationFrame(tick)
         }).observe(document, { childList: true, subtree: true })
       })
-      await bp.goto(localUrl)
+      await bp.goto(url)
+      // 等待畫面畫出影格之後，才讓背景程式回覆這一頁的原文
+      await until(() => bp.evaluate(() => window.__frames.length >= 3), 10000)
+      await sw.evaluate(url => {
+        self.mlFree.add(url)
+        self.mlHeld.get(url)?.()
+      }, url)
       await bp.waitForSelector('#ml-root .markdown-body h1')
-      assert.equal(await bp.evaluate(() => window.__bg), 'rgb(13, 17, 23)')
+      const frames = await bp.evaluate(() => window.__frames)
       await bp.close()
+      return frames
+    }
+    try {
+      await sw.evaluate(() => Markloupe.saveSettings({ theme: 'dark' }))
+      await (await openDoc()).close() // 讓深色主題寫進本機檔案的儲存空間
+      await sw.evaluate(() => {
+        // 網址帶 #ml-waiting 的分頁先不回覆原文，等測試把網址放進 self.mlFree
+        self.mlHeld = new Map()
+        self.mlFree = new Set()
+        self.mlReadSelf = HANDLERS['read-self']
+        HANDLERS['read-self'] = async (msg, sender) => {
+          if (sender.url.includes('#ml-waiting') && !self.mlFree.has(sender.url)) await new Promise(done => self.mlHeld.set(sender.url, done))
+          return self.mlReadSelf(msg, sender)
+        }
+      })
+      // 在文件一開始就讀儲存空間，同時開 6 個分頁時約每 10 個有 1 個讀不到主題：開 48 個才抓得到
+      for (let round = 0; round < 8; round++) {
+        const urls = Array.from({ length: 6 }, (_, i) => `${localUrl}#ml-waiting-${round}-${i}`)
+        for (const frames of await Promise.all(urls.map(waitingFrames))) assert.deepEqual([...new Set(frames)], ['rgb(13, 17, 23)'])
+      }
     } finally {
-      await sw.evaluate(t => Markloupe.saveSettings({ theme: t }), before)
+      await sw.evaluate(t => {
+        for (const done of self.mlHeld?.values() ?? []) done()
+        if (self.mlReadSelf) HANDLERS['read-self'] = self.mlReadSelf
+        self.mlReadSelf = null
+        return Markloupe.saveSettings({ theme: t })
+      }, before)
+      for (const bp of opened) await bp.close().catch(() => {})
     }
   })
 

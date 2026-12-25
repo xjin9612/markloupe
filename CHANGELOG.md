@@ -37,6 +37,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Reopening a document returns to the paragraph you were reading even if the window width or the font size changed, and stays there after diagrams and formulas finish drawing
 - Live reload notices when a file is changed back right after you check a task, instead of leaving the task checked on the page
 - Printing while a Mermaid diagram is in fullscreen no longer covers the text with the diagram
+- Opening a document in a new tab always shows the waiting background in your theme. It sometimes showed the system colors until the document appeared, more often when several documents opened at once
 
 ## [1.12.0] - 2026-12-10
 

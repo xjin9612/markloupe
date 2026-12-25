@@ -173,6 +173,7 @@ flowchart LR
 - **授權資料夾**：存在擴充功能自己的 IndexedDB，一般網頁與本機 HTML 檔都取不到。
 - **設定同步**：只同步 `settings.js` 的 `SYNC_KEYS` 與自訂 CSS，由瀏覽器帳號處理，並附上這台電腦的隨機代號 `_from`，用來略過自己寫入的變更。不同步的有：啟用狀態、側邊欄寬度、編輯器網址、授權資料夾、閱讀位置、最近開過與釘選的文件、Word 範本。本機的自訂 CSS 超過 8000 bytes 時不上傳，也不套用雲端的 CSS。
 - **設定寫入**：設定是 `storage.local` 裡的一整個物件。popup 與閱讀頁以訊息請 background 寫入，所有寫入與同步在 background 依序執行，不會互相蓋掉。上傳到 `storage.sync` 至少間隔 1 秒（每分鐘上限 120 次），期間的連續修改合併成一次。閱讀位置同樣由 background 寫入，無痕視窗不記錄。
+- **等待畫面的主題**：開新分頁時，排版完成前的背景色沿用上次的主題。主題記在本機檔案頁面的 `localStorage`，網頁上不讀寫。`early.js` 等到第一個影格之前才讀：文件一開始就讀，請求有時早於 Chrome 登記這份文件，Chrome 不接上這種請求（[`DOMStorageContextWrapper::IsRequestValid`](https://github.com/chromium/chromium/blob/main/content/browser/dom_storage/dom_storage_context_wrapper.cc)），那份文件的 `localStorage` 從頭到尾都是空的，之後寫入的主題也存不進去。在背景載入的分頁沒有影格，排版完成時才第一次讀寫。
 - **閱讀位置**：記的是畫面頂端對應的原文行號，不是像素值，視窗寬度或字級改變後仍回到同一段。自動更新時逐行比對新舊原文，把行號換算到新版。圖表與公式畫完會改變高度，期間使用者沒有捲動，就在畫完後再定位一次。
 - **最近開過與釘選的文件**：閱讀頁開啟時通知 background，background 以發出請求的頁面網址記錄，不接受頁面帶入的網址。只記 `file:`、`http:`、`https:`，無痕視窗不記，存在 `storage.local`、不同步。最近的合計 20 份，釘選最多 20 份。側邊欄與 popup 的釘選與移除也經由 background 依序寫入。側邊欄畫在頁面的 DOM 裡，網頁上同源的視窗讀得到，所以「最近」分頁只在本機文件提供（本機檔案彼此是不同來源），網頁上只能從 popup 開啟清單。關閉記錄（popup、同步或匯入設定）時由 background 清除最近的紀錄。
 - **舊名稱的資料**：更新時，background 把舊名稱 MarkLens 的儲存鍵（`marklens:`）與資料庫（`marklens`）搬到新名稱。頁面的 `localStorage` 與 `sessionStorage` 只存主題快取、分頁狀態與 popup 區塊的展開狀態，不搬移。
@@ -231,7 +232,7 @@ npm test
 以 Chromium 載入擴充功能，開啟本機與 http 的測試文件。pull request 時由 CI 在 Linux、macOS、Windows 上執行；push 到 `main` 與發版時只在 Linux 上執行（main 只能經由 PR 合併，合併前要與 main 同步）。截圖輸出到 `SHOT_DIR`，預設為系統暫存目錄。涵蓋：
 
 - 渲染：GFM、任務清單（緊湊／鬆散清單）、腳註（滑過或聚焦上標時預覽，Esc 收起）、Alert、front matter（單層 key: value 以鍵值清單顯示，巢狀時顯示原文）、程式碼高亮、Emoji 短碼、比照 GitHub 的自動連結
-- 載入：換檔時保留舊畫面到新頁排好版、載入中背景沿用上次的主題、停用 Markloupe 時原文照常顯示、非 Markdown 網址不接管
+- 載入：換檔時保留舊畫面到新頁排好版、載入中背景沿用上次的主題（同時開好幾個分頁時，排版前的每個影格都是）、停用 Markloupe 時原文照常顯示、非 Markdown 網址不接管
 - 安全：script、事件屬性、`javascript:` 連結、style 屬性過濾；`test/fixtures/security.md` 攻擊樣本（危險標籤與網址、編碼繞過、DOM clobbering、偽造介面、檔名、Mermaid）
 - 版面：文字欄寬度、寬表格超出文字欄、小表格在各種寬度下不出現捲軸、420px 寬時工具列不超出畫面、窄螢幕抽屜側邊欄（開啟時焦點移進目錄，Esc 關閉並還原焦點）、矮視窗的選單在選單內捲動、觸控裝置（`hover: none`）的按鈕常駐、寬視窗下數學公式與 Mermaid 錯誤訊息對齊文字欄、回到頂部按鈕出現時其他按鈕不位移
 - 表格：排序（數字／容量／時間長度／日期、`-` 等空值、依文件語言的文字）、拖拉欄寬、篩選、全螢幕（引用與清單裡的表格、Esc 離開、快捷鍵停用、Tab 停在表格內、焦點回到按鈕）、自動更新後狀態保留（含篩選框的焦點與游標、全螢幕）、複製選單（TSV、沿用原文列的 Markdown、CSV 的 BOM 與公式防護，都套用篩選）、表格很多時的排版次數
