@@ -882,6 +882,13 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       return Promise.race([this.drawn, new Promise(r => setTimeout(r, Markloupe.DRAW_WAIT_MS))])
     }
 
+    /** 圖表與公式畫完後改用淺色，並等圖表重繪；兩段合計最多等 DRAW_WAIT_MS */
+    async drawForPrint() {
+      const limit = new Promise(r => setTimeout(r, Markloupe.DRAW_WAIT_MS))
+      await Promise.race([this.drawn, limit])
+      await Promise.race([this.setPrinting(true), limit])
+    }
+
     /** missedKey：有圖片沒放進檔案時的訊息 */
     exportToast(missedKey, { name, missed, needsWebAccess }) {
       if (!missed) return Markloupe.toast(t('exportDone', name))
@@ -893,8 +900,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.exportBtn.disabled = true
       try {
         // 和列印一樣改用淺色：Mermaid 圖表以淺色重繪後再轉成圖片
-        await this.waitDrawn()
-        await this.setPrinting(true)
+        await this.drawForPrint()
         this.exportToast('exportDocxMissed', await Markloupe.exportDocx(this.article, await Markloupe.loadSettings()))
       } catch (err) {
         Markloupe.toast(t('exportFailed', err.message))
@@ -990,8 +996,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.printBtn.disabled = true
       const undo = []
       try {
-        await this.waitDrawn()
-        await this.setPrinting(true)
+        await this.drawForPrint()
         await Markloupe.loadImages(this.article)
         // 等待期間自動更新可能已重繪：目錄與標記在等待之後才加，緊接著開啟對話框；標題已被換掉時依 id 重新找
         if (section && !section.isConnected) section = section.id ? document.getElementById(section.id) : null

@@ -2514,6 +2514,61 @@ try {
       await sw.evaluate(t => Markloupe.saveSettings({ theme: t }), before)
     }
   })
+  await check('Mermaid：程式庫載入期間切換主題，不會把深色的圖存成淺色；重繪途中列印，等畫成淺色才開啟對話框', async () => {
+    // 網頁上的文件才能從背景程式操作 content script；開檔時沒有圖表，程式庫還沒載入
+    const url = `http://127.0.0.1:${port}/docs/theme-race.md`
+    const hp = await openDoc(url)
+    try {
+      assert.equal(await hp.evaluate(() => document.documentElement.dataset.mlMermaid), undefined, '測試的前提：程式庫還沒載入')
+      const r = await sw.evaluate(async u => {
+        const [tab] = await chrome.tabs.query({ url: u })
+        const [{ result }] = await chrome.scripting.executeScript({
+          target: { tabId: tab.id },
+          func: async () => {
+            const { app } = Markloupe
+            const setTheme = theme => ((app.settings.theme = theme), app.applyLive())
+            const fill = () => {
+              const node = document.querySelector('.ml-mermaid .node rect')
+              return node && getComputedStyle(node).fill
+            }
+            const drawnAs = async theme => {
+              for (let i = 0; i < 600; i++) {
+                if (document.querySelector('.ml-mermaid')?.dataset.mlMermaidTheme === theme) return fill()
+                await new Promise(done => setTimeout(done, 20))
+              }
+              throw new Error(`沒有畫成 ${theme}`)
+            }
+            const chart = name => `# 主題\n\n\`\`\`mermaid\nflowchart LR\n  A[${name}] --> B[結束]\n\`\`\`\n`
+            app.settings.autoRefresh = 'off'
+            setTheme('light')
+            app.update(chart('一'))
+            for (let i = 0; i < 20; i++) await null
+            const loaded = document.documentElement.dataset.mlMermaid
+            setTheme('dark')
+            const dark = await drawnAs('dark')
+            await setTheme('light')
+            const light = await drawnAs('default')
+
+            app.update(chart('二'))
+            await drawnAs('default')
+            setTheme('dark') // 不等重繪完成
+            await null
+            let printed = null
+            window.print = () => (printed = { fill: fill(), temp: document.querySelectorAll('body > [id^="dml-mermaid"]').length })
+            await app.print()
+            return { loaded, dark, light, printed }
+          },
+        })
+        return result
+      }, url)
+      assert.equal(r.loaded, undefined, '測試的前提：切換主題時程式庫還在載入')
+      assert.equal(r.dark, 'rgb(13, 17, 23)')
+      assert.equal(r.light, 'rgb(255, 255, 255)', '切回淺色後的圖')
+      assert.deepEqual(r.printed, { fill: 'rgb(255, 255, 255)', temp: 0 }, '開啟列印對話框時的圖，沒有繪製中的暫存內容')
+    } finally {
+      await hp.close()
+    }
+  })
   await check('工具列主題按鈕與 d 鍵：自動 → 淺色 → 深色，圖表跟著重繪', async () => {
     const theme = () => sw.evaluate(async () => (await Markloupe.loadSettings()).theme)
     const before = await theme()

@@ -355,10 +355,9 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
   async function draw(wrap) {
     if (!wrap.isConnected) return // 已被下一次渲染取代
-    const theme = themeNow()
     const code = wrap.dataset.mlMermaidCode
-    const key = `${theme}\n${code}`
-    if (cache.has(key)) return setSvg(wrap, cache.get(key), theme)
+    let theme = themeNow()
+    if (cache.has(`${theme}\n${code}`)) return setSvg(wrap, cache.get(`${theme}\n${code}`), theme)
     let mermaid
     try {
       mermaid = await load()
@@ -366,6 +365,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       if (wrap.isConnected) setError(wrap, err, t('mermaidLoadError'))
       return
     }
+    // 載入期間主題可能變了：主題與下面讀取的顏色要取自同一時間，不然快取會存成另一個主題的圖
+    theme = themeNow()
     mermaid.initialize({
       startOnLoad: false,
       securityLevel: 'strict',
@@ -381,7 +382,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     const id = `ml-mermaid-${++seq}`
     try {
       const { svg } = await mermaid.render(id, code)
-      remember(key, svg)
+      remember(`${theme}\n${code}`, svg)
       if (wrap.isConnected) setSvg(wrap, svg, theme)
       // 繪製期間主題變了：rethemeMermaid 只重繪已畫好的圖，這張要自己再排一次
       if (wrap.isConnected && themeNow() !== theme) enqueue(wrap)
@@ -434,14 +435,16 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
   /**
    * 主題切換後，重繪主題不符的圖表
-   * @returns {Promise<void>} 重繪完成
+   * @returns {Promise<void>} 排隊中的圖表都畫完，包括切換前已在繪製、畫完才依新主題重繪的
    */
-  Markloupe.rethemeMermaid = function (article) {
+  Markloupe.rethemeMermaid = async function (article) {
     const theme = themeNow()
-    const pending = []
     for (const wrap of article.querySelectorAll('.ml-mermaid[data-ml-mermaid-theme]')) {
-      if (wrap.dataset.mlMermaidTheme !== theme) pending.push(enqueue(wrap))
+      if (wrap.dataset.mlMermaidTheme !== theme) enqueue(wrap)
     }
-    return Promise.all(pending).then(() => {})
+    for (let last; last !== queue; ) {
+      last = queue
+      await last
+    }
   }
 })()
