@@ -35,6 +35,18 @@ mkdirSync(imgDir, { recursive: true })
 writeFileSync(join(imgDir, 'pic.png'), PNG)
 writeFileSync(join(imgDir, 'fake.png'), '這不是圖片')
 
+// Chrome 拒絕連到部分 port（ERR_UNSAFE_PORT，最大的是 10080），系統隨機配的可能落在其中：自行挑選較大的
+async function listen(server) {
+  let failed
+  for (let i = 0; i < 20; i++) {
+    server.listen(20000 + Math.floor(Math.random() * 40000))
+    failed = await new Promise(done => server.once('listening', () => done(null)).once('error', done))
+    server.removeAllListeners('listening').removeAllListeners('error')
+    if (!failed) return server.address().port
+  }
+  throw failed
+}
+
 const server = createServer((req, res) => {
   // /img/big.png 不送 Content-Length，本文超過單張上限
   if (req.url === '/img/big.png') {
@@ -68,13 +80,13 @@ const server = createServer((req, res) => {
   res.writeHead(200, headers)
   const name = ['mermaid', 'math'].find(n => req.url.includes(n))
   res.end(readFileSync(name ? join(root, `test/fixtures/${name}.md`) : fixture))
-}).listen(0)
-const port = server.address().port
+})
+const port = await listen(server)
 const otherServer = createServer((_req, res) => {
   res.writeHead(200, { 'content-type': 'image/png' })
   res.end(PNG)
-}).listen(0)
-const otherPort = otherServer.address().port
+})
+const otherPort = await listen(otherServer)
 
 // 網站權限是選用權限，測試無法按下 Chrome 的權限對話框：載入一份改成安裝時就授予的副本，其餘檔案與 repo 相同
 const extDir = mkdtempSync(join(tmpdir(), 'ml-ext-'))
@@ -1925,6 +1937,7 @@ try {
   await check('popup：匯入設定或開啟同步後介面語言改變，文字立即更新', async () => {
     const heading = () => pop.textContent('[data-i18n=optTaskWrite]')
     const zh = await heading()
+    const before = await sw.evaluate(() => Markloupe.loadSettings())
     try {
       await pop.setInputFiles('#settings-file', { name: 's.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ markloupe: 1, settings: { uiLang: 'en' } })) })
       await pop.waitForFunction(() => document.documentElement.lang === 'en', null, { timeout: 3000 })
@@ -1946,10 +1959,11 @@ try {
       await pop.waitForFunction(() => document.documentElement.lang === 'en', null, { timeout: 3000 })
       assert.equal(await heading(), en)
     } finally {
-      await sw.evaluate(async () => {
+      // 開啟同步時會套用雲端的所有設定，不只介面語言
+      await sw.evaluate(async s => {
         await Markloupe.setSyncEnabled(true)
-        await Markloupe.saveSettings({ uiLang: 'auto' })
-      })
+        await Markloupe.saveSettings(s)
+      }, before)
       await pop.reload()
     }
   })
@@ -2166,6 +2180,7 @@ try {
   })
   await check('Mermaid 與 KaTeX 載入失敗時顯示原始碼，之後的更新會再試一次', async () => {
     const url = `http://127.0.0.1:${port}/docs/retry.md`
+    const before = errors.length
     const rp = await openDoc(url)
     try {
       const run = (broken, title) =>
@@ -2195,6 +2210,8 @@ try {
       assert.equal(await rp.locator('.katex').count(), 1, '重新載入後畫出公式')
     } finally {
       await rp.close()
+      // 故意載入不存在的程式庫時，Chrome 記下的錯誤
+      errors.splice(before, Infinity, ...errors.slice(before).filter(e => !e.includes('chrome-extension://invalid/')))
     }
   })
   await check('Mermaid：圖片選單在深色主題下也輸出淺色的 PNG 與 SVG，可複製 PNG，完成後還原深色', async () => {
@@ -4586,21 +4603,24 @@ try {
   })
   await check('安全性：攻擊碼在載入與點擊後都沒有執行', async () => {
     const targets = sp.locator('.markdown-body a, .markdown-body summary, .markdown-body p, .ml-mermaid-view .node, .ml-mermaid-view .edgeLabel')
-    // 正常的 http／mailto 連結會連到外部，攔下它的預設跳轉；其他網址（若有漏網的危險連結）照常放行，才測得出來
+    // 正常的 http／mailto 連結與同主機的 file:// 樣本會離開頁面，攔下它的預設跳轉；其他網址（若有漏網的危險連結）照常放行，才測得出來
     await sp.evaluate(() =>
       document.addEventListener(
         'click',
         e => {
           const a = e.target.closest?.('a[href]')
-          if (a && /^(https?|mailto):/i.test(a.getAttribute('href'))) e.preventDefault()
+          if (a && /^(https?:|mailto:|file:\/\/\/markloupe-not-exist\/)/i.test(a.getAttribute('href'))) e.preventDefault()
         },
         true,
       ),
     )
     const n = await targets.count()
+    const viewer = sp.locator('.ml-viewer.open')
     for (let i = 0; i < n; i++) {
       await targets.nth(i).click({ force: true, timeout: 300 }).catch(() => {})
       if (!sp.url().split('#')[0].endsWith('security.md')) throw new Error(`點擊第 ${i} 個元素後離開了頁面：${sp.url()}`)
+      // 點到圖片會打開檢視器，蓋住後面要點的元素
+      if (await viewer.count()) await sp.keyboard.press('Escape')
     }
     await sp.waitForTimeout(500)
     assert.equal(await inSec(() => document.body.dataset.xss), undefined)

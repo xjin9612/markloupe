@@ -34,7 +34,7 @@ export function mirror(root, dest) {
   if (existsSync(dest) && readdirSync(dest).length && !existsSync(state)) throw new Error(`${dest} 已有其他內容，不覆寫；確認後自己清空再同步`)
   const prev = existsSync(state) ? JSON.parse(readFileSync(state, 'utf8')) : {}
   const next = manifestOf(root)
-  const write = Object.keys(next).filter(f => prev[f] !== next[f])
+  const write = Object.keys(next).filter(f => prev[f] !== next[f] || !existsSync(join(dest, f))) // 目的地的檔案可能被刪掉
   const remove = Object.keys(prev).filter(f => !(f in next))
   mkdirSync(dest, { recursive: true })
   // 要改動的檔案先標成未同步：中途失敗時，下次會重寫或再刪一次

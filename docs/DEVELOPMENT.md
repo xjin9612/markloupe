@@ -265,7 +265,7 @@ npm run test:crx
 npm run test:mirror
 ```
 
-檢查 `scripts/mirror.mjs`：只寫有變的檔案、不碰沒有同步紀錄的資料夾、中斷後能補齊。不需要瀏覽器。
+檢查 `scripts/mirror.mjs`：只寫有變或不見的檔案、不碰沒有同步紀錄的資料夾、中斷後能補齊。不需要瀏覽器。
 
 ### 視覺回歸測試
 
