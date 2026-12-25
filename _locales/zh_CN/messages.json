@@ -288,14 +288,17 @@
   "authorizeFolder": {
     "message": "授权文件夹"
   },
-  "manageRoots": {
-    "message": "管理授权文件夹"
-  },
   "taskPermission": {
     "message": "需要重新确认“$1”的访问权限"
   },
   "goConfirm": {
     "message": "前往确认"
+  },
+  "taskUnread": {
+    "message": "已保存，但暂时读不到文件，无法确认页面是不是最新的内容"
+  },
+  "taskBadName": {
+    "message": "浏览器不允许扩展程序访问这个文件名或文件夹名称，无法写回。请改用不含 ?、*、: 等符号的名称"
   },
   "taskConflict": {
     "message": "文件已在其他地方修改，已重新加载，请再点一次"
@@ -317,15 +320,6 @@
   },
   "taskReadonlyOff": {
     "message": "勾选写回已关闭，可在 Markloupe 图标的设置中开启"
-  },
-  "taskAmbiguous": {
-    "message": "多个授权文件夹都有这个文件，无法确定要写入哪一个；请移除多余的授权文件夹"
-  },
-  "taskUnverified": {
-    "message": "已写入授权文件夹中的“$1”，但无法确认它就是当前打开的“$2”。请检查两个文件；如果授权的是别处的同名文件夹，请移除后重新授权"
-  },
-  "taskNoMtime": {
-    "message": "读不到这个文件的修改时间，无法确认要写入哪一个文件，没有写入"
   },
   "taskNotUtf8": {
     "message": "此文件不是 UTF-8 编码，无法写回"

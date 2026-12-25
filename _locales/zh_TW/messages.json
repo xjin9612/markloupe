@@ -288,14 +288,17 @@
   "authorizeFolder": {
     "message": "授權資料夾"
   },
-  "manageRoots": {
-    "message": "管理授權資料夾"
-  },
   "taskPermission": {
     "message": "需要重新確認「$1」的存取權限"
   },
   "goConfirm": {
     "message": "前往確認"
+  },
+  "taskUnread": {
+    "message": "已存檔，但暫時讀不到檔案，無法確認畫面是不是最新的內容"
+  },
+  "taskBadName": {
+    "message": "瀏覽器不允許擴充功能存取這個檔名或資料夾名稱，無法寫回。請改用不含 ?、*、: 等符號的名稱"
   },
   "taskConflict": {
     "message": "檔案已在其他地方修改，已重新載入，請再點一次"
@@ -317,15 +320,6 @@
   },
   "taskReadonlyOff": {
     "message": "勾選寫回已關閉，可在 Markloupe 圖示的設定中開啟"
-  },
-  "taskAmbiguous": {
-    "message": "多個授權資料夾都有這個檔案，無法確定要寫入哪一個；請移除多餘的授權資料夾"
-  },
-  "taskUnverified": {
-    "message": "已寫入授權資料夾中的「$1」，但無法確認它就是目前開啟的「$2」。請檢查兩個檔案；如果授權的是別處的同名資料夾，請移除後重新授權"
-  },
-  "taskNoMtime": {
-    "message": "讀不到這個檔案的修改時間，無法確認要寫入哪一個檔案，沒有寫入"
   },
   "taskNotUtf8": {
     "message": "此檔案不是 UTF-8 編碼，無法寫回"

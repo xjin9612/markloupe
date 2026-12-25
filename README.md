@@ -55,7 +55,7 @@ To upgrade, replace the folder with the new release. Then click the reload icon 
 
 ### Check off tasks in your files
 
-Click a task checkbox in a local `.md` file. Markloupe saves `[ ]` / `[x]` straight back to the file, and changes only that line. Undo from the notification. If Markloupe finds that the file changed elsewhere before it writes, it does not write.
+Click a task checkbox in a local `.md` file. Markloupe saves `[ ]` / `[x]` straight back to the file, and changes only that line. Undo from the notification. If Markloupe finds that the file changed elsewhere before it writes, it does not write. A save from your editor at the very moment Markloupe writes is lost, and a browser cannot prevent this, so avoid checking a task while your editor is saving.
 
 ![Checking two tasks; the editor on the right shows the file change](docs/screenshots/tasks.gif)
 

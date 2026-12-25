@@ -128,7 +128,14 @@ export function setMacLanguage(lang) {
 }
 setMacLanguage('zh-TW')
 
-export const ctx = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'ml-prof-')), {
+// 授權資料夾的寫入權限要在 Chrome 的對話框確認，測試按不到：以設定檔預先允許，見 grantFolder
+const profile = mkdtempSync(join(tmpdir(), 'ml-prof-'))
+mkdirSync(join(profile, 'Default'))
+writeFileSync(
+  join(profile, 'Default/Preferences'),
+  JSON.stringify({ profile: { default_content_setting_values: { file_system_write_guard: 1, file_system_read_guard: 1 } } }),
+)
+export const ctx = await chromium.launchPersistentContext(profile, {
   headless: true,
   channel: 'chromium', // 新版 headless 才支援擴充功能
   args: [
@@ -245,6 +252,35 @@ export async function gotoPopup(pg, query = '') {
   await pg.goto(`chrome-extension://${extId}/src/popup/popup.html${query}`)
   await pg.waitForFunction(() => document.querySelector('[name=refreshInterval]').value)
 }
+/** 授權資料夾 dir，等同使用者在授權頁選擇它：資料夾選擇視窗無法自動化，改成拖放到授權頁取得同一種 handle */
+export async function grantFolder(dir) {
+  const pg = await ctx.newPage()
+  try {
+    await pg.goto(`chrome-extension://${extId}/src/grant/grant.html`)
+    await pg.evaluate(() => {
+      window.mlDropped = new Promise(done => {
+        addEventListener('dragover', e => e.preventDefault())
+        addEventListener('drop', e => (e.preventDefault(), done(e.dataTransfer.items[0].getAsFileSystemHandle())))
+      })
+    })
+    const cdp = await ctx.newCDPSession(pg)
+    const data = { items: [], files: [dir], dragOperationsMask: 1 }
+    for (const type of ['dragEnter', 'dragOver', 'drop']) await cdp.send('Input.dispatchDragEvent', { type, x: 100, y: 100, data })
+    const state = await pg.evaluate(async () => {
+      const handle = await window.mlDropped
+      await Markloupe.Roots.add(handle)
+      return handle.requestPermission({ mode: 'readwrite' })
+    })
+    assert.equal(state, 'granted', '授權資料夾的寫入權限')
+  } finally {
+    await pg.close()
+  }
+}
+/** 移除全部授權資料夾 */
+export const revokeFolders = () =>
+  sw.evaluate(async () => {
+    for (const r of await Markloupe.Roots.list()) await Markloupe.Roots.remove(r.id)
+  })
 /** 按工具列的匯出並選擇模式，回傳下載的 HTML 內容與存檔路徑 */
 export async function exportFrom(pg, mode = '圖片保留連結') {
   await pg.click('.ml-tool-export')
