@@ -6,9 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Fixed
+- Exporting right after opening a document waits for diagrams and formulas to finish drawing. Any that take longer than 15 seconds are exported as their source
+- Word export includes SVG images, and tells you how many images could not be included instead of always reporting success
+- Exported HTML keeps the line numbers of code blocks, and table headers no longer look clickable
 - Sorting a table treats `-`, `—` and `N/A` as empty, so the rest of the column still sorts as numbers. Columns of durations such as `90 s`, `5 min` and `1h 30m` sort by length, dates with and without a time sort correctly together, and text sorts by the document's language
 - Tables and diagrams inside quotes and lists fill the window in fullscreen, and **Alt+Shift+R** no longer leaves a page you cannot scroll when something is in fullscreen
 - Documents with hundreds of tables open much faster
+- Word shows English text, numbers and code in the fonts set in the popup. In Chinese, Japanese and Korean documents it used the Chinese, Japanese or Korean font for them
 - Live reload keeps you on the same paragraph when text is added or removed above it, in the reading view and in the raw source
 - Reopening a document returns to the paragraph you were reading even if the window width or the font size changed, and stays there after diagrams and formulas finish drawing
 

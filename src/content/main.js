@@ -62,6 +62,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     }
   }
 
+  Markloupe.DRAW_WAIT_MS = 15000 // 匯出與列印前等待圖表與公式的上限
+
   class App {
     /**
      * @param {boolean} exact raw 是否為以 UTF-8 精確讀到的原文（只有這種情況才允許勾選寫回）
@@ -878,14 +880,25 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       })
     }
 
+    /** 等圖表與公式畫完；最多等 DRAW_WAIT_MS，之後沒畫好的以原始碼輸出 */
+    waitDrawn() {
+      return Promise.race([this.drawn, new Promise(r => setTimeout(r, Markloupe.DRAW_WAIT_MS))])
+    }
+
+    /** missedKey：有圖片沒放進檔案時的訊息 */
+    exportToast(missedKey, { name, missed, needsWebAccess }) {
+      if (!missed) return Markloupe.toast(t('exportDone', name))
+      Markloupe.toast(`${t(missedKey, name, missed)}${needsWebAccess ? t('exportNeedsWebAccess', t('optWebAccess')) : ''}`, [], 10000)
+    }
+
     async exportDocx() {
       if (!Markloupe.alive()) return this.onOrphaned()
       this.exportBtn.disabled = true
       try {
         // 和列印一樣改用淺色：Mermaid 圖表以淺色重繪後再轉成圖片
+        await this.waitDrawn()
         await this.setPrinting(true)
-        const { name } = await Markloupe.exportDocx(this.article, await Markloupe.loadSettings())
-        Markloupe.toast(t('exportDone', name))
+        this.exportToast('exportDocxMissed', await Markloupe.exportDocx(this.article, await Markloupe.loadSettings()))
       } catch (err) {
         Markloupe.toast(t('exportFailed', err.message))
       } finally {
@@ -898,9 +911,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       if (!Markloupe.alive()) return this.onOrphaned()
       this.exportBtn.disabled = true
       try {
-        const { name, missed, needsWebAccess } = await Markloupe.exportHtml(this.article, { embed })
-        if (!missed) Markloupe.toast(t('exportDone', name))
-        else Markloupe.toast(`${t('exportMissed', name, missed)}${needsWebAccess ? t('exportNeedsWebAccess', t('optWebAccess')) : ''}`, [], 10000)
+        await this.waitDrawn()
+        this.exportToast('exportMissed', await Markloupe.exportHtml(this.article, { embed }))
       } catch (err) {
         Markloupe.toast(t('exportFailed', err.message))
       } finally {
@@ -972,7 +984,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     }
 
     /**
-     * 列印／存成 PDF：先改用淺色並等 Mermaid 重繪、延遲載入的圖片載完，再開啟列印對話框
+     * 列印／存成 PDF：先等圖表與公式畫完，改用淺色並等 Mermaid 重繪、延遲載入的圖片載完，再開啟列印對話框
      * 摺疊的段落與篩選掉的表格列由列印樣式（content.css 的 @media print）顯示
      * @param {{toc?: boolean, section?: HTMLElement}} [opts] toc：開頭加上目錄；section：只印這個標題的那一節
      */
@@ -981,6 +993,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.printBtn.disabled = true
       const undo = []
       try {
+        await this.waitDrawn()
         await this.setPrinting(true)
         await Markloupe.loadImages(this.article)
         // 等待期間自動更新可能已重繪：目錄與標記在等待之後才加，緊接著開啟對話框；標題已被換掉時依 id 重新找

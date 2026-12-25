@@ -255,6 +255,9 @@
   "exportMissed": {
     "message": "已匯出 $1；$2 張圖片無法內嵌，保留原網址"
   },
+  "exportDocxMissed": {
+    "message": "已匯出 $1；$2 張圖片無法嵌入，改以替代文字表示"
+  },
   "exportNeedsWebAccess": {
     "message": "。其中的網路圖片，若網址能在瀏覽器開啟，可在 Markloupe 圖示的設定中開啟「$1」後再試一次"
   },

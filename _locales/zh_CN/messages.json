@@ -255,6 +255,9 @@
   "exportMissed": {
     "message": "已导出 $1；$2 张图片无法内嵌，保留原网址"
   },
+  "exportDocxMissed": {
+    "message": "已导出 $1；$2 张图片无法嵌入，改以替代文字表示"
+  },
   "exportNeedsWebAccess": {
     "message": "。其中的网络图片，若网址能在浏览器打开，可在 Markloupe 图标的设置中开启“$1”后再试一次"
   },

@@ -48,6 +48,10 @@ const server = createServer((req, res) => {
     res.writeHead(302, { location: `http://127.0.0.1:${otherPort}/x.png` })
     return res.end()
   }
+  if (req.url === '/img/pic.svg') {
+    res.writeHead(200, { 'content-type': 'image/svg+xml' })
+    return res.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 30"><circle cx="15" cy="15" r="15"/></svg>')
+  }
   // /img/cors.png 允許任何網站跨站讀取，/img/nocors.png 不允許
   if (req.url.startsWith('/img/')) {
     res.writeHead(200, { 'content-type': 'image/png', ...(req.url === '/img/cors.png' && { 'access-control-allow-origin': '*' }) })
@@ -2739,6 +2743,77 @@ try {
       await ip.close()
     }
   })
+  await check('匯出 HTML：圖表與公式還沒畫好就按匯出，等畫完才輸出；超過等待上限的保留原始碼', async () => {
+    const md = join(work, 'export', 'pending.md')
+    const chart = i => `\`\`\`mermaid\nflowchart TD\n${Array.from({ length: 20 }, (_, k) => `  n${i}_${k}[第 ${k} 步] --> n${i}_${k + 1}`).join('\n')}\n\`\`\``
+    writeFileSync(md, `# 還沒畫好\n\n行內 $a^2$ 公式\n\n${Array.from({ length: 8 }, (_, i) => chart(i)).join('\n\n')}\n`)
+    const ep = await openDoc(pathToFileURL(md).href)
+    try {
+      const { html } = await exportFrom(ep)
+      const xp = await ctx.newPage()
+      await xp.setContent(html)
+      assert.equal(await xp.locator('.ml-mermaid-view svg').count(), 8, '每張圖表都已畫好')
+      assert.equal(await xp.locator('.katex').count(), 1, '公式已畫好')
+      await xp.close()
+    } finally {
+      await ep.close()
+    }
+    // 網頁上的文件才能從背景程式操作 content script：模擬一直畫不完
+    const url = `http://127.0.0.1:${port}/docs/mermaid-hang.md`
+    const hp = await openDoc(url)
+    try {
+      await hp.waitForSelector('.ml-mermaid-view svg')
+      await sw.evaluate(async u => {
+        const [tab] = await chrome.tabs.query({ url: u })
+        await chrome.scripting.executeScript({
+          target: { tabId: tab.id },
+          func: () => {
+            Markloupe.DRAW_WAIT_MS = 300
+            Markloupe.app.drawn = new Promise(() => {})
+            const wrap = document.querySelector('.ml-mermaid')
+            const view = wrap.querySelector('.ml-mermaid-view')
+            view.classList.add('ml-mermaid-pending')
+            view.textContent = '繪製中'
+            const math = Object.assign(document.createElement('span'), { className: 'math-inline ml-math-pending', textContent: 'x^2' })
+            document.querySelector('.markdown-body').append(math)
+          },
+        })
+      }, url)
+      const { html } = await exportFrom(hp)
+      const xp = await ctx.newPage()
+      await xp.setContent(html)
+      const first = xp.locator('.ml-mermaid').first()
+      assert.equal(await first.locator('pre').isVisible(), true, '沒畫好的圖表顯示原始碼')
+      assert.equal(await first.locator('.ml-mermaid-view').count(), 0)
+      assert.equal(await xp.locator('.math-inline').last().textContent(), '$x^2$', '沒畫好的公式補回 $')
+      await xp.close()
+    } finally {
+      await hp.close()
+    }
+  })
+  await check('匯出 HTML：帶上程式碼行號的設定，表頭不留排序提示與手指游標', async () => {
+    const md = join(work, 'export', 'numbers.md')
+    writeFileSync(md, '# 行號\n\n```js\nconst a = 1\nconst b = 2\n```\n\n| 名稱 | 值 |\n| --- | --- |\n| a | 1 |\n')
+    await sw.evaluate(() => Markloupe.saveSettings({ codeLineNumbers: true }))
+    const ep = await openDoc(pathToFileURL(md).href)
+    try {
+      const { html } = await exportFrom(ep)
+      const xp = await ctx.newPage()
+      await xp.setContent(html)
+      const r = await xp.evaluate(() => ({
+        number: getComputedStyle(document.querySelector('.code-line'), '::before').content,
+        cursor: getComputedStyle(document.querySelector('th')).cursor,
+        title: document.querySelector('th').title,
+      }))
+      assert.notEqual(r.number, 'none', '顯示行號')
+      assert.equal(r.cursor, 'auto')
+      assert.equal(r.title, '')
+      await xp.close()
+    } finally {
+      await sw.evaluate(() => Markloupe.saveSettings({ codeLineNumbers: false }))
+      await ep.close()
+    }
+  })
   /** 匯出檔中文字為指定內容的連結網址 */
   const linkHref = (html, text) => html.match(new RegExp(`<a[^>]*\\shref="([^"]*)"[^>]*>${text}</a>`))?.[1]
   await check('匯出 HTML：單一檔的本機連結保留相對路徑並改成 .html，不帶出本機路徑；保留連結時改成絕對網址', async () => {
@@ -3038,6 +3113,8 @@ try {
     const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('.ml-menu-item:has-text("Word")')])
     const file = join(work, `docx-${Date.now()}-${dl.suggestedFilename()}`)
     await dl.saveAs(file)
+    await pg.waitForFunction(() => !document.querySelector('.ml-tool-export').disabled)
+    const toast = await pg.locator('.ml-toast.show').textContent()
     const parts = unzip(readFileSync(file))
     // 每個 XML 都要能解析
     const bad = await pg.evaluate(
@@ -3048,7 +3125,7 @@ try {
     const text = n => parts[n]?.toString('utf8')
     // 中日韓文字的東亞字型標記另外檢查；比對結構時去掉，寫法才不必每處都帶上
     const plain = n => text(n)?.replaceAll('<w:rFonts w:hint="eastAsia"/>', '').replaceAll('<w:rPr></w:rPr>', '')
-    return { name: dl.suggestedFilename(), file, parts, xml: plain, raw: text }
+    return { name: dl.suggestedFilename(), file, parts, xml: plain, raw: text, toast }
   }
   await check('匯出 Word：特殊內容不產生壞掉的檔案，本機連結不帶出絕對路徑', async () => {
     const deep = Array.from({ length: 11 }, (_, i) => `${'  '.repeat(i)}- 第 ${i + 1} 層`).join('\n')
@@ -3193,7 +3270,8 @@ try {
       // 樣式：文件語言是繁中，中文字型自動用微軟正黑體；紙張 A4
       const styles = xml('word/styles.xml')
       assert.match(styles, /w:eastAsia="Microsoft JhengHei"\/><w:sz w:val="24"\/>/)
-      assert.match(styles, /<w:lang w:val="zh-TW" w:eastAsia="zh-TW"\/>/)
+      // 英數字的語言是中文時，Word 會改用中文字型，設定的英數與程式碼字型沒有作用
+      assert.match(styles, /<w:lang w:val="en-US" w:eastAsia="zh-TW"\/>/)
       assert.match(doc, /<w:pgSz w:w="11906" w:h="16838"\/>/)
     } finally {
       await dp.close()
@@ -3221,6 +3299,28 @@ try {
       assert.equal((xml('word/_rels/document.xml.rels').match(/relationships\/image" Target="media\/image\d\.png"/g) || []).length, 2)
       // 匯出後回到原本的主題
       assert.equal(await dp.evaluate(() => document.documentElement.dataset.mlTheme), 'light')
+    } finally {
+      await dp.close()
+    }
+  })
+  await check('匯出 Word：SVG 圖片轉成 PNG 嵌入；讀不到的圖片回報張數', async () => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><rect width="80" height="40" fill="red"/></svg>'
+    writeFileSync(join(imgDir, 'pic.svg'), svg)
+    const file = join(work, 'export', 'docx-svg.md')
+    writeFileSync(file, `# SVG\n\n![檔案](img/pic.svg)\n\n![網路](http://127.0.0.1:${port}/img/pic.svg)\n`)
+    const dp = await openDoc(pathToFileURL(file).href)
+    try {
+      const { parts, xml, toast } = await exportDocx(dp)
+      const media = Object.keys(parts).filter(n => n.startsWith('word/media/'))
+      assert.equal(media.length, 2, media.join())
+      for (const m of media) assert.equal(parts[m].subarray(1, 4).toString(), 'PNG')
+      // 顯示尺寸維持 SVG 的 80×40
+      assert.ok(xml('word/document.xml').includes(`<wp:extent cx="${80 * 9525}" cy="${40 * 9525}"/>`))
+      assert.equal(toast, '已匯出 docx-svg.docx')
+      writeFileSync(file, '# 缺圖\n\n![甲](img/none.png) ![甲](img/none.png) ![乙](img/fake.png) ![丙](img/pic.png)\n')
+      await dp.reload()
+      await dp.waitForSelector('#ml-root .markdown-body h1')
+      assert.equal((await exportDocx(dp)).toast, '已匯出 docx-svg.docx；2 張圖片無法嵌入，改以替代文字表示')
     } finally {
       await dp.close()
     }

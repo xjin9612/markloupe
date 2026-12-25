@@ -240,17 +240,23 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
     /* ---------- 圖片 ---------- */
 
-    /** 先讀好所有圖片：轉換是同步的，圖片要事先讀取、解碼 */
+    /**
+     * 先讀好所有圖片：轉換是同步的，圖片要事先讀取、解碼
+     * @returns {Promise<{missed: number, needsWebAccess: boolean}>} missed：沒放進文件的圖片網址與圖表數；
+     *   needsWebAccess：其中有網路圖片因為沒有網站權限而讀不到
+     */
     async prepareImages(root) {
       this.images = new Map() // 元素 → { rid, w, h }（w、h 是 EMU）
       const maxW = (PAPER[this.opts.paper].w - MARGIN * 2) * 635 // twip → EMU
       // 同一張圖片只讀一次、存一份；總量超過上限後的圖片改以替代文字表示
       const stored = new Map() // 圖片資料 → 檔名
       let total = 0
+      const missed = new Set()
+      let needsWebAccess = false
       const add = (el, png, w, h) => {
         let name = stored.get(png)
         if (!name) {
-          if (total + png.bytes.length > IMAGE_TOTAL_MAX) return
+          if (total + png.bytes.length > IMAGE_TOTAL_MAX) return false
           total += png.bytes.length
           name = `image${this.media.length + 1}.${png.ext}`
           this.media.push({ name, data: png.bytes })
@@ -258,24 +264,30 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         }
         const scale = Math.min(1, maxW / (w * 9525))
         this.images.set(el, { name, w: Math.round(w * 9525 * scale), h: Math.round(h * 9525 * scale) })
+        return true
       }
       const reads = new Map() // src → 讀取結果
       for (const img of root.querySelectorAll('img[src]')) {
         const src = img.getAttribute('src')
         if (!reads.has(src)) reads.set(src, await readImage(src).catch(() => null))
         const got = reads.get(src)
-        if (!got) continue
+        if (!got?.bytes) {
+          missed.add(src)
+          if (got?.reason === 'no-permission') needsWebAccess = true
+          continue
+        }
         // HTML 有寫寬度時照寫的寬度，否則用圖片本身的尺寸（以 96 dpi 換算）
         const n = Number(img.getAttribute('width'))
         const attrW = Number.isFinite(n) && n > 0 ? n : 0
         const w = attrW || got.w
-        add(img, got, w, attrW ? (got.h * attrW) / got.w : got.h)
+        if (!add(img, got, w, attrW ? (got.h * attrW) / got.w : got.h)) missed.add(src)
       }
       for (const svg of root.querySelectorAll('.ml-mermaid .ml-mermaid-view svg')) {
         const got = await Markloupe.mermaidPng(svg).catch(() => null)
         // 以兩倍解析度繪製，顯示原尺寸
-        if (got) add(svg, { ext: 'png', bytes: new Uint8Array(await got.blob.arrayBuffer()) }, got.width, got.height)
+        if (!got || !add(svg, { ext: 'png', bytes: new Uint8Array(await got.blob.arrayBuffer()) }, got.width, got.height)) missed.add(svg)
       }
+      return { missed: missed.size, needsWebAccess }
     }
 
     image(el) {
@@ -301,8 +313,9 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       const math = el.querySelector('math')
       const omml = math && Markloupe.mathToOmml(math)
       if (omml) return omml
+      // 沒畫成公式的（關閉公式、還沒畫好）：文字已含 $
       const d = el.classList.contains('math-display') ? '$$' : '$'
-      return this.run(`${d}${el.dataset.mlTex?.trim() || el.textContent}${d}`, { ...f, style: 'MLCodeChar' })
+      return this.run(el.dataset.mlTex ? `${d}${el.dataset.mlTex.trim()}${d}` : el.textContent, { ...f, style: 'MLCodeChar' })
     }
 
     /* ---------- 區塊 ---------- */
@@ -675,8 +688,14 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
   const WORD_IMAGE = { 'image/png': 'png', 'image/jpeg': 'jpeg', 'image/gif': 'gif' }
 
-  const decode = (bytes, mime) => createImageBitmap(new Blob([bytes], { type: mime }))
+  const SVG_SCALE = 2 // SVG 轉成 PNG 的解析度倍率
+
   const fromBase64 = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0))
+  function toBase64(bytes) {
+    let bin = ''
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+    return btoa(bin)
+  }
 
   /** 畫到 canvas 後存成 PNG：Word 不支援的圖片格式（WebP、SVG 等） */
   async function toPng(source, w, h) {
@@ -686,7 +705,20 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     return { ext: 'png', bytes: new Uint8Array(await blob.arrayBuffer()), w: canvas.width, h: canvas.height }
   }
 
-  /** 讀取圖片：data: 網址直接解析，其他由背景程式讀取（與匯出 HTML 的內嵌圖片相同）；回傳 Word 可用的格式與像素尺寸 */
+  /** SVG 圖片：createImageBitmap 不能解碼 SVG，改用 <img> */
+  async function svgImage(bytes) {
+    const img = new Image()
+    img.src = `data:image/svg+xml;base64,${toBase64(bytes)}`
+    await img.decode()
+    // 沒有寬高的 SVG：瀏覽器的預設大小
+    const [w, h] = [img.naturalWidth || 300, img.naturalHeight || 150]
+    return { ...(await toPng(img, w * SVG_SCALE, h * SVG_SCALE)), w, h }
+  }
+
+  /**
+   * 讀取圖片：data: 網址直接解析，其他由背景程式讀取（與匯出 HTML 的內嵌圖片相同）
+   * @returns {Promise<{ext: string, bytes: Uint8Array, w: number, h: number} | {reason?: string}>} Word 可用的格式與顯示尺寸；讀不到時只有 reason
+   */
   async function readImage(src) {
     let bytes
     let mime
@@ -695,10 +727,11 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       ;[mime, bytes] = [data[1].toLowerCase(), fromBase64(data[2])]
     } else {
       const res = await chrome.runtime.sendMessage({ type: 'read-image', url: new URL(src, location.href).href })
-      if (res?.status !== 'ok') return null
+      if (res?.status !== 'ok') return { reason: res?.reason }
       ;[mime, bytes] = [res.mime, fromBase64(res.base64)]
     }
-    const bmp = await decode(bytes, mime)
+    if (mime === 'image/svg+xml') return svgImage(bytes)
+    const bmp = await createImageBitmap(new Blob([bytes], { type: mime }))
     if (WORD_IMAGE[mime]) return { ext: WORD_IMAGE[mime], bytes, w: bmp.width, h: bmp.height }
     return toPng(bmp, bmp.width, bmp.height)
   }
@@ -721,7 +754,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       code: settings.docxCodeFont,
       size: settings.docxFontSize,
       paper: PAPER[settings.docxPaper] ? settings.docxPaper : 'A4',
-      lang: docLang,
+      // 英數字的語言是中日韓文時，Word 會改用中日韓字型，英數與程式碼的字型沒有作用
+      lang: EAST_ASIA.some(([re]) => re.test(docLang)) ? 'en-US' : docLang,
       eastAsia: pick(EAST_ASIA, docLang, 'zh-TW'),
     }
   }
@@ -765,7 +799,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
   /**
    * 產生 .docx
    * @param {{styles: string, theme?: string}} [template] 套用的 Word 範本（Markloupe.DOCX_TEMPLATE_KEY）
-   * @returns {Promise<Blob>}
+   * @returns {Promise<{blob: Blob, missed: number, needsWebAccess: boolean}>} missed 與 needsWebAccess 同 prepareImages
    */
   Markloupe.buildDocx = async function (article, settings, template) {
     // 指向本機檔案的連結保留原文的相對寫法：文件不帶出本機的絕對路徑
@@ -781,7 +815,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     fm?.remove()
     const b = new Builder(Markloupe.docxOptions(settings, article.lang))
     b.template = template?.styles ? template : null
-    await b.prepareImages(root) // 在拿走腳註區之前：腳註裡的圖片也要讀
+    const images = await b.prepareImages(root) // 在拿走腳註區之前：腳註裡的圖片也要讀
     b.takeFootnotes(root)
     const body = b.flow(root, {})
     const heading = root.querySelector('h1, h2, h3, h4, h5, h6')
@@ -790,13 +824,15 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     if (afterHeading && first >= 0) body.splice(first + 1, 0, afterHeading)
     else if (afterHeading) body.unshift(afterHeading)
     if (before) body.unshift(before)
-    return Markloupe.zip(b.files(body, meta), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+    const blob = await Markloupe.zip(b.files(body, meta), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+    return { blob, ...images }
   }
 
   Markloupe.exportDocx = async function (article, settings) {
     const name = `${Markloupe.docBaseName()}.docx`
     const template = (await chrome.storage.local.get(Markloupe.DOCX_TEMPLATE_KEY))[Markloupe.DOCX_TEMPLATE_KEY]
-    Markloupe.downloadBlob(await Markloupe.buildDocx(article, settings, template), name)
-    return { name }
+    const { blob, missed, needsWebAccess } = await Markloupe.buildDocx(article, settings, template)
+    Markloupe.downloadBlob(blob, name)
+    return { name, missed, needsWebAccess }
   }
 })()

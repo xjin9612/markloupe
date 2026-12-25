@@ -255,6 +255,9 @@
   "exportMissed": {
     "message": "Exported $1. Images not embedded: $2. They keep their original addresses"
   },
+  "exportDocxMissed": {
+    "message": "Exported $1. Images not embedded: $2. Their alt text is shown instead"
+  },
   "exportNeedsWebAccess": {
     "message": ". If an image from a website opens in the browser, turn on \"$1\" in the Markloupe popup and try again"
   },
