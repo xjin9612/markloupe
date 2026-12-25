@@ -123,7 +123,8 @@ docs/
 .github/workflows/       自動測試（ci.yml）、自動發布（release.yml）、Linux 視覺基準圖（visual-baselines.yml）
 .github/dependabot.yml   每月更新 Actions 與 npm 開發套件
 test/
-  e2e.mjs                端對端測試
+  e2e.mjs                端對端測試的執行器，依序執行 e2e/ 的每個檔案
+  e2e/                   端對端測試，一個主題一個檔案；harness.mjs 是共用環境（瀏覽器、測試伺服器、輔助函式）
   visual.mjs             視覺回歸測試
   crx.mjs                CRX 簽署與驗證的測試
   mirror.mjs             同步腳本的測試
@@ -229,8 +230,12 @@ flowchart LR
 ### 端對端測試
 
 ```bash
-npm test
+npm test                                   # 依序執行 test/e2e/ 的每個檔案
+node test/e2e.mjs table print              # 只跑指定的檔案
+node test/e2e.mjs --jobs=3                 # 同時跑 3 個檔案
 ```
+
+每個檔案各自啟動一個全新設定檔的瀏覽器，彼此不影響。`--jobs` 超過 CPU 負荷時，依賴時間的檢查會失敗；確認結果以依序執行為準。
 
 以 Chromium 載入擴充功能，開啟本機與 http 的測試文件。pull request 時由 CI 在 Linux、macOS、Windows 上執行；push 到 `main` 與發版時只在 Linux 上執行（main 只能經由 PR 合併，合併前要與 main 同步）。截圖輸出到 `SHOT_DIR`，預設為系統暫存目錄。涵蓋：
 
