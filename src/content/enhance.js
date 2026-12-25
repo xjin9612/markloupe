@@ -154,6 +154,13 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     notify(article)
   }
 
+  /** 摺疊 ids 中仍可摺疊的標題，全部完成後通知一次 */
+  Markloupe.foldHeadings = function (article, ids) {
+    const want = new Set(ids)
+    const changed = foldableHeadings(article).filter(el => want.has(el.id) && fold(el, true))
+    if (changed.length) notify(article)
+  }
+
   Markloupe.unfoldAll = function (article) {
     for (const el of foldableHeadings(article)) fold(el, false)
     notify(article)

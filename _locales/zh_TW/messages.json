@@ -52,7 +52,7 @@
     "message": "深色"
   },
   "toolTocTitle": {
-    "message": "顯示／收合目錄（t）"
+    "message": "顯示／收合側邊欄（t）"
   },
   "toolWidth": {
     "message": "寬度：$1"
@@ -298,7 +298,7 @@
     "message": "WSL 與網路路徑上的檔案無法勾選寫回"
   },
   "taskReadonlyOff": {
-    "message": "勾選寫回已關閉，可在 popup 開啟"
+    "message": "勾選寫回已關閉，可在 Markloupe 圖示的設定中開啟"
   },
   "taskAmbiguous": {
     "message": "多個授權資料夾都有這個檔案，無法確定要寫入哪一個；請移除多餘的授權資料夾"
@@ -326,6 +326,9 @@
   },
   "mermaidSource": {
     "message": "原始碼"
+  },
+  "mermaidLoadError": {
+    "message": "圖表程式庫載入失敗"
   },
   "mermaidError": {
     "message": "Mermaid 語法錯誤"
@@ -625,7 +628,7 @@
     "message": "全部"
   },
   "optTocHidden": {
-    "message": "預設隱藏目錄"
+    "message": "預設隱藏側邊欄"
   },
   "optTableWrap": {
     "message": "表格儲存格換行"

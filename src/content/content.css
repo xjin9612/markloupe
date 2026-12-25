@@ -164,7 +164,7 @@ html.markloupe.ml-raw .ml-main { margin-left: 0 !important; }
 html.markloupe.ml-raw .ml-source-view {
   display: block;
   padding: 24px 32px 24px 0;
-  font: 14px/1.6 var(--ml-mono);
+  font: calc(var(--ml-font-size) * .875)/1.6 var(--ml-mono); /* 14px @16px */
   white-space: pre-wrap;
   word-break: break-word;
   tab-size: 4;
@@ -442,6 +442,9 @@ html.markloupe.ml-wide-blocks .markdown-body > :is(.ml-table, .ml-code) {
   html.markloupe .ml-tool-width { display: none; }
   html.markloupe .ml-toolbar { overflow-x: auto; padding: 0 4px; }
   html.markloupe .ml-tool { padding: 0 7px; }
+}
+@media (max-width: 480px) {
+  html.markloupe .ml-tool, html.markloupe .ml-tool-icon { padding: 0 5px; }
 }
 /* 窄螢幕，或按鈕文字放不下（main.js 的 fitToolbar 加上 .ml-tool-icon）：只在畫面上隱藏文字，螢幕閱讀器仍以文字作為按鈕名稱 */
 @media (max-width: 900px) {

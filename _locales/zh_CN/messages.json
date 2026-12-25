@@ -52,7 +52,7 @@
     "message": "深色"
   },
   "toolTocTitle": {
-    "message": "显示／收起目录（t）"
+    "message": "显示／收起侧边栏（t）"
   },
   "toolWidth": {
     "message": "宽度：$1"
@@ -265,10 +265,10 @@
     "message": "点击勾选／取消，并存回原文件"
   },
   "taskChecked": {
-    "message": "已勾选并存盘"
+    "message": "已勾选并保存"
   },
   "taskUnchecked": {
-    "message": "已取消勾选并存盘"
+    "message": "已取消勾选并保存"
   },
   "undo": {
     "message": "撤销"
@@ -298,7 +298,7 @@
     "message": "WSL 与网络路径上的文件无法勾选写回"
   },
   "taskReadonlyOff": {
-    "message": "勾选写回已关闭，可在 popup 打开"
+    "message": "勾选写回已关闭，可在 Markloupe 图标的设置中开启"
   },
   "taskAmbiguous": {
     "message": "多个授权文件夹都有这个文件，无法确定要写入哪一个；请移除多余的授权文件夹"
@@ -326,6 +326,9 @@
   },
   "mermaidSource": {
     "message": "源代码"
+  },
+  "mermaidLoadError": {
+    "message": "图表库加载失败"
   },
   "mermaidError": {
     "message": "Mermaid 语法错误"
@@ -625,7 +628,7 @@
     "message": "全部"
   },
   "optTocHidden": {
-    "message": "默认隐藏目录"
+    "message": "默认隐藏侧边栏"
   },
   "optTableWrap": {
     "message": "表格单元格换行"
@@ -688,7 +691,7 @@
     "message": "勾选写回"
   },
   "secTaskWriteNote": {
-    "message": "本机文件的任务清单直接勾选并存盘"
+    "message": "本机文件的任务清单直接勾选并保存"
   },
   "optTaskWrite": {
     "message": "启用勾选写回"
@@ -904,16 +907,16 @@
     "message": "<b>图表与公式</b>：<code>```mermaid</code> 区块与 <code>$$…$$</code> 公式自动绘制"
   },
   "featReload": {
-    "message": "<b>自动更新</b>：用编辑器存盘后，画面约一秒内更新，保留滚动位置与折叠"
+    "message": "<b>自动更新</b>：用编辑器保存后，画面约一秒内更新，保留滚动位置与折叠"
   },
   "step4Title": {
-    "message": "选用：代码区块中英对齐"
+    "message": "可选：代码块中英对齐"
   },
   "step4Text": {
     "message": "代码中的中文与框线字符表格默认已自动调整宽度；想要最佳效果可安装免费的 <a href=\"https://github.com/be5invis/Sarasa-Gothic/releases\" target=\"_blank\" rel=\"noopener noreferrer\">更纱黑体 Sarasa Mono SC</a>，安装后完全重新启动 Chrome（地址栏输入 <code>chrome://restart</code>）。"
   },
   "changelog": {
-    "message": "更新纪录"
+    "message": "更新日志"
   },
   "toggleSidebar": {
     "message": "显示／收起侧边栏"
