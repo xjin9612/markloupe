@@ -18,6 +18,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The word count in the sidebar no longer includes button labels
 - The `+` and `-` keys reach the largest and smallest font sizes allowed in the popup (32 and 10 px), and the raw source follows the font size
 - The toolbar fits in 420 px wide windows
+- In narrow windows, Tab and screen readers no longer reach the closed sidebar, and Tab stays inside the open one. Screen readers read the text of each task as the name of its checkbox
+- The welcome page hides the setup steps once file access is on
 - When the document reloads, an open menu closes, so copying or printing a section never applies to a different one
 - `[[Page.mdx]]` links to `Page.mdx` instead of `Page.mdx.md`
 - Live reload is faster in documents with hundreds of folded sections
