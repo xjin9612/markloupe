@@ -288,14 +288,17 @@
   "authorizeFolder": {
     "message": "Authorize folder"
   },
-  "manageRoots": {
-    "message": "Manage folders"
-  },
   "taskPermission": {
     "message": "Access to “$1” needs to be confirmed again"
   },
   "goConfirm": {
     "message": "Confirm"
+  },
+  "taskUnread": {
+    "message": "Saved, but the file cannot be read right now, so this page may not show its latest content"
+  },
+  "taskBadName": {
+    "message": "The browser does not let extensions open a file or folder with this name, so nothing was saved. Use a name without characters such as ?, * or :"
   },
   "taskConflict": {
     "message": "The file was changed elsewhere and has been reloaded. Click again."
@@ -317,15 +320,6 @@
   },
   "taskReadonlyOff": {
     "message": "Saving checkboxes is turned off. Turn it on in the Markloupe popup"
-  },
-  "taskAmbiguous": {
-    "message": "Several authorized folders contain this file, so Markloupe can't tell which one to save. Remove the extra folder"
-  },
-  "taskUnverified": {
-    "message": "Saved to \"$1\" in an allowed folder, but could not confirm that it is the file you have open, \"$2\". Check both files. If you allowed a folder with the same name in another place, remove it and allow the right one"
-  },
-  "taskNoMtime": {
-    "message": "The modification time of this file could not be read, so Markloupe cannot tell which file to change. Nothing was saved"
   },
   "taskNotUtf8": {
     "message": "This file is not UTF-8 and cannot be saved"

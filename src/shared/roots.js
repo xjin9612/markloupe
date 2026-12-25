@@ -52,12 +52,14 @@ Markloupe.Roots = (() => {
    * 同名資料夾可能不只一個（備份、另一份 clone、同步副本），所以回傳全部候選，
    * 由呼叫端比對檔案內容挑出真正的那一個。
    * 權限要重新確認的資料夾（重開 Chrome 之後）讀不到裡面有哪些檔案：名稱對得上就列在 unconfirmed。
-   * @returns {Promise<{found: Array<{root, file: FileSystemFileHandle, path: string}>, unconfirmed: Array}>}
+   * 瀏覽器不接受路徑中的檔名或資料夾名稱時 refused 為 true。
+   * @returns {Promise<{found: Array<{dir: FileSystemDirectoryHandle, file: FileSystemFileHandle}>, unconfirmed: Array, refused: boolean}>}
    */
   async function locate(pageUrl) {
     const segs = decodeURIComponent(new URL(pageUrl).pathname).split('/').filter(Boolean)
     const found = []
     const unconfirmed = []
+    let refused = false
     for (const root of await list()) {
       const name = root.handle.name.toLowerCase()
       if (!segs.slice(0, -1).some(s => s.toLowerCase() === name)) continue
@@ -72,13 +74,14 @@ Markloupe.Roots = (() => {
           const rest = segs.slice(i + 1)
           for (const part of rest.slice(0, -1)) dir = await dir.getDirectoryHandle(part)
           const file = await dir.getFileHandle(rest[rest.length - 1])
-          found.push({ root, file, path: `${root.handle.name}/${rest.join('/')}` })
-        } catch {
-          // 這個位置對不上，繼續找下一個
+          found.push({ dir, file })
+        } catch (err) {
+          // 這個位置對不上，繼續找下一個。TypeError：瀏覽器不接受這個名稱，檔案在不在都打不開
+          if (err instanceof TypeError) refused = true
         }
       }
     }
-    return { found, unconfirmed }
+    return { found, unconfirmed, refused }
   }
 
   /** 舊名稱 MarkLens 的資料庫（marklens）中的授權資料夾搬過來，再刪除舊資料庫 */

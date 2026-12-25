@@ -63,6 +63,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.rawError = rawError
       // 畫面是瀏覽器解碼非 UTF-8 檔案的結果時，那份內容的雜湊（見 Markloupe.NotUtf8）；還不知道時是 null，rawError 為 null 時不使用
       this.rawDigest = rawDigest
+      this.tasksWritten = null // 點過的任務都寫完，或開始重讀檔案（沒寫成）時完成的 Promise：列印要等到那時
+      this.taskQueue = [] // 處理勾選時又點了別的任務：依序等候的行號
       this.taskBusy = false // 勾選處理中（含衝突後的重讀）：期間只有它能更換內容，自動更新讀到的不採用
       this.staleToast = null // 「畫面仍是舊內容」這類短暫提示（見 Markloupe.toast），畫面換成新內容時收起
       this.stale = null // 自動更新讀到的內容不能顯示：原因與開始的時間，見 keepStale
@@ -950,6 +952,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         closeNotice?.()
       }
       const prepare = async () => {
+        await this.tasksWritten // 按下前點過的任務也要印出勾選的結果
         await this.drawInLight('print', () => canceled)
         await Markloupe.loadImages(this.article)
       }
@@ -1215,6 +1218,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
      * @returns {Promise<string|Markloupe.NotUtf8|null>} 同 Markloupe.fetchSource
      */
     async rereadSource() {
+      this.tasksDone() // 重讀要等列印結束，列印不能反過來等它
       let src
       do {
         await this.paused
@@ -1231,10 +1235,14 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         this.update(src)
         Markloupe.toast(message)
       } else {
-        // 上方的通知已有「重新載入」時不重複
-        const actions = this.staleNotice?.open ? [] : [{ label: t('reloadPage'), fn: () => location.reload() }]
-        this.staleToast = Markloupe.toast(t('taskConflictKept'), actions, 8000)
+        this.showStale(t('taskConflictKept'))
       }
+    }
+
+    /** 提示畫面可能不是檔案目前的內容，附「重新載入」；上方的通知已有這個按鈕時不重複 */
+    showStale(text) {
+      const actions = this.staleNotice?.open ? [] : [{ label: t('reloadPage'), fn: () => location.reload() }]
+      this.staleToast = Markloupe.toast(text, actions, 8000)
     }
 
     /** 頁面持有的不是原文時再讀一次；回傳是否可以接著勾選，其他情況在這裡提示 */
@@ -1250,23 +1258,42 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       return false
     }
 
-    async toggleTask(line) {
-      const box = this.article.querySelector(`input.ml-task-box[data-ml-line="${line}"]`)
+    toggleTask(line) {
+      const box = this.taskBox(line)
       if (!box) return
       if (this.paused) return this.showPrintNotice()
-      if (this.taskBusy) return
       if (!Markloupe.alive()) return this.onOrphaned()
-      this.taskBusy = true
+      if (box.classList.contains('ml-busy')) return // 同一項連點只算一次
       box.classList.add('ml-busy')
+      this.taskQueue.push(line)
+      if (!this.taskBusy) this.runTasks()
+    }
+
+    /** 依序處理點過的任務，期間按了列印也處理完。沒有寫入時（例如檔案已在別處修改）行號可能指到別的任務，排在後面的都不處理 */
+    async runTasks() {
+      this.taskBusy = true
+      this.tasksWritten = new Promise(r => (this.tasksDone = r))
       try {
-        if (!this.rawError || (await this.recoverRaw())) await this.writeTask(line, box)
+        while (this.taskQueue.length) {
+          const line = this.taskQueue[0]
+          if (this.rawError && !(await this.recoverRaw())) break
+          if (!(await this.writeTask(line, this.taskBox(line)))) break
+          this.taskBox(line).classList.remove('ml-busy')
+          this.taskQueue.shift()
+        }
       } finally {
+        for (const line of this.taskQueue.splice(0)) this.taskBox(line)?.classList.remove('ml-busy')
         this.taskBusy = false
-        box.classList.remove('ml-busy')
+        this.tasksDone()
         this.fullRead = true // 背景程式處理勾選時讀過檔案，結果不經過自動更新
       }
     }
 
+    taskBox(line) {
+      return this.article.querySelector(`input.ml-task-box[data-ml-line="${line}"]`)
+    }
+
+    /** @returns {Promise<boolean>} 是否已寫入；沒有寫入時在這裡提示原因 */
     async writeTask(line, box) {
       const from = box.dataset.mlState
       const to = from === 'x' ? ' ' : 'x'
@@ -1297,11 +1324,15 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
           // 復原前那一行已被改過（自動更新換了內容）：行號可能指到別的任務，不復原
           const written = Markloupe.splitLines(res.text)[line]
           const undo = () => (Markloupe.splitLines(this.raw)[line] === written ? this.toggleTask(line) : Markloupe.toast(t('taskUndoStale')))
-          Markloupe.toast(t(to === 'x' ? 'taskChecked' : 'taskUnchecked'), [{ label: t('undo'), fn: undo }])
-          break
+          if (res.unread) this.showStale(t('taskUnread'))
+          else Markloupe.toast(t(to === 'x' ? 'taskChecked' : 'taskUnchecked'), [{ label: t('undo'), fn: undo }])
+          return true
         }
         case 'no-root':
           Markloupe.toast(t('taskNoRoot'), [{ label: t('authorizeFolder'), fn: openGrant }], 8000)
+          break
+        case 'bad-name':
+          Markloupe.toast(t('taskBadName'), [], 8000)
           break
         case 'permission':
           Markloupe.toast(t('taskPermission', res.root), [{ label: t('goConfirm'), fn: openGrant }], 8000)
@@ -1312,21 +1343,10 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         case 'not-utf8':
           Markloupe.toast(t('taskNotUtf8'))
           break
-        case 'unverified':
-          Markloupe.notice(t('taskUnverified', res.path, Markloupe.sourcePath(location.href)), [
-            { label: t('manageRoots'), fn: openGrant },
-            { label: t('close'), fn: close => close() },
-          ])
-          break
-        case 'no-mtime':
-          Markloupe.toast(t('taskNoMtime'), [], 8000)
-          break
-        case 'ambiguous':
-          Markloupe.toast(t('taskAmbiguous'), [{ label: t('authorizeFolder'), fn: openGrant }], 8000)
-          break
         default:
           Markloupe.toast(t('taskError', res?.error || t('unknownError')))
       }
+      return false
     }
 
     /**
