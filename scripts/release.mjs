@@ -1,6 +1,6 @@
 // 發版輔助：檢查版本號、取出 CHANGELOG 段落、打包擴充功能 zip
 // 用法：
-//   node scripts/release.mjs check v1.2.0          檢查標籤、manifest.json、package.json、CHANGELOG 是否一致，
+//   node scripts/release.mjs check v1.2.0          檢查標籤、manifest.json、package.json、CHANGELOG 是否一致（含底部的比對連結），
 //                                                  以及商店欄位長度（name、short_name、description）
 //   node scripts/release.mjs notes v1.2.0 [輸出檔]  取出 CHANGELOG 中該版本的段落（Release 說明）
 //   node scripts/release.mjs pack v1.2.0 [輸出目錄]  打包 dist/markloupe-v1.2.0.zip（開發者版，內含一層資料夾）
@@ -35,6 +35,16 @@ function changelogSection(version) {
   if (!m) return null
   // 最後一個版本段落之後是檔案底部的連結定義（[1.0.0]: https://…），不屬於說明內容
   return m[1].replace(/^\[[^\]]+\]:\s+\S+\s*$/gm, '').trim() || null
+}
+
+/** CHANGELOG 底部的連結定義：每個版本連到與前一版的比對，[Unreleased] 從最新版比到 HEAD */
+function changelogLinkErrors() {
+  const text = readFileSync(join(root, 'CHANGELOG.md'), 'utf8').replace(/\r\n/g, '\n')
+  const versions = [...text.matchAll(/^## \[(\d+\.\d+\.\d+)\]/gm)].map(m => m[1])
+  const links = new Map([...text.matchAll(/^\[([^\]]+)\]:\s+(\S+)\s*$/gm)].map(m => [m[1], m[2]]))
+  const expected = [['Unreleased', `/compare/v${versions[0]}...HEAD`]]
+  versions.forEach((v, i) => expected.push([v, versions[i + 1] ? `/compare/v${versions[i + 1]}...v${v}` : `/releases/tag/v${v}`]))
+  return expected.filter(([name, end]) => !links.get(name)?.endsWith(end)).map(([name, end]) => `CHANGELOG.md 底部的 [${name}] 連結應以 ${end} 結尾，目前是 ${links.get(name) ?? '（沒有）'}`)
 }
 
 /**
@@ -99,6 +109,7 @@ function check(version) {
   if (pkg.version !== version) errors.push(`package.json 版本為 ${pkg.version}`)
   const notes = changelogSection(version)
   if (!notes) errors.push(`CHANGELOG.md 找不到 ## [${version}] 段落，或段落是空的`)
+  errors.push(...changelogLinkErrors())
   errors.push(...storeLimitErrors(manifest))
   for (const f of manifestFiles(manifest)) {
     if (!existsSync(join(root, f))) errors.push(`manifest.json 引用的檔案不存在：${f}`)

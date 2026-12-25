@@ -6,6 +6,8 @@
 
 ## 開發環境
 
+Node.js 的版本寫在 `.node-version`，CI 也讀這個檔案。nvm 不讀它，改用 `nvm install "$(cat .node-version)"`。
+
 ### Linux／WSL
 
 ```bash
@@ -15,6 +17,24 @@ sh scripts/setup-linux.sh
 腳本安裝 npm 套件、Playwright Chromium 與系統套件、`fonts-noto-cjk`、`poppler-utils`、`ffmpeg`，可以重複執行。字型與 CI 相同。
 
 Playwright 可能提示放寬 Chromium 沙箱的系統設定，不需要照做。Playwright 在 Linux 預設不使用 Chromium 沙箱，測試也只開啟 repo 內的檔案與本機伺服器。
+
+### repo 在 WSL、Chrome 在 Windows
+
+Chrome 不讓擴充功能讀取 `file://wsl.localhost/…` 的檔案，所以擴充功能與手動測試檔要放在 Windows 磁碟。在根目錄建立 `local.config.json`（不進版控），填一個已存在的資料夾：
+
+```json
+{ "mirrorDir": "/mnt/<磁碟>/<資料夾>" }
+```
+
+```bash
+npm run mirror               # 同步擴充功能到 <mirrorDir>/dist-dev，只寫有變的檔案
+npm run mirror -- --watch    # 存檔就同步
+npm run mirror -- --manual   # 把 test/manual 複製到 <mirrorDir>/manual
+```
+
+- Chrome 載入 `<mirrorDir>/dist-dev`。未封裝擴充功能的 ID 由資料夾路徑決定，換路徑會讀不到原本的設定與授權資料夾。
+- `dist-dev` 已有其他內容時不覆寫，以 `.mirror.json` 辨認同步過的資料夾。
+- 測試也能用 Windows 的 node 執行，路徑寫成 `\\wsl.localhost\<發行版>\…\test\e2e.mjs`。測試會先把 repo 複製到 Windows 的暫存資料夾再開啟，結束時刪除。
 
 ### Windows
 
@@ -91,6 +111,8 @@ scripts/
   screenshots.mjs        README 與商店截圖（npm run screenshots）
   demo-gifs.mjs          README 的示範動畫（npm run gifs）
   layout-audit.mjs       版面檢查（npm run audit:layout）
+  mirror.mjs             把擴充功能同步到 Windows 端資料夾（npm run mirror）
+  local-root.mjs         repo 在網路路徑上時，改用暫存副本給瀏覽器開啟（測試與截圖共用）
   manual-bigfile.mjs     產生手動測試用的大檔（npm run manual:bigfile）
 docs/
   DEVELOPMENT.md         本文件
@@ -103,6 +125,7 @@ test/
   e2e.mjs                端對端測試
   visual.mjs             視覺回歸測試
   crx.mjs                CRX 簽署與驗證的測試
+  mirror.mjs             同步腳本的測試
   fixtures/              測試文件（含 security.md 攻擊樣本）
   visual/<平台>/          視覺回歸的基準圖，依作業系統分開
   manual/                手動測試清單
@@ -235,6 +258,14 @@ npm run test:crx
 
 以臨時金鑰檢查 `scripts/crx.mjs`：簽出的 CRX 要與 Chromium `--pack-extension` 的結果逐位元組相同；內容、簽章或 CRX ID 被改過時驗證失敗。
 
+### 同步腳本測試
+
+```bash
+npm run test:mirror
+```
+
+檢查 `scripts/mirror.mjs`：只寫有變的檔案、不碰沒有同步紀錄的資料夾、中斷後能補齊。不需要瀏覽器。
+
 ### 視覺回歸測試
 
 ```bash
@@ -314,6 +345,8 @@ CDP_URL=http://127.0.0.1:9222 npm run gifs
 chrome.exe --remote-debugging-port=9222 --user-data-dir="$env:TEMP\markloupe-cdp"
 ```
 
+repo 在 WSL 時，加上 `DEMO_DIR=/mnt/<磁碟>/<資料夾>`，示範檔案才會放在 Chrome 讀得到的位置。
+
 只錄一段時把名稱放在最後，例如 `npm run gifs -- tables`。
 
 ## 發版流程
@@ -339,7 +372,7 @@ chrome.exe --remote-debugging-port=9222 --user-data-dir="$env:TEMP\markloupe-cdp
 
 商店項目已啟用 [Verified CRX uploads](https://developer.chrome.com/docs/webstore/update)：只接受以開發者私鑰簽署的 CRX，上傳 zip 或其他金鑰簽的 CRX 都會被拒絕。帳號被盜也無法發布新版。
 
-Release 完成後，在打標籤的那份 repo 執行（WSL 或 macOS／Linux，需要 node 22 與已登入的 `gh`）：
+Release 完成後，在打標籤的那份 repo 執行（WSL 或 macOS／Linux，需要 `.node-version` 指定的 Node.js 與已登入的 `gh`）：
 
 ```bash
 node scripts/crx.mjs sign vX.Y.Z --key <私鑰.pem>

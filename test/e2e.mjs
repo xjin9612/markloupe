@@ -9,11 +9,12 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { deflateRawSync, inflateRawSync } from 'node:zlib'
 import assert from 'node:assert/strict'
+import { localRoot } from '../scripts/local-root.mjs'
 
 // 以 require 解析，方便使用全域安裝的 playwright
 const { chromium } = createRequire(import.meta.url)('playwright')
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+const root = localRoot(join(dirname(fileURLToPath(import.meta.url)), '..'))
 const fixture = join(root, 'test/fixtures/sample.md')
 const shotDir = process.env.SHOT_DIR || tmpdir()
 
