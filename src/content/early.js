@@ -32,13 +32,17 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
   /*
    * 開新分頁沒有舊畫面可保留：等待期間的背景色沿用上次的主題（只存在本機檔案的儲存空間），
    * Markloupe 設為深色但系統是淺色時，才不會先白一下。網頁上不讀寫，避免網站藉此得知裝了 Markloupe。
+   * 等到第一個影格之前才讀：文件一開始就讀，請求有時早於 Chrome 登記這份文件，Chrome 不接上這種請求，
+   * 那份文件的儲存空間從頭到尾都是空的，之後寫入的主題也存不進去。
    */
   if (location.protocol === 'file:') {
-    try {
-      const theme = localStorage.getItem('markloupe:theme')
-      if (theme === 'light' || theme === 'dark') document.documentElement.dataset.mlEarlyTheme = theme
-    } catch {
-      // 無法讀取儲存空間時維持跟隨系統
-    }
+    requestAnimationFrame(() => {
+      try {
+        const theme = localStorage.getItem('markloupe:theme')
+        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.mlEarlyTheme = theme
+      } catch {
+        // 無法讀取儲存空間時維持跟隨系統
+      }
+    })
   }
 })()
