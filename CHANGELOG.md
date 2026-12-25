@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+- Live reload keeps you on the same paragraph when text is added or removed above it, in the reading view and in the raw source
+- Reopening a document returns to the paragraph you were reading even if the window width or the font size changed, and stays there after diagrams and formulas finish drawing
+
 ## [1.12.0] - 2026-12-10
 
 ### Added

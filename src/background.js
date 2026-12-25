@@ -203,12 +203,14 @@ const HANDLERS = {
 
   /** 記住閱讀位置；無痕視窗不記：storage.local 在關閉無痕視窗後仍在 */
   async 'save-position'(msg, sender) {
-    if (sender.tab?.incognito || !Number.isFinite(msg.y)) return { status: 'ok' }
+    const { pos } = msg
+    const valid = n => Number.isFinite(n) && n >= 0
+    if (sender.tab?.incognito || !(valid(pos) || (valid(pos?.line) && valid(pos.gap)))) return { status: 'ok' }
     const key = (sender.url || '').split('#')[0]
     positions = positions.then(async () => {
       const data = (await chrome.storage.local.get(Markloupe.POS_KEY))[Markloupe.POS_KEY] || {}
       delete data[key] // 重新插入，讓最近使用的排在最後
-      data[key] = msg.y
+      data[key] = typeof pos === 'number' ? pos : { line: pos.line, gap: pos.gap }
       const keys = Object.keys(data)
       for (const k of keys.slice(0, Math.max(0, keys.length - POS_LIMIT))) delete data[k]
       await chrome.storage.local.set({ [Markloupe.POS_KEY]: data })
