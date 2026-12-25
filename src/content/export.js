@@ -218,7 +218,9 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
    */
   Markloupe.buildExportHtml = async function (article, { embed = false } = {}) {
     const root = document.documentElement
+    const unmark = Markloupe.markPrintTables(article) // 匯出檔沒有程式碼，列印時的換行方式要先標好
     const body = staticArticle(article, { portable: embed })
+    unmark()
     const images = embed ? await embedImages(body) : { missed: 0, needsWebAccess: false }
     let css = `${(await asset('src/shared/tokens.css')).text}\n${(await asset('src/content/content.css')).text}`
     if (article.querySelector('.katex')) css += `\n${await katexCss()}`

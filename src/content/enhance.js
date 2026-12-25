@@ -294,6 +294,23 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     viewer.lastChild.focus()
   }
 
+  /** nodes 引用的腳註（文末清單的項目），含腳註裡再引用的腳註，依編號排列 */
+  Markloupe.footnotesOf = function (article, nodes) {
+    const items = [...article.querySelectorAll('.footnotes .footnote-item')]
+    const byHref = new Map(items.map(n => [`#${n.id}`, n]))
+    const found = new Set()
+    const visit = node => {
+      for (const a of node.querySelectorAll('.footnote-ref > a')) {
+        const note = byHref.get(a.getAttribute('href'))
+        if (!note || found.has(note)) continue
+        found.add(note)
+        visit(note)
+      }
+    }
+    nodes.forEach(visit)
+    return items.filter(n => found.has(n))
+  }
+
   /* ---------- 腳註預覽：滑過或聚焦上標時，在旁邊顯示腳註內容，不必跳到文末 ---------- */
   const FN_SHOW_DELAY = 250 // 滑鼠只是經過時不跳出
   const FN_HIDE_DELAY = 200 // 留時間讓滑鼠移進預覽框，才能點裡面的連結

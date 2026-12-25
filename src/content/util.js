@@ -248,9 +248,10 @@ Markloupe.toast = function (text, actions = [], ms = 5000) {
  * 需要使用者處理或等待的通知：一直顯示到關閉，可同時有好幾則，不會被 toast 或其他通知換掉
  * @param {string} text
  * @param {Array<{label:string, fn:Function}>} actions 按下後不會自動關閉，需要時在 fn 呼叫傳入的 close
+ * @param {{first?: boolean}} [opts] first：排在其他通知前面，視窗再矮都不必捲動就看得到
  * @returns {() => void} 關閉這則通知
  */
-Markloupe.notice = function (text, actions) {
+Markloupe.notice = function (text, actions, { first = false } = {}) {
   let box = document.querySelector('.ml-notices')
   if (!box) {
     box = Markloupe.h('div', { class: 'ml-notices', attrs: { role: 'status' } })
@@ -259,7 +260,12 @@ Markloupe.notice = function (text, actions) {
   const close = () => el.remove()
   const buttons = actions.map(a => Markloupe.h('button', { class: 'ml-toast-btn', type: 'button', text: a.label, on: { click: () => a.fn(close) } }))
   const el = Markloupe.h('div', { class: 'ml-notice' }, [Markloupe.h('span', { text }), ...buttons])
-  box.append(el)
+  if (first) {
+    box.prepend(el)
+    box.scrollTop = 0
+  } else {
+    box.append(el)
+  }
   return close
 }
 
