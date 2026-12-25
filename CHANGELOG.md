@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Fixed
+- Checking tasks in the same file from two tabs at the same moment no longer loses one of the changes. The later tab reloads the new content and asks you to check the task again
+- After Chrome restarts, checking a task asks you to confirm access to the folder again. It used to say that the folder was not authorized
+- Before saving a task, Markloupe checks that the file in the allowed folder has the same content and modification time as the file you have open, so it no longer saves to a copy elsewhere that has a different modification time. If Markloupe finds, just before it replaces the file, that another program has saved it, it gives up and reloads the file you have open. If that file is empty or not UTF-8 by then, the page keeps the earlier content and says so, until the file matches the page again. After saving, it reports success only if the file you have open has the change; otherwise it names both files so you can check them. It never writes a second time to undo a change, which could overwrite what your editor just saved
 - Exporting right after opening a document waits for diagrams and formulas to finish drawing. Any that take longer than 15 seconds are exported as their source
 - Word export includes SVG images, and tells you how many images could not be included instead of always reporting success
 - Exported HTML keeps the line numbers of code blocks, and table headers no longer look clickable
@@ -24,6 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Word shows English text, numbers and code in the fonts set in the popup. In Chinese, Japanese and Korean documents it used the Chinese, Japanese or Korean font for them
 - Live reload keeps you on the same paragraph when text is added or removed above it, in the reading view and in the raw source
 - Reopening a document returns to the paragraph you were reading even if the window width or the font size changed, and stays there after diagrams and formulas finish drawing
+- Live reload notices when a file is changed back right after you check a task, instead of leaving the task checked on the page
 
 ## [1.12.0] - 2026-12-10
 

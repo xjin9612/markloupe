@@ -91,6 +91,8 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 // service worker 閒置時會被終止，快取隨之清空，下一次讀取就完整回傳一次，不影響正確性
 const lastRead = new Map()
 const LAST_READ_LIMIT = 20
+// 快取以分頁區分：同一個檔案開在兩個分頁時，各自都要拿到變更
+const readKey = (sender, url) => `${sender.tab?.id}:${sender.frameId}:${url}`
 
 function rememberRead(key, bytes) {
   lastRead.delete(key)
@@ -162,8 +164,7 @@ const HANDLERS = {
   async 'read-self'(msg, sender) {
     const url = (sender.url || '').split('#')[0]
     if (!url.startsWith('file:') || !isLocalFile(url)) return { text: null }
-    // 快取以分頁區分：同一個檔案開在兩個分頁時，各自都要拿到變更
-    const cacheKey = `${sender.tab?.id}:${sender.frameId}:${url}`
+    const cacheKey = readKey(sender, url)
     let bytes
     try {
       bytes = new Uint8Array(await (await fetch(url, { cache: 'no-store' })).arrayBuffer())
@@ -567,11 +568,23 @@ const TASK_LINE_RE = /^((?:[ \t]*>)*[ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)*\[)([ 
  * 切換原文第 line 行（0 起算）的勾選狀態
  * @param {{line:number, from:' '|'x', to:' '|'x', hash:string}} msg
  *   from：頁面認為目前的狀態；hash：頁面持有的原文 SHA-256，用來偵測檔案是否已被其他地方修改
- * @returns {{status:'ok'|'no-root'|'permission'|'ambiguous'|'conflict'|'not-utf8'|'unsupported'|'error', text?:string, root?:string, path?:string}}
- *   no-root：授權資料夾中沒有這個路徑，或同路徑的是別處的同名檔案（內容與頁面不同，或寫入後頁面所在的檔案沒變）
- *   ambiguous：多個授權資料夾都有內容相同的這個檔案，無法判斷是哪一份；path：寫入的檔案（授權資料夾名稱起算）
+ * @returns {{status:'ok'|'no-root'|'permission'|'ambiguous'|'conflict'|'not-utf8'|'no-mtime'|'unverified'|'unsupported'|'error', text?:string, root?:string, path?:string}}
+ *   conflict：檔案已被其他地方修改；不附內容，由頁面重新讀取自己的檔案
+ *   no-root：授權資料夾中沒有這個路徑，或同路徑的是別處的同名檔案（內容或修改時間與頁面所在的檔案不同）
+ *   permission：找不到檔案，但有同名的授權資料夾（root）要重新確認權限，檔案可能在裡面
+ *   no-mtime：讀不到頁面所在檔案的修改時間，沒有寫入
+ *   ambiguous：多個授權資料夾都有內容與修改時間相同的這個檔案，無法判斷是哪一份；path：寫入的檔案（授權資料夾名稱起算）
+ *   unverified：已寫入，但無法確認寫的是頁面所在的檔案（path 為寫入的檔案）
  */
-async function toggleTask(msg, sender) {
+function toggleTask(msg, sender) {
+  // 依序執行：兩個分頁同時勾選同一檔案時，後到的要比對到先寫入的內容
+  const run = taskWrites.then(() => writeTask(msg, sender))
+  taskWrites = run.catch(() => {})
+  return run
+}
+let taskWrites = Promise.resolve()
+
+async function writeTask(msg, sender) {
   const url = (sender.url || '').split('#')[0]
   if (!url.startsWith('file:')) return { status: 'unsupported' }
   // to 會原樣寫進檔案：只接受勾選框的兩種狀態與非負整數行號
@@ -580,38 +593,42 @@ async function toggleTask(msg, sender) {
     return { status: 'error', error: 'invalid message' }
   }
 
-  const candidates = await Markloupe.Roots.locate(url)
-  if (!candidates.length) return { status: 'no-root' }
+  const { found: candidates, unconfirmed } = await Markloupe.Roots.locate(url)
+  const notFound = unconfirmed.length ? { status: 'permission', root: unconfirmed[0].handle.name } : { status: 'no-root' }
   const granted = []
   for (const c of candidates) {
-    if ((await c.root.handle.queryPermission({ mode: 'readwrite' })) !== 'granted') continue
     // 巢狀的授權資料夾（例如 D:\A 與 D:\A\sub）會找到同一個實體檔案，只留一個
     let dup = false
     for (const g of granted) if (await g.file.isSameEntry(c.file)) dup = true
     if (!dup) granted.push(c)
   }
-  if (!granted.length) return { status: 'permission', root: candidates[0].root.handle.name }
+  if (!granted.length) return notFound
 
   // 授權資料夾只以名稱對應到網址路徑，可能對到別處的同名檔案（例如授權 D:\notes，開的是 E:\backup\notes\todo.md）：
-  // 與頁面實際所在的檔案內容一致的才可能是同一個檔案，寫入後再確認頁面所在的檔案確實變了
+  // 內容與修改時間都和頁面所在的檔案一致才寫入。修改時間只用來排除，相同不能證明是同一個檔案，所以寫入後還要確認
   const read = async c => {
     const file = await c.file.getFile()
     return { file, bytes: new Uint8Array(await file.arrayBuffer()) }
   }
-  const readPage = async () => new Uint8Array(await (await fetch(url, { cache: 'no-store' })).arrayBuffer())
-  let pageBytes
+  const readPage = async () => {
+    const res = await fetch(url, { cache: 'no-store' })
+    return { bytes: new Uint8Array(await res.arrayBuffer()), modified: Date.parse(res.headers.get('last-modified')) }
+  }
+  let page
   try {
-    pageBytes = await readPage()
+    page = await readPage()
   } catch (err) {
     return { status: 'error', error: `${err.name}: ${err.message}` }
   }
+  if (Number.isNaN(page.modified)) return { status: 'no-mtime' }
   const same = []
   for (const c of granted) {
     const r = await read(c)
-    if (sameBytes(r.bytes, pageBytes)) same.push([c, r])
+    const seconds = Math.floor(r.file.lastModified / 1000) // Last-Modified 只精確到秒
+    if (seconds * 1000 === page.modified && sameBytes(r.bytes, page.bytes)) same.push([c, r])
   }
-  if (!same.length) return { status: 'no-root' }
-  // 兩份內容完全相同的副本：無法確定是哪一個檔案，不寫入
+  if (!same.length) return notFound
+  // 內容與修改時間都相同的副本：無法確定是哪一個檔案，不寫入
   if (same.length > 1) return { status: 'ambiguous' }
   const [found, { file: before, bytes }] = same[0]
   const hasBom = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf
@@ -622,37 +639,59 @@ async function toggleTask(msg, sender) {
     return { status: 'not-utf8' }
   }
 
-  // 檔案已被其他地方修改（例如編輯器剛存檔）：不寫入，回傳最新內容讓頁面更新
-  if ((await Markloupe.sha256(text)) !== msg.hash) return { status: 'conflict', text }
+  // 檔案已被其他地方修改（例如編輯器剛存檔）：不寫入
+  if ((await Markloupe.sha256(text)) !== msg.hash) return { status: 'conflict' }
 
   // 保留每行原本的換行字元（LF / CRLF / CR）
   const lines = Markloupe.splitLines(text)
   const line = lines[msg.line]
   const m = line != null && TASK_LINE_RE.exec(line)
-  if (!m || m[2].toLowerCase() !== msg.from) return { status: 'conflict', text }
+  if (!m || m[2].toLowerCase() !== msg.from) return { status: 'conflict' }
 
   lines[msg.line] = m[1] + msg.to + m[3] + line.slice(m[0].length)
   const updated = lines.join('')
+  const written = new TextEncoder().encode((hasBom ? '\uFEFF' : '') + updated)
   // 讀檔之後又被改過（例如編輯器剛存檔）：不以舊內容覆寫
-  const now = await found.file.getFile()
-  if (now.lastModified !== before.lastModified || now.size !== before.size) return { status: 'conflict', text: await now.text() }
-  await writeFile(found.file, (hasBom ? '\uFEFF' : '') + updated)
-  // 頁面所在的檔案沒變：寫到的是別處內容相同的同名檔案，還原它
+  const unchanged = async () => {
+    const now = await found.file.getFile()
+    return now.lastModified === before.lastModified && now.size === before.size
+  }
+  if (!(await writeFile(found.file, written, unchanged))) return { status: 'conflict' }
+  // 以下只確認結果，不再寫入：再寫一次可能蓋掉別的程式剛存的內容
+  const unverified = { status: 'unverified', path: found.path }
   let after
   try {
-    after = await readPage()
+    after = (await readPage()).bytes
   } catch {
-    after = pageBytes
+    return unverified
   }
-  if (sameBytes(after, pageBytes)) {
-    await writeFile(found.file, bytes)
-    return { status: 'no-root' }
+  // 頁面會改用寫入的內容：快取跟著更新，檔案立即被改回原狀時才讀得到變更
+  if (sameBytes(after, written)) {
+    rememberRead(readKey(sender, url), written)
+    return { status: 'ok', text: updated, path: found.path }
   }
-  return { status: 'ok', text: updated, path: found.path }
+  let current
+  try {
+    current = (await read(found)).bytes
+  } catch {
+    return unverified
+  }
+  // 兩邊相同：是同一個檔案，寫入後又被改過（例如編輯器剛存檔）
+  if (sameBytes(current, after)) return { status: 'conflict' }
+  return unverified
 }
 
-async function writeFile(handle, data) {
+/**
+ * 內容先寫進瀏覽器的暫存檔，close() 才換掉原檔；換掉前 ready() 為 false 就放棄
+ * @returns {Promise<boolean>} 是否已寫入
+ */
+async function writeFile(handle, data, ready) {
   const writable = await handle.createWritable()
   await writable.write(data)
+  if (!(await ready())) {
+    await writable.abort()
+    return false
+  }
   await writable.close()
+  return true
 }

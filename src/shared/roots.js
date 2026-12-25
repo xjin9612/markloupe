@@ -51,13 +51,20 @@ Markloupe.Roots = (() => {
    * handle 不提供絕對路徑，只能在網址路徑中找出與資料夾同名的段落，再逐層往下。
    * 同名資料夾可能不只一個（備份、另一份 clone、同步副本），所以回傳全部候選，
    * 由呼叫端比對檔案內容挑出真正的那一個。
-   * @returns {Promise<Array<{root, file: FileSystemFileHandle, path: string}>>}
+   * 權限要重新確認的資料夾（重開 Chrome 之後）讀不到裡面有哪些檔案：名稱對得上就列在 unconfirmed。
+   * @returns {Promise<{found: Array<{root, file: FileSystemFileHandle, path: string}>, unconfirmed: Array}>}
    */
   async function locate(pageUrl) {
     const segs = decodeURIComponent(new URL(pageUrl).pathname).split('/').filter(Boolean)
     const found = []
+    const unconfirmed = []
     for (const root of await list()) {
       const name = root.handle.name.toLowerCase()
+      if (!segs.slice(0, -1).some(s => s.toLowerCase() === name)) continue
+      if ((await root.handle.queryPermission({ mode: 'readwrite' })) !== 'granted') {
+        unconfirmed.push(root)
+        continue
+      }
       for (let i = 0; i < segs.length - 1; i++) {
         if (segs[i].toLowerCase() !== name) continue
         try {
@@ -71,7 +78,7 @@ Markloupe.Roots = (() => {
         }
       }
     }
-    return found
+    return { found, unconfirmed }
   }
 
   /** 舊名稱 MarkLens 的資料庫（marklens）中的授權資料夾搬過來，再刪除舊資料庫 */
