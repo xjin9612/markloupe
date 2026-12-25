@@ -66,8 +66,8 @@ macOS 的 Chromium 不理會 `--lang`，介面語言取自 `AppleLanguages` 偏�
 manifest.json
 _locales/                介面文字：en（預設）、zh_TW、zh_CN（由 zh_TW 以 OpenCC tw2sp 轉換後人工校對）
 src/
-  background.js          快捷鍵、代讀本機檔案、資料夾清單、勾選寫回
-  shared/settings.js     設定預設值與存取（三端共用）
+  background.js          快捷鍵、代讀本機檔案與匯出圖片、資料夾清單、失效連結檢查、勾選寫回、閱讀位置與最近文件、設定寫入與同步、網頁腳本註冊
+  shared/settings.js     設定預設值、存取與跨裝置同步（閱讀頁、popup、background 共用）
   shared/palette.js      自訂配色：由底色、文字色、強調色推算其餘設計變數（閱讀頁與 popup 共用）
   shared/i18n.js         介面文字（內容在 _locales/）
   shared/roots.js        已授權資料夾（僅擴充功能內部使用）
@@ -80,28 +80,28 @@ src/
   welcome/               首次安裝引導頁
   content/
     early.js             最早執行：換檔時保留舊畫面到新頁排好版、載入中的背景色
-    util.js              小工具、讀取原始內容
+    util.js              小工具、讀取原始內容、提示、全螢幕的焦點管理
     icons.js             介面線條圖示（SVG）
     menu.js              下拉選單（工具列寬度／主題／字級、檔案分頁資料夾選單）與鍵盤操作
     fonts.js             程式碼區塊中英字寬對齊
     sanitize.js          HTML 白名單過濾
     markdown.js          markdown-it 設定、==mark==、Alert 與 callout、wikilink、front matter、數學公式標記
-    enhance.js           標題錨點與摺疊、行內內容歸組、任務清單、程式碼區塊、圖片、字數
-    mermaid.js           Mermaid 圖表（依需載入）
+    enhance.js           標題錨點與摺疊、行內內容歸組、任務清單、程式碼區塊、圖片、腳註預覽、外部連結、字數
+    mermaid.js           Mermaid 圖表（依需載入）、全螢幕縮放、另存圖片
     math.js              KaTeX 數學公式（依需載入）
-    export.js            匯出目前畫面為單一 HTML 檔
+    export.js            匯出 HTML（單一檔或保留圖片連結），複製用的靜態 HTML
     docx.js              匯出 Word（.docx）：內容轉成 OOXML，字型、字級與紙張寫在樣式裡
     zip.js               ZIP 產生器（.docx 的外層格式）；支援 deflate-raw 時壓縮
     omml.js              KaTeX 的 MathML 轉成 Word 原生公式（OMML）；不支援的寫法改用 LaTeX 原文
     table.js             表格拖拉欄寬、排序、篩選、複製、全螢幕、狀態保存與還原
-    toc.js               側邊欄：目錄／檔案分頁、搜尋、目前章節高亮
+    toc.js               側邊欄：目錄／檔案／最近分頁、搜尋、目前章節高亮、任務完成數
     files.js             檔案分頁：資料夾清單、子資料夾依需讀取
     recent.js            最近分頁：釘選與最近開過的文件
     source.js            渲染結果對應回原文：區塊與章節的行號範圍、位置文字（複製位置、複製原文）
-    changes.js           自動更新時逐行比對原文，標出改動的區塊
-    main.js              進入點：版面組裝、工具列、快捷鍵、分頁狀態、自動更新、勾選寫回、列印
+    changes.js           自動更新時逐行比對原文，標出改動的區塊、換算閱讀位置的行號
+    main.js              進入點：版面組裝、工具列、快捷鍵、分頁狀態、閱讀位置、自動更新、勾選寫回、列印
     content.css          所有樣式（限定在 html.markloupe 底下）
-  popup/                 設定面板
+  popup/                 設定面板；docx-template.js 讀取 Word 範本的樣式與佈景主題
 vendor/                  第三方程式庫（版本見 VERSIONS.md，授權見 licenses/）
 scripts/
   setup-linux.sh         Linux／WSL 開發環境安裝
@@ -135,7 +135,7 @@ PRIVACY.md、PRIVACY.zh-TW.md  隱私權政策（商店送審使用）
 
 ## 安全設計
 
-Markloupe 不收集任何資料。唯一主動的網路請求，是重新載入使用者開啟的文件（[隱私權政策](../PRIVACY.zh-TW.md)）。
+Markloupe 不收集任何資料。主動的網路請求只有兩種：重新載入使用者開啟的網頁文件，以及匯出單一檔與 Word 時下載文件中的圖片（[隱私權政策](../PRIVACY.zh-TW.md)）。
 
 ```mermaid
 flowchart LR
@@ -165,13 +165,13 @@ flowchart LR
 - **最小權限**：安裝時只要求 `storage` 與 `scripting`，manifest 的 content script 只處理本機檔案，安裝時沒有網站權限警告。
   - 網頁上的 `.md` 是選用的 `optional_host_permissions`（`*://*/*`）。使用者在 popup 或引導頁開啟後，background 以 manifest 中同樣的兩組腳本註冊到網頁網址（`syncWebScripts`），撤銷權限時移除。在擴充功能詳細資料頁把網站存取限制為特定網站時，只註冊到那些網站。
   - 腳本只比對 Markdown 副檔名結尾的網址。Chrome 的主機權限不能限制路徑，所以權限對話框仍顯示為所有網站。
-- **讀取本機檔案**：background 只讀取發出請求的頁面自己的網址。
+- **讀取本機檔案**：background 只讀取三種檔案：發出請求的頁面自己、匯出時文件中的本機圖片（依檔頭確認是圖片）、勾選寫回時授權資料夾中路徑相符的同名檔案（比對內容，找出頁面所在的那一份）。
 - **不載入其他電腦的檔案**：文件中指向其他主機的 `file://` 網址（`file://主機/…`、`file:////主機/…`）會被移除（Markdown 語法與 HTML 寫法皆同），不會載入網路共用上的檔案。
 - **資料夾清單**：background 只接受 `file://` 本機資料夾，不含網路共用與 `.`、`..`。只回傳 Markdown 檔名與子資料夾名稱，不讀內容。
 - **資料夾樹的狀態**：起點、展開的子資料夾與讀過的清單，由 background 依分頁存在 `storage.session`。不放頁面的 `sessionStorage`：同一分頁之後開啟的本機 HTML 讀得到。
 - **寫入**：只在點擊任務勾選框時發生。授權資料夾只以名稱對應到網址路徑，background 先比對授權資料夾中的檔案與頁面所在的檔案內容相同，再確認原文雜湊一致，才修改那一行。寫入前檔案的修改時間或大小變了就不寫。寫入後頁面所在的檔案沒變，表示寫到別處內容相同的同名檔案，立即還原。行號只接受非負整數，勾選狀態只接受空白與 `x`。可寫回的勾選框由 Markdown 解析器標記，並帶有每次渲染隨機產生的 nonce，文件內的 HTML 無法偽造。
 - **授權資料夾**：存在擴充功能自己的 IndexedDB，一般網頁與本機 HTML 檔都取不到。
-- **設定同步**：只同步 `settings.js` 的 `SYNC_KEYS` 與自訂 CSS，由瀏覽器帳號處理。授權資料夾、閱讀位置、編輯器網址不同步。本機的自訂 CSS 超過 8000 bytes 時不上傳，也不套用雲端的 CSS。
+- **設定同步**：只同步 `settings.js` 的 `SYNC_KEYS` 與自訂 CSS，由瀏覽器帳號處理，並附上這台電腦的隨機代號 `_from`，用來略過自己寫入的變更。不同步的有：啟用狀態、側邊欄寬度、編輯器網址、授權資料夾、閱讀位置、最近開過與釘選的文件、Word 範本。本機的自訂 CSS 超過 8000 bytes 時不上傳，也不套用雲端的 CSS。
 - **設定寫入**：設定是 `storage.local` 裡的一整個物件。popup 與閱讀頁以訊息請 background 寫入，所有寫入與同步在 background 依序執行，不會互相蓋掉。上傳到 `storage.sync` 至少間隔 1 秒（每分鐘上限 120 次），期間的連續修改合併成一次。閱讀位置同樣由 background 寫入，無痕視窗不記錄。
 - **閱讀位置**：記的是畫面頂端對應的原文行號，不是像素值，視窗寬度或字級改變後仍回到同一段。自動更新時逐行比對新舊原文，把行號換算到新版。圖表與公式畫完會改變高度，期間使用者沒有捲動，就在畫完後再定位一次。
 - **最近開過與釘選的文件**：閱讀頁開啟時通知 background，background 以發出請求的頁面網址記錄，不接受頁面帶入的網址。只記 `file:`、`http:`、`https:`，無痕視窗不記，存在 `storage.local`、不同步。最近的合計 20 份，釘選最多 20 份。側邊欄與 popup 的釘選與移除也經由 background 依序寫入。側邊欄畫在頁面的 DOM 裡，網頁上同源的視窗讀得到，所以「最近」分頁只在本機文件提供（本機檔案彼此是不同來源），網頁上只能從 popup 開啟清單。關閉記錄（popup、同步或匯入設定）時由 background 清除最近的紀錄。
@@ -245,10 +245,10 @@ npm test
 - 勾選寫回：寫入正確的行（含 front matter、單獨的 `\r` 換行）、引用區塊與有序清單、復原、衝突偵測、保留 CRLF 與 BOM、未授權、只授權了別處的同名檔案、關閉功能、非 UTF-8 檔案（含手動測試的真實 Big5 文件）。資料夾授權以瀏覽器私有檔案系統（OPFS）模擬，資料夾選擇視窗需手動測試
 - 複製：工具列與章節的選單、附 HTML 格式（Mermaid 圖換成淺色 PNG、語法錯誤的保留原始碼）、位置的路徑與行號、引用中的標題與章節範圍、選取文字（含從任務勾選框開始的選取）、原始文字的行號
 - 網站權限：manifest 只固定注入本機檔案、安裝時沒有權限警告、授予後註冊的腳本與 manifest 相同、popup 開關反映權限。Chrome 的權限對話框無法自動化，測試載入一份把網站權限改成安裝時授予的副本
-- Mermaid（`test/fixtures/mermaid.md`）：沒有圖表時不載入、繪製、語法錯誤、標籤注入與點擊事件、切換原始碼、全螢幕縮放與平移（自動更新後保留全螢幕）、圖片選單（深色主題下也輸出淺色的 PNG 與 SVG、PNG 尺寸與不透明背景、SVG 不含腳本、複製 PNG、不安全的 http 頁面不能複製）、主題切換重繪、自動更新不閃爍、http 不繪製並說明原因、關閉設定
-- 數學公式（`test/fixtures/math.md`）：行內、獨立、` ```math `、表格內，金額與跳脫不轉換、語法錯誤、點公式複製 LaTeX（選取文字時不複製）、自動更新、http 不繪製並說明原因、關閉設定
+- Mermaid（`test/fixtures/mermaid.md`）：沒有圖表時不載入、繪製、語法錯誤、標籤注入與點擊事件、切換原始碼、全螢幕縮放與平移（自動更新後保留全螢幕）、圖片選單（深色主題下也輸出淺色的 PNG 與 SVG、PNG 尺寸與不透明背景、SVG 不含腳本、複製 PNG、不安全的 http 頁面不能複製）、主題切換重繪、自動更新不閃爍、http 頁面也繪製（含嚴格 CSP 的網站）、沒有圖時縮放不出錯、程式庫載入失敗後重試、關閉設定
+- 數學公式（`test/fixtures/math.md`）：行內、獨立、` ```math `、表格內，金額與跳脫不轉換、語法錯誤、點公式複製 LaTeX（選取文字時不複製）、自動更新、http 頁面也繪製（含嚴格 CSP 的網站）、程式庫載入失敗後重試、關閉設定
 - 匯出與列印：單一檔案不含程式碼、段落展開、樣式與勾選狀態保留、公式字型內嵌，內嵌本機與網路圖片、讀不到或不是圖片的維持原網址、單一檔的本機連結保留相對路徑並改成 .html、front matter 的 lang、網路上的文件不內嵌本機與內網圖片、超過大小上限與連不上的回報、圖表與公式畫完才輸出、程式碼行號、表頭不留排序提示；列印樣式展開摺疊、深色主題改用淺色、圖表以淺色重繪後還原；匯出 Word 的每個 XML 都能解析，標題書籤、文字格式、清單（含鬆散清單與起始編號）、程式碼、提示框、表格、連結、圖片（含 SVG、缺圖的張數）與圖表、公式轉成 Word 原生公式（運算子、函數、對齊式；語法錯誤保留原文）、腳註轉成 Word 腳註（重複引用各一份、腳註內的連結與圖片）、HTML 表格的跨列與跨欄儲存格、front matter 的標題區與文件屬性、中日韓文字的東亞字型標記，以及設定的字型、字級與紙張
-- 介面語言：兩份語系檔鍵值一致、指定介面語言、英文介面冒煙測試
+- 介面語言：三份語系檔鍵值一致、指定介面語言（含匯入設定與開啟同步後立即套用）、英文介面冒煙測試
 - 安裝後的引導頁、popup 設定（需要重新整理的設定，目前分頁是閱讀頁時附「重新整理分頁」按鈕）、擴充功能重新載入後舊分頁的提示
 
 ### CRX 簽署測試
@@ -274,7 +274,7 @@ npm run test:visual                  # 與基準圖比對
 npm run test:visual -- --update      # 以目前畫面作為新的基準圖
 ```
 
-比對幾個固定畫面的截圖與 `test/visual/<平台>/` 的基準圖：閱讀頁淺色、深色、窄螢幕、檔案分頁、深色 Mermaid、popup、引導頁。
+比對幾個固定畫面的截圖與 `test/visual/<平台>/` 的基準圖：閱讀頁淺色、深色、窄螢幕、檔案分頁、深色 Mermaid、三種配色（護眼綠、深色石墨、自訂）、popup 淺色與深色、引導頁。
 
 - 字型隨作業系統不同，基準圖依平台分開。`win32` 在 Windows 上建立。macOS 沒有基準圖，第一次執行時以當下畫面建立。
 - `linux` 由 GitHub Actions 的 **Visual baselines** workflow 產生，環境與 CI 相同（固定 `ubuntu-26.04`；升級作業系統時要重新產生）。下載 artifact，覆蓋 `test/visual/linux/` 再提交。
@@ -354,12 +354,20 @@ repo 在 WSL 時，加上 `DEMO_DIR=/mnt/<磁碟>/<資料夾>`，示範檔案才
 
 1. 在 `CHANGELOG.md` 最上方新增 `## [X.Y.Z] - YYYY-MM-DD` 段落，把 *Unreleased* 的項目移進來。CHANGELOG 以英文撰寫，寫給使用者看。
 2. 把 `manifest.json` 的 `version`、`version_name` 與 `package.json` 改成相同版本。
-3. 本機檢查：`node scripts/release.mjs check vX.Y.Z`。CI 也會以 `package.json` 的版本執行這項檢查。
-4. commit 後執行 `git tag vX.Y.Z`、`git push origin main --tags`。
+3. 在 `CHANGELOG.md` 底部加上 `[X.Y.Z]` 的比對連結，並把 `[Unreleased]` 改成從 `vX.Y.Z` 開始比對。
+4. 本機檢查：`node scripts/release.mjs check vX.Y.Z`。CI 也會以 `package.json` 的版本執行這項檢查。
+5. commit 後開 PR，CI 通過就合併。`main` 只能經由 PR 合併。
+6. 在合併後的 `main` 打標籤並推送，觸發 Release workflow：
+
+   ```bash
+   git switch main && git pull
+   git tag vX.Y.Z
+   git push origin vX.Y.Z
+   ```
 
 **Release** workflow 依序執行：
 
-1. 確認標籤、`manifest.json`、`package.json`、`CHANGELOG.md` 的版本一致。
+1. 確認標籤、`manifest.json`、`package.json`、`CHANGELOG.md` 的版本一致，且比對連結正確。
 2. 確認名稱與說明符合商店的長度上限。
 3. 在 Linux 上跑測試（三個平台已在 PR 測過），打包擴充功能的檔案。
 4. 為兩個 zip 產生建置來源證明。
