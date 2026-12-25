@@ -154,6 +154,33 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     tables.forEach(({ inner }, i) => inner.classList.toggle('ml-bar-start', over[i]))
   })
 
+  const PRINT_WIDTH = 718 // px，A4 直印、Chrome 預設邊界的版面寬度
+
+  /**
+   * 標出不拆開單字也放得進紙張的表格，列印樣式只拆其他表格的單字；回傳還原的函式
+   * 列印前讀不到使用者選的紙張，一律以 PRINT_WIDTH 判斷
+   */
+  Markloupe.markPrintTables = function (article) {
+    const y = scrollY
+    const scrolled = [...article.querySelectorAll('.ml-table-scroll')].map(el => [el, el.scrollLeft, el.scrollTop]).filter(([, x, top]) => x || top)
+    article.classList.add('ml-print-measure')
+    const fit = [...article.querySelectorAll('.ml-table table')].filter(table => {
+      // 引用與清單裡的表格，可用寬度要扣掉縮排
+      const wrap = table.closest('.ml-table')
+      const indent = Math.max(0, wrap.closest('.markdown-body > *').clientWidth - wrap.clientWidth)
+      const width = table.offsetWidth // 收合的 <details> 裡量不到，為 0
+      return width > 0 && width + indent + 2 <= PRINT_WIDTH // 2：列印時左右各留 1px 給框線
+    })
+    article.classList.remove('ml-print-measure')
+    for (const table of fit) table.classList.add('ml-print-fit')
+    // 量測時表格與文件的大小會變，捲動位置可能被瀏覽器調整
+    for (const [el, x, top] of scrolled) el.scrollTo(x, top)
+    if (scrollY !== y) scrollTo(0, y)
+    return () => {
+      for (const table of fit) table.classList.remove('ml-print-fit')
+    }
+  }
+
   const FILTER_MIN_ROWS = 5 // 列數達此數量才顯示篩選框
 
   /**

@@ -18,16 +18,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The word count in the sidebar no longer includes button labels
 - The `+` and `-` keys reach the largest and smallest font sizes allowed in the popup (32 and 10 px), and the raw source follows the font size
 - The toolbar fits in 420 px wide windows
+- When the document reloads, an open menu closes, so copying or printing a section never applies to a different one
 - `[[Page.mdx]]` links to `Page.mdx` instead of `Page.mdx.md`
 - Live reload is faster in documents with hundreds of folded sections
 - Zooming a Mermaid diagram that has not been drawn no longer causes an error. If the diagram or formula library fails to load, the source is shown and the next update tries again
 - Popup: the custom width field shows the value that was saved, the interface language changes right away after importing settings or turning on sync, and settings that apply immediately no longer ask you to reload
 - Interface wording: the button and the setting that hide the sidebar now say *sidebar* instead of *outline*, live reload has the same name everywhere, and the Simplified Chinese text uses mainland terms
+- Wide tables no longer lose columns when printed: the text wraps so the table fits the page. Words are split only in tables that cannot fit otherwise
+- The right border of a full-width table is no longer cut thinner when printed
 - Switching the theme while a Mermaid diagram is still being drawn no longer leaves a dark diagram on the light page, on paper or in the Word file
 - Word shows English text, numbers and code in the fonts set in the popup. In Chinese, Japanese and Korean documents it used the Chinese, Japanese or Korean font for them
+- Printing one section prints only the footnotes that section refers to, with their original numbers
+- While Markloupe waits for images and diagrams before printing, live reload and task check-off pause, so you get the text as it was when you chose to print. A task you checked just before still shows its result. A message lets you cancel, even in a very short window
+- Web pages that Markloupe does not render but whose address ends in `.md` no longer print with Markloupe's page numbers
 - Live reload keeps you on the same paragraph when text is added or removed above it, in the reading view and in the raw source
 - Reopening a document returns to the paragraph you were reading even if the window width or the font size changed, and stays there after diagrams and formulas finish drawing
 - Live reload notices when a file is changed back right after you check a task, instead of leaving the task checked on the page
+- Printing while a Mermaid diagram is in fullscreen no longer covers the text with the diagram
 
 ## [1.12.0] - 2026-12-10
 

@@ -174,6 +174,9 @@
   "printSectionNoneTitle": {
     "message": "先捲動到要列印的章節"
   },
+  "printPreparing": {
+    "message": "正在準備列印，完成前暫停自動更新與任務勾選"
+  },
   "printTocTitle": {
     "message": "目錄"
   },

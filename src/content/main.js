@@ -75,7 +75,6 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.rawExact = exact
       this.taskBusy = false
       this.emptySince = 0 // 自動更新開始讀到空檔案的時間；0 表示沒有
-      this.fullRead = false // 下一次自動更新讀完整內容，不問背景程式有沒有變
       this.liveWrites = new Map() // 本分頁還沒寫完的全域外觀設定：鍵 → 寫入數
       this.liveEpoch = 0 // 套用設定通知的次數；讀取期間有變動，讀到的值就可能比通知舊
       this.md = Markloupe.createMarkdown()
@@ -87,15 +86,19 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.changeVisible = new Set() // 在畫面中、還沒開始計時的改動標記
       this.held = null // 圖表與公式畫完前要維持的閱讀位置，見 holdPosition
       this.drawn = Promise.resolve() // 這次渲染的圖表與公式都畫完
+      this.paused = null // 列印等待期間不更新文件：恢復時完成的 Promise，見 pauseUpdates
+      this.fullRead = false // 下一次自動更新讀完整內容，不問背景程式有沒有變
+      this.lightHolds = new Set() // 正在使用淺色的操作，見 holdLight
       this.linkGen = 0 // 每次渲染加一；檢查連結的結果回來時已重新渲染就丟棄
       this.darkQuery = matchMedia('(prefers-color-scheme: dark)')
       // Mermaid 圖表另存圖片時暫時改用淺色（同列印與匯出 Word），取完圖再還原
       Markloupe.withLightTheme = async fn => {
-        await this.setPrinting(true)
+        const hold = {}
+        await this.holdLight(hold)
         try {
           return await fn()
         } finally {
-          this.setPrinting(false)
+          this.releaseLight(hold)
         }
       }
       // 分頁狀態：以全域預設值為底，套上本分頁先前的調整
@@ -161,9 +164,13 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       addEventListener('keydown', e => this.onKey(e))
       this.darkQuery.addEventListener('change', () => this.applyLive())
       // Ctrl+P 也改用淺色列印；圖表來不及重繪，列印按鈕才會等圖表重繪完
-      addEventListener('beforeprint', () => this.setPrinting(true))
+      addEventListener('beforeprint', () => {
+        this.unmarkTables?.()
+        this.unmarkTables = Markloupe.markPrintTables(this.article)
+        this.holdLight('dialog')
+      })
       for (const type of ['focus', 'pointermove', 'wheel', 'keydown']) addEventListener(type, () => this.armChanges(true), { passive: true })
-      addEventListener('afterprint', () => this.setPrinting(false))
+      addEventListener('afterprint', () => this.dialogClosed())
 
       // 只有外觀設定即時同步；其餘設定是新分頁的預設值
       chrome.storage.onChanged.addListener((changes, area) => {
@@ -485,6 +492,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     /** 自動更新時重新渲染，保留閱讀位置、摺疊狀態與表格狀態 */
     update(src) {
       this.emptySince = 0
+      // 選單的項目可能指向即將被換掉的標題、表格或圖表
+      Markloupe.closeMenu({ restoreFocus: true })
       const folded = Array.from(this.article.querySelectorAll(':scope > .ml-folded'), el => el.id)
       const tableStates = this.tables.map(t => t.getState())
       const mermaidFull = this.article.querySelector('.ml-mermaid-full')
@@ -660,7 +669,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       else rs.removeProperty('--ml-body-font')
       const dark = s.theme === 'dark' || (s.theme === 'auto' && this.darkQuery.matches)
       // 列印時一律淺色：紙張不印背景，深色主題的淺色文字印出來看不清楚
-      document.documentElement.dataset.mlTheme = dark && !this.printing ? 'dark' : 'light'
+      document.documentElement.dataset.mlTheme = dark && !this.lightHolds.size ? 'dark' : 'light'
       // 自訂配色以主題色加上使用者 CSS 為推算基準，所以先套用使用者 CSS
       this.applyCustomCss(s.customCss)
       this.applyPalette(Markloupe.PALETTES.includes(s.palette) ? s.palette : 'github')
@@ -883,11 +892,11 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       return Promise.race([this.drawn, new Promise(r => setTimeout(r, Markloupe.DRAW_WAIT_MS))])
     }
 
-    /** 圖表與公式畫完後改用淺色，並等圖表重繪；兩段合計最多等 DRAW_WAIT_MS */
-    async drawForPrint() {
+    /** 圖表與公式畫完後以 owner 的名義改用淺色，並等圖表重繪；兩段合計最多等 DRAW_WAIT_MS */
+    async drawInLight(owner, canceled = () => false) {
       const limit = new Promise(r => setTimeout(r, Markloupe.DRAW_WAIT_MS))
       await Promise.race([this.drawn, limit])
-      await Promise.race([this.setPrinting(true), limit])
+      if (!canceled()) await Promise.race([this.holdLight(owner), limit])
     }
 
     /** missedKey：有圖片沒放進檔案時的訊息 */
@@ -901,12 +910,12 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.exportBtn.disabled = true
       try {
         // 和列印一樣改用淺色：Mermaid 圖表以淺色重繪後再轉成圖片
-        await this.drawForPrint()
+        await this.drawInLight('docx')
         this.exportToast('exportDocxMissed', await Markloupe.exportDocx(this.article, await Markloupe.loadSettings()))
       } catch (err) {
         Markloupe.toast(t('exportFailed', err.message))
       } finally {
-        this.setPrinting(false)
+        this.releaseLight('docx')
         this.exportBtn.disabled = false
       }
     }
@@ -959,11 +968,36 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.customSheet.replaceSync(css || '')
     }
 
-    /** 進入／離開列印狀態（改用淺色）；回傳圖表重繪完成的 Promise */
-    setPrinting(on) {
-      if (this.printing === on) return Promise.resolve()
-      this.printing = on
+    /** 還原 beforeprint 做的準備 */
+    dialogClosed() {
+      this.unmarkTables?.()
+      this.unmarkTables = null
+      this.releaseLight('dialog')
+    }
+
+    /** 以 owner 的名義改用淺色，所有 owner 都 releaseLight 後才還原；回傳圖表重繪完成的 Promise */
+    holdLight(owner) {
+      this.lightHolds.add(owner)
       return this.applyLive()
+    }
+
+    releaseLight(owner) {
+      if (this.lightHolds.delete(owner) && !this.lightHolds.size) this.applyLive()
+    }
+
+    /**
+     * 暫停更新文件，讓等待列印的期間內容與章節維持按下當時的樣子；回傳恢復的函式
+     * 暫停前送出的讀取可能在暫停中才回來而被捨棄，背景程式卻已記住那次內容：恢復後要讀完整內容
+     */
+    pauseUpdates() {
+      let done
+      this.paused = new Promise(r => (done = r))
+      return () => {
+        this.paused = null
+        this.fullRead = true
+        this.emptySince = 0
+        done()
+      }
     }
 
     /** 列印選單：全部、全部加上目錄、只印目前閱讀的那一節 */
@@ -993,28 +1027,42 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
      * @param {{toc?: boolean, section?: HTMLElement}} [opts] toc：開頭加上目錄；section：只印這個標題的那一節
      */
     async print({ toc = false, section = null } = {}) {
-      if (this.printBtn.disabled) return
+      if (this.paused) return
       this.printBtn.disabled = true
-      const undo = []
-      try {
-        await this.drawForPrint()
+      const undo = [this.pauseUpdates()]
+      let canceled = false
+      let cancel
+      const cancelClick = new Promise(r => (cancel = () => r((canceled = true))))
+      let closeNotice = null
+      this.showPrintNotice = () => {
+        clearTimeout(noticeTimer)
+        closeNotice ??= Markloupe.notice(t('printPreparing'), [{ label: t('cancel'), fn: cancel }], { first: true })
+      }
+      const noticeTimer = setTimeout(this.showPrintNotice, 500) // 很快就準備好時不閃一下通知
+      const hideNotice = () => {
+        clearTimeout(noticeTimer)
+        closeNotice?.()
+      }
+      const prepare = async () => {
+        await this.drawInLight('print', () => canceled)
         await Markloupe.loadImages(this.article)
-        // 等待期間自動更新可能已重繪：目錄與標記在等待之後才加，緊接著開啟對話框；標題已被換掉時依 id 重新找
-        if (section && !section.isConnected) section = section.id ? document.getElementById(section.id) : null
+      }
+      try {
+        await Promise.race([prepare(), cancelClick])
+        hideNotice()
+        if (canceled) return
         if (toc) undo.push(this.addPrintToc())
         if (section) undo.push(this.markPrintSection(section))
-        window.print() // 對話框關閉後才返回；afterprint 會還原主題
+        window.print() // 對話框關閉後才返回
       } finally {
-        for (const fn of undo) fn()
-        this.setPrinting(false)
+        hideNotice()
+        for (const fn of undo.reverse()) fn()
+        this.dialogClosed() // 不是每次都會送出 afterprint
+        this.releaseLight('print')
         this.printBtn.disabled = false
       }
     }
 
-    /**
-     * 列印用的目錄，層級與側邊欄相同；回傳移除它的函式。
-     * 文件以唯一的最上層標題開頭時，那是文件標題：目錄放在它後面，也不列入目錄
-     */
     /** 列入列印目錄的標題；以唯一的最上層標題開頭時，那個標題（title）不列入 */
     printTocItems() {
       const items = this.toc.items.filter(it => it.level <= this.toc.depth)
@@ -1023,6 +1071,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       return { title, items: title ? items.slice(1) : items }
     }
 
+    /** 列印用的目錄，層級與側邊欄相同，放在文件標題之後；回傳移除它的函式 */
     addPrintToc() {
       const { title, items } = this.printTocItems()
       const minLevel = items.reduce((m, it) => Math.min(m, it.level), 6)
@@ -1041,19 +1090,29 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
     /**
      * 只印標題的那一節：標記要印的節點與通往標題的外層容器，其他內容由列印樣式隱藏；回傳還原的函式。
-     * 這一節引用了腳註時，文末的腳註區一併印出
+     * 文末的腳註只留這一節引用的
      */
     markPrintSection(heading) {
-      const keep = this.sectionNodes(heading)
-      if (keep.some(n => n.querySelector('.footnote-ref'))) keep.push(...this.article.querySelectorAll(':scope > :is(.footnotes-sep, .footnotes)'))
+      const keep = this.sectionNodes(heading).filter(n => !n.matches('.footnotes-sep, .footnotes'))
       const path = []
-      for (let e = heading.parentElement; e && e !== this.article; e = e.parentElement) path.push(e)
+      const addPath = node => {
+        for (let e = node.parentElement; e && e !== this.article; e = e.parentElement) path.push(e)
+      }
+      addPath(heading)
+      const notes = Markloupe.footnotesOf(this.article, keep)
+      if (notes.length) {
+        keep.push(...notes, ...this.article.querySelectorAll(':scope > .footnotes-sep'))
+        addPath(notes[0])
+      }
+      // 沒印出來的項目不參與編號：寫明原本的編號
+      for (const n of notes) n.value = [...n.parentElement.children].indexOf(n) + 1
       for (const n of keep) n.setAttribute('data-ml-print-keep', '')
       for (const n of path) n.setAttribute('data-ml-print-path', '')
       document.documentElement.classList.add('ml-print-section')
       return () => {
         for (const n of keep) n.removeAttribute('data-ml-print-keep')
         for (const n of path) n.removeAttribute('data-ml-print-path')
+        for (const n of notes) n.removeAttribute('value')
         document.documentElement.classList.remove('ml-print-section')
       }
     }
@@ -1086,6 +1145,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
     /* ---------- 原始文字 ---------- */
     toggleRaw() {
+      if (this.paused) return this.showPrintNotice() // 原始文字模式隱藏內文，會印成原始文字
       const root = document.documentElement
       const on = !root.classList.contains('ml-raw')
       // 切換後捲到畫面頂端的同一行；在頁首時留在頁首
@@ -1358,6 +1418,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     async toggleTask(line) {
       const box = this.article.querySelector(`input.ml-task-box[data-ml-line="${line}"]`)
       if (!box || this.taskBusy) return
+      if (this.paused) return this.showPrintNotice()
       if (!Markloupe.alive()) return this.onOrphaned()
       const from = box.dataset.mlState
       const to = from === 'x' ? ' ' : 'x'
@@ -1405,8 +1466,12 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
           Markloupe.toast(t('taskPermission', res.root), [{ label: t('goConfirm'), fn: openGrant }], 8000)
           break
         case 'conflict': {
-          let src = await Markloupe.fetchSource()
-          if (src) src = await settledSource(src)
+          let src
+          do {
+            await this.paused // 寫回期間按了列印：恢復後才讀，等待期間檔案可能又變了
+            src = await Markloupe.fetchSource()
+            if (src) src = await settledSource(src)
+          } while (this.paused)
           this.fullRead = true // 進行中的自動更新可能帶著較舊的內容回來：下一次讀完整內容
           if (src) {
             this.update(src)
@@ -1461,15 +1526,16 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       if (mode === 'off' || (mode === 'local' && location.protocol !== 'file:') || Markloupe.networkFile) return
       const tick = async () => {
         if (!Markloupe.alive()) return this.onOrphaned()
-        if (!document.hidden) {
+        if (!document.hidden && !this.paused) {
           const full = this.fullRead
           let src = await Markloupe.fetchSource({ ifChanged: !full })
           // 背景程式記住空內容後只回傳 UNCHANGED：仍在等空內容持續時，視為又讀到空的
           if (src === Markloupe.UNCHANGED) src = this.emptySince ? '' : this.raw
           else if (typeof src === 'string' && src !== this.raw && location.protocol === 'file:') src = await settledSource(src)
-          if (full && typeof src === 'string') this.fullRead = false
+          if (this.paused) src = null // 等待回應的期間按了列印
+          else if (full && typeof src === 'string') this.fullRead = false
           if (typeof src !== 'string') {
-            // 讀取失敗：維持目前畫面
+            // 讀取失敗或暫停更新：維持目前畫面
           } else if (src === '' && this.raw !== '') {
             // 編輯器先清空再寫入：空內容持續 2 秒才套用，期間保留目前畫面
             this.emptySince ||= Date.now()
