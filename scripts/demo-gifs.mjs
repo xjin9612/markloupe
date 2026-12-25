@@ -3,7 +3,7 @@
 //   連到已載入 Markloupe、開啟「允許存取檔案網址」的 Chrome（--remote-debugging-port），以 CDP 錄製畫面，再用 ffmpeg 轉成 GIF
 //   需要 ffmpeg；介面一律英文，中英 README 共用。會改動該 Chrome 的 Markloupe 設定並加入一個授權資料夾，請用專用的 profile
 import { createRequire } from 'node:module'
-import { mkdirSync, rmSync, writeFileSync, statSync } from 'node:fs'
+import { cpSync, mkdirSync, rmSync, writeFileSync, statSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { execFileSync } from 'node:child_process'
@@ -11,8 +11,8 @@ import { execFileSync } from 'node:child_process'
 const { chromium } = createRequire(import.meta.url)('playwright')
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const outDir = join(root, 'docs/screenshots')
-// 放在 repo 內（dist/ 不進版控）：Chrome 可能在 Windows 端執行，讀不到 WSL 的 /tmp
-const work = join(root, 'dist/gif-work')
+// Chrome 在 Windows、repo 在 WSL 時，以 DEMO_DIR 指定 /mnt/<磁碟>/ 底下的資料夾：擴充功能讀不到 WSL 路徑上的檔案
+const work = join(process.env.DEMO_DIR || join(root, 'dist'), 'gif-work')
 rmSync(work, { recursive: true, force: true })
 // 勾選寫回的檔案放在 work/ 下：網址路徑中的 work/ 對應 OPFS 裡同名的已授權資料夾（與 e2e 相同的模擬方式）
 const taskDir = join(work, 'work')
@@ -37,6 +37,8 @@ const NOTES = `# Meeting notes
 `
 writeFileSync(join(taskDir, 'tasks.md'), TASKS)
 writeFileSync(join(work, 'notes.md'), NOTES)
+const demo = join(work, 'demo.md')
+cpSync(join(root, 'docs/demo.md'), demo)
 
 /** 錄影看不到滑鼠：畫一個跟著滑鼠移動的游標，按下時出現圓圈；並隱藏模擬視窗尺寸時多出的橫向捲軸 */
 function installCursor() {
@@ -183,7 +185,7 @@ const scenes = {
   // 表格：排序、篩選、拖拉欄寬
   async tables() {
     await sw.evaluate(() => Markloupe.saveSettings({ textWidth: 0, tocHidden: true }))
-    const { page, rec } = await open(fileUrl(join(root, 'docs/demo.md')))
+    const { page, rec } = await open(fileUrl(demo))
     await page.locator('#services').evaluate(h => scrollTo({ top: h.getBoundingClientRect().top + scrollY - 50, behavior: 'smooth' }))
     await page.waitForTimeout(900)
     const table = page.locator('.ml-table').first()
@@ -262,7 +264,7 @@ const scenes = {
 
   // 側邊欄：目錄跳轉、摺疊、檔案分頁
   async sidebar() {
-    const { page, rec } = await open(fileUrl(join(root, 'docs/demo.md')))
+    const { page, rec } = await open(fileUrl(demo))
     await clickOn(page, page.locator('.ml-toc-list a', { hasText: 'Capacity' }))
     await page.waitForTimeout(700)
     await clickOn(page, page.locator('.ml-toc-list a', { hasText: 'Risks' }))

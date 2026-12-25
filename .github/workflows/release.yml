@@ -18,7 +18,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 22
+          node-version-file: .node-version
       - run: node scripts/release.mjs check "$GITHUB_REF_NAME"
 
   test:
@@ -38,7 +38,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 22
+          node-version-file: .node-version
 
       - name: 取出 Release 說明
         run: node scripts/release.mjs notes "$GITHUB_REF_NAME" "$RUNNER_TEMP/notes.md"

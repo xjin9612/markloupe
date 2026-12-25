@@ -13,9 +13,10 @@ import { mkdtempSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { localRoot } from './local-root.mjs'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
-const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+const root = localRoot(join(dirname(fileURLToPath(import.meta.url)), '..'))
 
 const mdIn = dir => readdirSync(join(root, dir)).filter(f => f.endsWith('.md')).map(f => `${dir}/${f}`)
 const DOCS = [

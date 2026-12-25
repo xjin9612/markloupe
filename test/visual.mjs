@@ -8,10 +8,12 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { localRoot } from '../scripts/local-root.mjs'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+const docRoot = localRoot(root)
 const baseDir = join(root, 'test/visual', process.platform)
 const outDir = join(process.env.SHOT_DIR || tmpdir(), 'ml-visual')
 const update = process.argv.includes('--update')
@@ -22,14 +24,14 @@ const RATIO = Number(process.env.VISUAL_TOLERANCE || 0.001)
 mkdirSync(baseDir, { recursive: true })
 mkdirSync(outDir, { recursive: true })
 
-const doc = name => pathToFileURL(join(root, name)).href
+const doc = name => pathToFileURL(join(docRoot, name)).href
 // 截圖前統一：關閉轉場與游標閃爍、隱藏會隨發布改變的版本號
 const FREEZE = '*, *::before, *::after { transition: none !important; animation: none !important; caret-color: transparent !important; } #version { visibility: hidden; }'
 
 const ctx = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'ml-visual-')), {
   headless: true,
   channel: 'chromium',
-  args: [`--disable-extensions-except=${root}`, `--load-extension=${root}`, '--disable-extensions-file-access-check', '--lang=zh-TW'],
+  args: [`--disable-extensions-except=${docRoot}`, `--load-extension=${docRoot}`, '--disable-extensions-file-access-check', '--lang=zh-TW'],
   viewport: { width: 1280, height: 800 },
   deviceScaleFactor: 1,
 })
