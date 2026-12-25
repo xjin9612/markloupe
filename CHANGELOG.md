@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 - Allow Markloupe on one website at a time: open a `.md` file on the site, click the Markloupe icon and allow that site. The page reloads in Markloupe, and the popup lists the sites you allowed so you can remove them. Allowing all websites is still an option
+- **Skip to content** appears when you press Tab on a page, so keyboard users can move past the sidebar and toolbar
+- **Single-key shortcuts** (popup → **Reading**) turns off keys such as `t`, `r` and `d`, for example when another extension uses them
 - **Clear reading positions** (popup → **Reading**)
 
 ### Changed

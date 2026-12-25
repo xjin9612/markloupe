@@ -3,7 +3,7 @@
 var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
 ;(() => {
-  const { h, t } = Markloupe
+  const { h, t, keyTitle } = Markloupe
   Markloupe.THEME_LABELS = { auto: ['auto', 'themeAuto'], light: ['sun', 'themeLight'], dark: ['moon', 'themeDark'] } // 主題 → [圖示, 語系鍵]
 
   /**
@@ -38,20 +38,20 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       return b
     }
     const tools = {
-      toc: btn('toc', 'menu', '', t('toolTocTitle'), on.toc),
+      toc: btn('toc', 'menu', '', keyTitle('toolTocTitle'), on.toc),
       // 寬度與主題：按下展開選項清單（目前的值打勾）；快捷鍵 w／d 仍依序切換
-      width: menuBtn('width', 'width', '', t('toolWidthTitle')),
-      theme: menuBtn('theme', 'auto', '', t('toolThemeTitle')),
-      font: menuBtn('font', 'text-size', '', t('toolFontSizeTitle')),
+      width: menuBtn('width', 'width', '', keyTitle('toolWidthTitle')),
+      theme: menuBtn('theme', 'auto', '', keyTitle('toolThemeTitle')),
+      font: menuBtn('font', 'text-size', '', keyTitle('toolFontSizeTitle')),
       copy: menuBtn('copy', 'copy', t('toolCopyMd'), t('toolCopyMdTitle')),
       export: menuBtn('export', 'download', t('toolExport'), t('toolExportTitle')),
       print: menuBtn('print', 'print', t('toolPrint'), t('toolPrintTitle')),
-      raw: btn('raw', 'code', t('toolRaw'), t('toolRawTitle'), on.raw),
+      raw: btn('raw', 'code', t('toolRaw'), keyTitle('toolRawTitle'), on.raw),
       edit: btn('edit', 'edit', t('toolEdit'), t('toolEditTitle'), on.edit),
       top: btn('top', 'arrow-up', t('toolTop'), t('toolTopTitle'), on.top),
       changes: btn('changes', 'arrow-down', '', '', on.changes),
-      fold: btn('fold', 'fold-all', t('toolFoldAll'), t('toolFoldAllTitle'), on.fold),
-      unfold: btn('unfold', 'unfold-all', t('toolUnfoldAll'), t('toolUnfoldAllTitle'), on.unfold),
+      fold: btn('fold', 'fold-all', t('toolFoldAll'), keyTitle('toolFoldAllTitle'), on.fold),
+      unfold: btn('unfold', 'unfold-all', t('toolUnfoldAll'), keyTitle('toolUnfoldAllTitle'), on.unfold),
     }
     tools.toc.setAttribute('aria-label', t('toggleSidebar'))
     tools.changes.hidden = true

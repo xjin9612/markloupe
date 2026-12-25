@@ -684,6 +684,9 @@
   "optLinkCheck": {
     "message": "標出指向不存在本機檔案的連結"
   },
+  "optSingleKeys": {
+    "message": "單鍵快捷鍵（t、r、/ 等）"
+  },
   "linkBroken": {
     "message": "找不到這個檔案"
   },
@@ -915,6 +918,9 @@
   "focusOn": {
     "message": "專注模式：已隱藏工具列與側邊欄，按 f 或右上角的按鈕離開"
   },
+  "focusOnButton": {
+    "message": "專注模式：已隱藏工具列與側邊欄，按右上角的按鈕離開"
+  },
   "focusOff": {
     "message": "已離開專注模式"
   },
@@ -956,6 +962,9 @@
   },
   "toggleSidebar": {
     "message": "顯示／收合側邊欄"
+  },
+  "skipToContent": {
+    "message": "跳到內容"
   },
   "filesUpLabel": {
     "message": "上一層資料夾"

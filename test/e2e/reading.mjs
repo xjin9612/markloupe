@@ -362,6 +362,69 @@ await run(async () => {
     assert.equal(await page.evaluate(() => document.activeElement.classList.contains('ml-side-icon')), true, '按關閉後也是')
     await page.locator('.ml-body').click({ position: { x: 5, y: 5 } })
   })
+  await check('跳到內容：第一次 Tab 出現，按下後焦點移到畫面頂端的段落，不捲動；專注模式不需要', async () => {
+    const file = join(work, 'skip.md')
+    writeFileSync(file, `# 標題\n\n${Array.from({ length: 80 }, (_, i) => `第 ${i} 段 [連結${i}](https://example.com/${i})\n\n`).join('')}`)
+    const sp = await openDoc(pathToFileURL(file).href)
+    try {
+      const skip = sp.locator('.ml-skip')
+      const shown = () => skip.evaluate(el => getComputedStyle(el).opacity === '1')
+      assert.equal(await shown(), false)
+      await sp.keyboard.press('Tab')
+      assert.equal(await sp.evaluate(() => document.activeElement.className.includes('ml-skip')), true)
+      assert.equal(await shown(), true)
+      await sp.keyboard.press('Enter')
+      assert.equal(await sp.evaluate(() => document.activeElement.tagName), 'H1')
+      // 捲到中間：從畫面頂端那一段接著走
+      await sp.evaluate(() => scrollTo(0, 1500))
+      await sp.waitForTimeout(100)
+      const y = await sp.evaluate(() => scrollY)
+      await skip.focus()
+      await sp.keyboard.press('Enter')
+      const [top, first] = await sp.evaluate(() => [scrollY, document.activeElement.textContent])
+      assert.equal(top, y, '不捲動')
+      await sp.keyboard.press('Tab')
+      const [text, tabindex] = await sp.evaluate(() => [document.activeElement.textContent, document.querySelectorAll('.markdown-body > [tabindex]').length])
+      assert.match(text, /^連結\d+$/)
+      assert.ok(first.includes(text), `${first} → ${text}`)
+      assert.equal(tabindex, 0, '離開後不留 tabindex')
+      await sp.evaluate(() => document.activeElement.blur())
+      await sp.keyboard.press('r')
+      await skip.focus()
+      await sp.keyboard.press('Enter')
+      assert.equal(await sp.evaluate(() => document.activeElement.className), 'ml-source-view', '原始文字')
+      await sp.keyboard.press('r')
+      await sp.keyboard.press('f')
+      assert.equal(await skip.isVisible(), false)
+    } finally {
+      await sp.close()
+    }
+  })
+  await check('單鍵快捷鍵可以關閉：按鍵不作用，按鈕提示不再註明按鍵；Esc、Tab 與瀏覽器快捷鍵照常', async () => {
+    await sw.evaluate(() => Markloupe.saveSettings({ singleKeys: false }))
+    const kp = await openDoc(`http://127.0.0.1:${port}/docs/single-keys.md`) // 測試的擴充功能查得到網頁分頁的網址
+    try {
+      const state = () => kp.evaluate(() => [document.documentElement.className, document.activeElement.tagName, getComputedStyle(document.documentElement).fontSize, document.querySelector('.markdown-body').style.cssText])
+      const before = await state()
+      for (const key of ['t', 'r', 'w', 'd', '[', ']', 'f', 'n', 'p', '+', '-', '0', '/']) await kp.keyboard.press(key)
+      assert.deepEqual(await state(), before)
+      assert.equal((await sw.evaluate(() => Markloupe.loadSettings())).theme, 'auto')
+      const titles = await kp.$$eval('#ml-root :is(.ml-tool, .ml-focus-exit)[title]', els => els.map(el => el.title))
+      assert.deepEqual(titles.filter(s => /（(?:[a-z/[\]] ?|.*鍵)/.test(s)), [])
+      assert.ok(titles.includes('全部摺疊') && titles.includes('文字寬度') && titles.includes('離開專注模式'), titles.join('|'))
+      await sw.evaluate(async url => onCommand('toggle-raw', (await chrome.tabs.query({ url }))[0]), kp.url())
+      await kp.waitForFunction(() => document.documentElement.classList.contains('ml-raw'))
+      await kp.setViewportSize({ width: 420, height: 800 })
+      await sw.evaluate(async url => onCommand('toggle-raw', (await chrome.tabs.query({ url }))[0]), kp.url())
+      await kp.waitForFunction(() => !document.documentElement.classList.contains('ml-raw'))
+      await kp.click('.ml-tool-toc')
+      await kp.keyboard.press('Escape')
+      assert.equal(await kp.evaluate(() => document.documentElement.classList.contains('ml-toc-open')), false, 'Esc 照常')
+    } finally {
+      await kp.close()
+      await sw.evaluate(() => Markloupe.saveSettings({ singleKeys: true }))
+    }
+  })
   await check('任務勾選框以任務文字命名，不含下層清單，操作提示作為說明', async () => {
     const file = join(work, 'task-names.md')
     writeFileSync(file, '# 任務\n\n- [ ] 買 **蘋果**\n  - [ ] 切片\n\n1. [x] 鬆散\n\n   補充說明\n')
@@ -560,6 +623,33 @@ await run(async () => {
       await activeIs('Release Plan — v2.4')
     } catch (e) {
       throw new Error(`${e.message.split('\n')[0]}；目前標示：${await active().catch(() => '無')}`)
+    } finally {
+      await tp.close()
+    }
+  })
+  await check('目錄很長時，目前章節一直在清單的可見範圍內；頁面不跟著捲動，Tab 的起點不移到目錄', async () => {
+    const file = join(work, 'long-toc.md')
+    writeFileSync(file, `# 長目錄\n\n${Array.from({ length: 80 }, (_, i) => `## 節 ${i}\n\n${'內文。\n\n'.repeat(8)}`).join('')}`)
+    const tp = await openDoc(pathToFileURL(file).href)
+    try {
+      const state = () =>
+        tp.evaluate(() => {
+          const box = document.querySelector('.ml-toc-nav').getBoundingClientRect()
+          const li = document.querySelector('.ml-toc-list li.active')
+          const r = li.getBoundingClientRect()
+          return { text: li.textContent, seen: r.top >= box.top - 1 && r.bottom <= box.bottom + 1 }
+        })
+      for (const n of [60, 79, 5]) {
+        await tp.evaluate(n => scrollTo(0, scrollY + document.querySelectorAll('.markdown-body h2')[n].getBoundingClientRect().top - 60), n)
+        const y = await tp.evaluate(() => scrollY)
+        await tp.waitForFunction(n => [...document.querySelectorAll('.ml-toc-list li')].findIndex(li => li.classList.contains('active')) >= Math.min(n, 70), n)
+        await tp.waitForTimeout(100)
+        const { text, seen } = await state()
+        assert.ok(seen, `捲到第 ${n} 節：${text}`)
+        assert.equal(await tp.evaluate(() => scrollY), y)
+      }
+      await tp.keyboard.press('Tab')
+      assert.equal(await tp.evaluate(() => !!document.activeElement.closest('.ml-toc')), false)
     } finally {
       await tp.close()
     }
