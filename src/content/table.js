@@ -4,7 +4,24 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
 ;(() => {
   const { h, t } = Markloupe
-  const collator = new Intl.Collator('zh-Hant', { numeric: true, sensitivity: 'base' })
+
+  const collators = new Map()
+  /** 依文件語言比較文字，沒有寫語言時依介面語言 */
+  function collatorFor(el) {
+    const lang = el.closest('[lang]')?.lang || Markloupe.uiLanguage()
+    if (!collators.has(lang)) {
+      const opts = { numeric: true, sensitivity: 'base' }
+      let collator
+      try {
+        collator = new Intl.Collator(lang, opts)
+      } catch {
+        // 文件寫的語言代碼不合法
+        collator = new Intl.Collator(Markloupe.uiLanguage() || undefined, opts)
+      }
+      collators.set(lang, collator)
+    }
+    return collators.get(lang)
+  }
 
   /* ---------- 排序值解析 ---------- */
   // 只換算明確的容量單位；單一字母（k、m…）可能是分鐘、公尺，不換算
@@ -22,34 +39,80 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     return Number.isFinite(n) ? n : null
   }
 
+  // 時間長度換算成秒；m 可能是公尺，另外處理
+  const TIME_UNIT = {}
+  for (const [sec, names] of [
+    [1e-9, 'ns'],
+    [1e-6, 'us µs μs'],
+    [1e-3, 'ms msec msecs 毫秒'],
+    [1, 's sec secs second seconds 秒 秒鐘 秒钟'],
+    [60, 'min mins minute minutes 分 分鐘 分钟'],
+    [3600, 'h hr hrs hour hours 時 时 小時 小时'],
+    [86400, 'd day days 天 日'],
+  ]) for (const n of names.split(' ')) TIME_UNIT[n] = sec
+  const DURATION_RE = /^[-+]?(?:\d[\d,]*(?:\.\d+)?\s*[a-zµμ\u4e00-\u9fff]+\s*)+$/i
+  const DURATION_PART = /(\d[\d,]*(?:\.\d+)?)\s*([a-zµμ\u4e00-\u9fff]+)/gi
+
+  /** 整欄都是時間長度（90 s、5 min、1h 30m）時回傳各值的秒數，否則回傳 null */
+  function parseDurations(values) {
+    let sure = false // 出現過 m 以外的時間單位，m 才當成分鐘
+    let minutes = false
+    const out = []
+    for (const v of values) {
+      if (!DURATION_RE.test(v)) return null
+      let sum = 0
+      for (const [, n, name] of v.matchAll(DURATION_PART)) {
+        const unit = name.toLowerCase()
+        if (unit === 'm') minutes = true
+        else if (Object.hasOwn(TIME_UNIT, unit)) sure = true
+        else return null
+        sum += parseFloat(n.replaceAll(',', '')) * (unit === 'm' ? 60 : TIME_UNIT[unit])
+      }
+      out.push(v.startsWith('-') ? -sum : sum)
+    }
+    return sure || !minutes ? out : null
+  }
+
   const NEGATIVE_NUMBER = /^-(?:\d[\d,]*(?:\.\d+)?|\.\d+)%?$/
 
-  const DATE_RE = /^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}(?:[ T]\d{1,2}:\d{2}(?::\d{2})?)?/
+  const DATE_RE = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2})(\.\d+)?)?\s*(?:(Z)|([-+])(\d{2}):?(\d{2}))?)?$/i
+  /** 自行取出各欄位：Date.parse 把只有日期的當成 UTC、有時間的當成當地時間，混在同一欄會排錯。沒寫時區的一律當成 UTC */
   function parseDate(s) {
-    if (!DATE_RE.test(s)) return null
-    const t = Date.parse(s.replace(/[/.]/g, '-').replace(' ', 'T'))
-    return Number.isNaN(t) ? null : t
+    const m = DATE_RE.exec(s)
+    if (!m) return null
+    const [y, mo, d, h, mi, sec] = m.slice(1, 7).map(v => Number(v || 0))
+    const day = new Date(Date.UTC(y, mo - 1, d))
+    if (day.getUTCMonth() !== mo - 1 || day.getUTCDate() !== d || h > 24 || mi > 59 || sec > 60) return null
+    const offset = m[9] ? (m[9] === '-' ? -1 : 1) * (Number(m[10]) * 60 + Number(m[11])) : 0
+    return day.getTime() + ((h * 60 + mi - offset) * 60 + sec + Number(m[7] || 0)) * 1000
   }
+
+  // 表示沒有資料的寫法，視為空值
+  const BLANK_RE = /^(?:[-–—―－]+|n\/a)?$/i
 
   function cellText(row, i) {
     const c = row.cells[i]
     return c ? c.textContent.trim() : ''
   }
 
-  /** 依欄位內容決定比較方式：全為數字 → 數字；全為日期 → 日期；否則文字 */
-  function makeComparator(rows, col) {
-    const values = rows.map(r => cellText(r, col))
-    const nonEmpty = values.filter(v => v !== '')
-    let key = v => v
-    let cmp = (a, b) => collator.compare(a, b)
-    if (nonEmpty.length && nonEmpty.every(v => parseNumber(v) !== null)) {
-      key = parseNumber
-      cmp = (a, b) => a - b
-    } else if (nonEmpty.length && nonEmpty.every(v => parseDate(v) !== null)) {
-      key = parseDate
-      cmp = (a, b) => a - b
+  /** 各值依欄位內容轉成可比較的鍵：全為時間長度 → 秒數；全為數字 → 數字；全為日期 → 時間戳；否則文字 */
+  function sortKeys(values) {
+    const durations = parseDurations(values)
+    if (durations) return durations
+    for (const parse of [parseNumber, parseDate]) {
+      const keys = values.map(parse)
+      if (keys.every(k => k !== null)) return keys
     }
-    const keys = new Map(rows.map((r, idx) => [r, values[idx] === '' ? null : key(values[idx])]))
+    return values
+  }
+
+  function makeComparator(rows, col) {
+    const filled = rows.map(r => [r, cellText(r, col)]).filter(([, v]) => !BLANK_RE.test(v))
+    const sorted = sortKeys(filled.map(([, v]) => v))
+    const keys = new Map(rows.map(r => [r, null]))
+    filled.forEach(([r], i) => keys.set(r, sorted[i]))
+    const collator = collatorFor(rows[0])
+    const cmp = (a, b) => (typeof a === 'number' ? a - b : collator.compare(a, b))
     return dir => (a, b) => {
       const ka = keys.get(a)
       const kb = keys.get(b)
@@ -70,6 +133,26 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
   function bodyRows(table, head) {
     return Array.from(table.tBodies).flatMap(tb => Array.from(tb.rows)).filter(r => r !== head)
   }
+
+  /*
+   * 表格的邊緣陰影與工具列位置：所有表格一起先讀再寫，每個畫面最多排版兩次。
+   * 逐張交錯讀寫會各自強制整頁排版，表格多的文件開檔要好幾秒
+   */
+  const edgeQueue = new Set()
+  const flushEdges = Markloupe.rafThrottle(() => {
+    const tables = [...edgeQueue]
+    edgeQueue.clear()
+    const sizes = tables.map(({ wrap, scroller: s }) => ({ max: s.scrollWidth - s.clientWidth, left: s.scrollLeft, width: wrap.clientWidth }))
+    tables.forEach(({ view, bar }, i) => {
+      const { max, left, width } = sizes[i]
+      view.classList.toggle('ml-more-left', left > 1)
+      view.classList.toggle('ml-more-right', left < max - 1)
+      bar.style.maxWidth = `${width}px` // 最寬到表格所在的欄寬
+    })
+    const over = tables.map(({ inner, bar }) => bar.offsetWidth > inner.offsetWidth)
+    // 工具列比表格寬時改成對齊表格左緣，往右延伸，才不會超出文字欄左側
+    tables.forEach(({ inner }, i) => inner.classList.toggle('ml-bar-start', over[i]))
+  })
 
   const FILTER_MIN_ROWS = 5 // 列數達此數量才顯示篩選框
 
@@ -139,14 +222,11 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     wrap.append(inner)
 
     // 橫向捲動時，還有內容的一側顯示陰影；欄寬拖拉與視窗縮放都會改變可捲動的範圍
-    const edges = Markloupe.rafThrottle(() => {
-      const max = scroller.scrollWidth - scroller.clientWidth
-      view.classList.toggle('ml-more-left', scroller.scrollLeft > 1)
-      view.classList.toggle('ml-more-right', scroller.scrollLeft < max - 1)
-      // 工具列比表格寬時改成對齊表格左緣，往右延伸，才不會超出文字欄左側；最寬到 wrap（表格所在的欄寬）
-      bar.style.maxWidth = `${wrap.clientWidth}px`
-      inner.classList.toggle('ml-bar-start', bar.offsetWidth > inner.offsetWidth)
-    })
+    const parts = { wrap, inner, view, scroller, bar }
+    const edges = () => {
+      edgeQueue.add(parts)
+      flushEdges()
+    }
     scroller.addEventListener('scroll', edges, { passive: true })
     const ro = new ResizeObserver(edges)
     ro.observe(wrap)
@@ -253,7 +333,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       })
       for (const [tb, rows] of original) {
         const list = rows.filter(r => r !== head)
-        const ordered = sortDir && sortCol >= 0 ? list.slice().sort(makeComparator(list, sortCol)(sortDir)) : list
+        const ordered = sortDir && sortCol >= 0 && list.length ? list.slice().sort(makeComparator(list, sortCol)(sortDir)) : list
         tb.append(...ordered)
       }
     }

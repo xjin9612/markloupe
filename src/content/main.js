@@ -314,6 +314,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
      * @param {boolean} [announce] 由快捷鍵觸發：寬度與主題切換後以提示顯示切到哪一個（按鍵時看不到選單）
      */
     runCommand(name, announce = false) {
+      if (Markloupe.currentFullscreen()) return // 全螢幕鎖住頁面捲動，切換後的畫面會捲不動
       switch (name) {
         case 'toggle-toc':
           return this.toggleToc()

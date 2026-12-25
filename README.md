@@ -49,7 +49,7 @@ To upgrade, replace the folder with the new release. Then click the reload icon 
 ### Tables you can work with
 
 - Drag column edges to resize.
-- Click a header to sort. Numbers, sizes such as `4.2KB`, dates and Chinese text sort correctly.
+- Click a header to sort. Numbers, sizes such as `4.2KB`, durations such as `90 s` and `5 min`, dates and Chinese text sort correctly.
 - Filter rows as you type, or view a table fullscreen.
 - Copy a table and paste it into Excel or Google Sheets.
 
