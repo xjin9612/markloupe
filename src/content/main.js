@@ -3,7 +3,7 @@
 var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
 ;(() => {
-  const { h, t, setTool } = Markloupe
+  const { h, t, keyTitle, setTool } = Markloupe
   const CONTENT_TYPES = ['text/plain', 'text/markdown', 'text/x-markdown']
   const VIEW_KEY = 'markloupe:view' // 分頁狀態，存在 sessionStorage
   const NARROW = 900
@@ -65,6 +65,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
      */
     constructor(settings, pre, raw, rawError, rawDigest = null) {
       this.settings = settings
+      Markloupe.singleKeys = settings.singleKeys
       this.pre = pre
       this.raw = raw
       this.rawError = rawError
@@ -130,9 +131,11 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.main = h('main', { class: 'ml-main' }, [this.tools.el, this.article, this.pre, this.rawView])
       this.backdrop = h('div', { class: 'ml-backdrop', on: { click: () => this.setTocOpen(false) } })
       // 專注模式藏起工具列，只用滑鼠的人從這個按鈕離開
-      const focusExit = h('button', { class: 'ml-tool ml-focus-exit', title: t('focusExitTitle'), on: { click: () => this.toggleFocus(false) } })
+      const focusExit = h('button', { class: 'ml-tool ml-focus-exit', title: keyTitle('focusExitTitle'), on: { click: () => this.toggleFocus(false) } })
       setTool(focusExit, 'close', t('focusExit'))
-      this.appRoot = h('div', { id: 'ml-root' }, [this.progress, this.toc.el, this.backdrop, this.main, focusExit])
+      // 平常看不到，按 Tab 移到時才出現：鍵盤使用者不必逐一經過側邊欄與工具列
+      const skip = h('button', { class: 'ml-btn ml-skip', text: t('skipToContent'), on: { click: () => this.focusContent() } })
+      this.appRoot = h('div', { id: 'ml-root' }, [skip, this.progress, this.toc.el, this.backdrop, this.main, focusExit])
       document.body.append(this.appRoot)
 
       Markloupe.bindFoldSearch(this.article)
@@ -289,7 +292,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       const on = force ?? !this.view.focus
       if (on) this.setTocOpen(false) // 專注模式與原始文字模式會隱藏側邊欄
       this.setView({ focus: on })
-      Markloupe.toast(t(on ? 'focusOn' : 'focusOff'), [], on ? 4000 : 1500)
+      Markloupe.toast(t(on ? (this.settings.singleKeys ? 'focusOn' : 'focusOnButton') : 'focusOff'), [], on ? 4000 : 1500)
     }
 
     /** 跳到下一個或上一個看得到的標題；被摺疊的略過，原始文字模式不動作 */
@@ -336,6 +339,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       // 抽屜蓋在內文上：Tab 留在抽屜裡
       if (e.key === 'Tab' && this.isNarrow() && document.documentElement.classList.contains('ml-toc-open') && this.toc.el.checkVisibility()) return Markloupe.trapTab(e, this.toc.el)
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
+      if (!this.settings.singleKeys) return
       if (e.key === '/') {
         e.preventDefault()
         return this.toc.openSearch()
@@ -991,6 +995,16 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       if (!open && this.toc.el.contains(document.activeElement)) this.tools.toc.focus({ preventScroll: true })
       this.syncTocInert()
       if (open && focus) this.toc.focusCurrent()
+    }
+
+    /** 焦點移到畫面頂端的那一段，接著按 Tab 從那裡往下走；畫面不捲動 */
+    focusContent() {
+      const raw = document.documentElement.classList.contains('ml-raw')
+      const top = this.viewTop()
+      const el = raw ? this.rawView : [...this.article.children].find(c => c.checkVisibility() && c.getBoundingClientRect().bottom > top) || this.article
+      el.tabIndex = -1
+      el.addEventListener('blur', () => el.removeAttribute('tabindex'), { once: true })
+      el.focus({ preventScroll: true })
     }
 
     /** 收起的抽屜只是移出畫面：設為 inert，Tab 與螢幕閱讀器才不會進到裡面 */

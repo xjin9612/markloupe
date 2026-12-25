@@ -162,6 +162,10 @@ On a reading page (ignored while typing in a text box):
 | `+` (or `=`) / `-` / `0` | Larger / smaller / reset font size (all tabs) |
 | `r` | Raw source / back to reading (current tab) |
 
+To turn these keys off, for example because another extension uses them, clear **Single-key shortcuts** in the popup → **Reading**. `Esc` and the shortcuts below keep working.
+
+Press `Tab` once on a freshly opened page to reach **Skip to content**, which moves keyboard focus past the sidebar and toolbar.
+
 Browser-wide, changeable at `chrome://extensions/shortcuts`:
 
 | Key | Action |

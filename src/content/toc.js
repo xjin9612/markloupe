@@ -3,7 +3,7 @@
 var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
 ;(() => {
-  const { h, t, icon } = Markloupe
+  const { h, t, icon, keyTitle } = Markloupe
 
   Markloupe.Toc = class {
     constructor(app) {
@@ -18,7 +18,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       // 標題列：選單 ｜ 目錄 檔案 最近 ｜ 搜尋；搜尋時分頁標籤換成搜尋框
       const menu = h(
         'button',
-        { class: 'ml-tool ml-side-menu', title: t('toolTocTitle'), attrs: { 'aria-label': t('toggleSidebar') }, on: { click: () => this.app.toggleToc() } },
+        { class: 'ml-tool ml-side-menu', title: keyTitle('toolTocTitle'), attrs: { 'aria-label': t('toggleSidebar') }, on: { click: () => this.app.toggleToc() } },
         [icon('menu')],
       )
       this.tabToc = h('button', { class: 'ml-side-tab', text: t('tabToc'), on: { click: () => this.setTab('toc') } })
@@ -28,13 +28,13 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.tabs = h('div', { class: 'ml-side-tabs' }, [this.tabToc, this.tabFiles, this.tabRecent])
       this.searchBtn = h(
         'button',
-        { class: 'ml-tool ml-side-icon', title: t('searchTitle'), attrs: { 'aria-label': t('searchTitle') }, on: { click: () => this.openSearch() } },
+        { class: 'ml-tool ml-side-icon', title: keyTitle('searchTitle'), attrs: { 'aria-label': keyTitle('searchTitle') }, on: { click: () => this.openSearch() } },
         [icon('search')],
       )
       this.search = h('input', {
         class: 'ml-toc-search',
         type: 'search',
-        attrs: { 'aria-label': t('searchTitle') },
+        attrs: { 'aria-label': keyTitle('searchTitle') },
         on: {
           input: () => this.applyQuery(),
           keydown: e => {
@@ -297,7 +297,15 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       if (!cur) return
       cur.li.classList.add('active')
       // 滑鼠在目錄上時不要自動捲動目錄，避免干擾操作
-      if (!this.hovering && !cur.li.hidden) cur.li.scrollIntoView({ block: 'nearest' })
+      if (!this.hovering && !cur.li.hidden) this.reveal(cur.li)
+    }
+
+    /** 把項目捲進清單的可見範圍。不用 scrollIntoView()：Chrome 150 會連 Tab 的起點一起移到那裡 */
+    reveal(li) {
+      const nav = this.tocNav
+      const [box, r] = [nav.getBoundingClientRect(), li.getBoundingClientRect()]
+      if (r.top < box.top) nav.scrollTop += r.top - box.top
+      else if (r.bottom > box.bottom) nav.scrollTop += r.bottom - box.bottom
     }
 
     bindResize() {
