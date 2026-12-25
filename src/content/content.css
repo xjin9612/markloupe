@@ -72,7 +72,7 @@ html.markloupe [hidden]:not([hidden="until-found"]) { display: none !important; 
 
 /* ---------- 鍵盤焦點：所有可操作元素統一外框（只在鍵盤操作時出現） ---------- */
 html.markloupe #ml-root :focus-visible,
-html.markloupe .ml-toast :focus-visible,
+html.markloupe :is(.ml-toast, .ml-notice) :focus-visible,
 html.markloupe .ml-menu :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
@@ -1027,6 +1027,41 @@ html.markloupe .ml-toast.show {
   pointer-events: auto;
   transition: opacity var(--ml-dur) var(--ml-ease), transform var(--ml-dur) var(--ml-ease);
 }
+/* 長路徑可在任意字元換行；放不下時按鈕排到下一列 */
+html.markloupe .ml-toast { flex-wrap: wrap; box-sizing: border-box; }
+html.markloupe :is(.ml-toast, .ml-notice) > span { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+/* 需要處理或等待的通知（util.js 的 notice）：在工具列下方逐則排列，與底部的短暫提示分開；視窗放不下時捲動 */
+html.markloupe .ml-notices {
+  position: fixed;
+  inset: 48px 0 auto;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 656px;
+  max-height: calc(100% - 48px);
+  margin-inline: auto;
+  overflow-y: auto;
+}
+html.markloupe .ml-notices:not(:empty) { padding: 0 8px 16px; } /* 捲動的容器會裁掉陰影 */
+html.markloupe .ml-notice {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--fg);
+  color: var(--bg);
+  font: 13px/1.4 var(--ml-font);
+  box-shadow: var(--shadow);
+}
 html.markloupe .ml-toast-btn {
   padding: 2px 8px;
   border: 1px solid currentColor;
@@ -1038,7 +1073,7 @@ html.markloupe .ml-toast-btn {
   cursor: pointer;
   white-space: nowrap;
 }
-@media print { html.markloupe .ml-toast { display: none !important; } }
+@media print { html.markloupe :is(.ml-toast, .ml-notices) { display: none !important; } }
 
 /* Mermaid 圖表 */
 html.markloupe .markdown-body .ml-mermaid .ml-mermaid-view {

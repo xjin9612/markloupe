@@ -4829,7 +4829,8 @@ try {
         try {
           let dir = await navigator.storage.getDirectory()
           for (const n of self.mockPageDir) dir = await dir.getDirectoryHandle(n)
-          return new Response(await (await dir.getFileHandle(decodeURIComponent(u.slice(prefix.length)))).getFile())
+          const file = await (await dir.getFileHandle(decodeURIComponent(u.slice(prefix.length)))).getFile()
+          return new Response(file, { headers: { 'last-modified': new Date(file.lastModified).toUTCString() } })
         } catch {
           // OPFS 沒有這個檔案：讀實體檔
         }
@@ -4880,6 +4881,16 @@ try {
         await w.write(text + x)
         await w.close()
       }, [name, extra])
+    },
+    /** 同時寫入 OPFS 與實體檔 */
+    async write(name, text) {
+      await sw.evaluate(async ([n, x]) => {
+        const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('work')
+        const w = await (await dir.getFileHandle(n, { create: true })).createWritable()
+        await w.write(x)
+        await w.close()
+      }, [name, text])
+      writeFileSync(join(taskDir, name), text)
     },
   }
   await opfs.setup()
@@ -4958,14 +4969,321 @@ try {
         return orig(s)
       }
       const res = await toggleTask({ line, from: 'x', to: ' ', hash }, { url: u })
-      return { status: res.status, conflictText: res.text, file: await (await fh.getFile()).text(), text }
+      return { status: res.status, file: await (await fh.getFile()).text(), text }
     }, url)
     assert.equal(r.status, 'conflict')
     assert.equal(r.file, r.text + '- [ ] 剛存檔的項目\n', '保留編輯器存的內容')
-    assert.equal(r.conflictText, r.file)
     await opfs.mirror()
     await tp.reload()
     await tp.waitForSelector('.ml-task-box')
+  })
+  await check('勾選寫回：寫入途中檔案被其他程式存檔時放棄寫入，保留那次存檔', async () => {
+    const url = pathToFileURL(join(taskDir, 'tasks.md')).href
+    const r = await sw.evaluate(async u => {
+      const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('work')
+      const fh = await dir.getFileHandle('tasks.md')
+      const text = await (await fh.getFile()).text()
+      const line = Markloupe.splitLines(text).findIndex(l => l.startsWith('- [x] 第一項'))
+      // 內容已交給瀏覽器、還沒換掉原檔時，模擬編輯器存檔
+      const proto = FileSystemWritableFileStream.prototype
+      const { write } = proto
+      proto.write = async function (data) {
+        proto.write = write
+        await write.call(this, data)
+        const w = await fh.createWritable()
+        await w.write(text + '- [ ] 寫入途中存檔的項目\n')
+        await w.close()
+      }
+      const res = await toggleTask({ line, from: 'x', to: ' ', hash: await Markloupe.sha256(text) }, { url: u })
+      return { status: res.status, file: await (await fh.getFile()).text(), text }
+    }, url)
+    assert.deepEqual([r.status, r.file], ['conflict', r.text + '- [ ] 寫入途中存檔的項目\n'])
+    await opfs.mirror()
+    await tp.reload()
+    await tp.waitForSelector('.ml-task-box')
+  })
+  const raceSrc = '# 競爭\n\n- [ ] 甲\n- [ ] 乙\n'
+  const raceUrl = pathToFileURL(join(taskDir, 'race.md')).href
+  const pagePath = url => decodeURIComponent(new URL(url).pathname).replace(/^\/(?=[A-Za-z]:)/, '')
+  await check('勾選寫回：兩個分頁同時勾選同一檔案，後到的回報衝突，不蓋掉先寫入的', async () => {
+    await opfs.write('race.md', raceSrc)
+    const a = await openDoc(raceUrl)
+    const b = await openDoc(raceUrl)
+    const item = (pg, text) => pg.locator('.task-list-item', { hasText: text }).locator('input')
+    // 寫入前的檢查都通過後才停留，讓兩個請求在檢查與寫入之間重疊
+    await sw.evaluate(() => {
+      self.realWriteFile = writeFile
+      self.writeFile = async (...args) => {
+        await new Promise(r => setTimeout(r, 1000))
+        return self.realWriteFile(...args)
+      }
+    })
+    try {
+      await Promise.all([item(a, '甲').click(), item(b, '乙').click()])
+      const toasts = await Promise.all([a, b].map(async pg => (await pg.waitForSelector('.ml-toast.show')).textContent()))
+      const text = (await opfs.read('race.md')).text
+      const won = toasts.findIndex(x => x.startsWith('已勾選並存檔'))
+      assert.equal(toasts.filter(x => x.startsWith('已勾選並存檔')).length, 1, toasts.join(' | '))
+      assert.ok(toasts[1 - won].includes('其他地方修改'), toasts.join(' | '))
+      assert.equal(text, raceSrc.replace(won ? '- [ ] 乙' : '- [ ] 甲', won ? '- [x] 乙' : '- [x] 甲'))
+      // 後到的分頁已換成新內容，再點一次就寫入，兩項都保留
+      const [late, first, second] = won ? [a, '乙', '甲'] : [b, '甲', '乙']
+      assert.equal(await item(late, first).isChecked(), true)
+      await item(late, second).click()
+      await late.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent.startsWith('已勾選'))
+      assert.equal((await opfs.read('race.md')).text, raceSrc.replaceAll('[ ]', '[x]'))
+    } finally {
+      await sw.evaluate(() => void (self.writeFile = self.realWriteFile))
+      await a.close()
+      await b.close()
+    }
+  })
+  await check('勾選寫回：寫入後無法確認是否寫對檔案時，不蓋掉編輯器剛存的內容，並提示檢查檔案', async () => {
+    // 寫入前後各讀一次頁面所在的檔案：第二次讀取時先模擬編輯器存檔（saved），再讀到 page，沒有 page 時讀取失敗
+    const run = opts =>
+      sw.evaluate(
+        async ([url, src, { saved, page }]) => {
+          const fh = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('work')).getFileHandle('race.md')
+          const orig = self.fetch
+          let reads = 0
+          self.fetch = async (input, init) => {
+            if (String(input) !== url || ++reads < 2) return orig(input, init)
+            if (saved) {
+              const w = await fh.createWritable()
+              await w.write(saved)
+              await w.close()
+            }
+            if (page != null) return new Response(page)
+            throw new TypeError('Failed to fetch')
+          }
+          try {
+            const res = await toggleTask({ line: 2, from: ' ', to: 'x', hash: await Markloupe.sha256(src) }, { url })
+            return { status: res.status, path: res.path, text: res.text, file: await (await fh.getFile()).text() }
+          } finally {
+            self.fetch = orig
+          }
+        },
+        [raceUrl, raceSrc, opts],
+      )
+    const saved = raceSrc + '\n編輯器剛存的內容\n'
+    const other = raceSrc + '\n另一份檔案的內容\n'
+    const raceWritten = raceSrc.replace('[ ]', '[x]')
+    const unverified = { status: 'unverified', path: 'work/race.md', text: undefined, file: saved }
+    for (const [name, opts, want] of [
+      ['讀取失敗', { saved }, unverified],
+      ['讀到舊內容', { saved, page: raceSrc }, unverified],
+      ['兩邊的內容都不是寫入的，也不相同', { saved, page: other }, unverified],
+      ['同一個檔案在寫入後被編輯器存檔', { saved, page: saved }, { status: 'conflict', path: undefined, text: undefined, file: saved }],
+      // 寫入後一律不還原：再寫一次可能蓋掉別的程式剛存的內容
+      ['讀到編輯器存檔途中的空檔', { page: '' }, { ...unverified, file: raceWritten }],
+      ['寫到同名副本，頁面所在的檔案同時被編輯器存檔', { page: other }, { ...unverified, file: raceWritten }],
+      ['寫到同名副本', { page: raceSrc }, { ...unverified, file: raceWritten }],
+    ]) {
+      await opfs.write('race.md', raceSrc)
+      assert.deepEqual(await run(opts), want, name)
+    }
+
+    await opfs.write('race.md', raceSrc)
+    const pg = await openDoc(raceUrl)
+    await sw.evaluate(url => {
+      self.realFetch = self.fetch
+      let reads = 0
+      self.fetch = async (input, init) => {
+        if (String(input) === url && ++reads === 2) throw new TypeError('Failed to fetch')
+        return self.realFetch(input, init)
+      }
+    }, raceUrl)
+    try {
+      const first = pg.locator('input.ml-task-box').first()
+      await first.click()
+      assert.equal(await (await pg.waitForSelector('.ml-notice')).textContent(), `已寫入授權資料夾中的「work/race.md」，但無法確認它就是目前開啟的「${pagePath(raceUrl)}」。請檢查兩個檔案；如果授權的是別處的同名資料夾，請移除後重新授權管理授權資料夾關閉`)
+      assert.equal(await first.isChecked(), false, '勾選框維持原狀')
+    } finally {
+      await sw.evaluate(() => void (self.fetch = self.realFetch))
+      await pg.close()
+    }
+  })
+  await check('勾選寫回：寫入前確認修改時間與頁面所在的檔案相同，不同、沒有或格式錯誤時不寫入', async () => {
+    const run = header =>
+      sw.evaluate(
+        async ([url, src, header]) => {
+          const fh = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('work')).getFileHandle('race.md')
+          const { lastModified } = await fh.getFile()
+          const orig = self.fetch
+          let reads = 0
+          self.fetch = async (input, init) => {
+            if (String(input) !== url || ++reads > 1) return orig(input, init)
+            const value = typeof header === 'number' ? new Date(lastModified + header).toUTCString() : header
+            return new Response(src, { headers: value == null ? {} : { 'last-modified': value } })
+          }
+          try {
+            const res = await toggleTask({ line: 2, from: ' ', to: 'x', hash: await Markloupe.sha256(src) }, { url })
+            return { status: res.status, file: await (await fh.getFile()).text() }
+          } finally {
+            self.fetch = orig
+          }
+        },
+        [raceUrl, raceSrc, header],
+      )
+    for (const [name, header, status] of [
+      ['較舊', -5000, 'no-root'],
+      ['較新', 5000, 'no-root'],
+      ['沒有', null, 'no-mtime'],
+      ['格式錯誤', 'yesterday', 'no-mtime'],
+      ['相同（只精確到秒）', 0, 'ok'],
+    ]) {
+      await opfs.write('race.md', raceSrc)
+      assert.deepEqual(await run(header), { status, file: status === 'ok' ? raceSrc.replace('[ ]', '[x]') : raceSrc }, name)
+    }
+  })
+  await check('勾選寫回：放棄寫入別處的副本時，頁面重新讀取自己的檔案，不顯示副本的內容', async () => {
+    // 頁面所在的檔案固定是 raceSrc；授權的 OPFS 檔案是內容與修改時間相同的副本，寫入途中被存檔
+    await opfs.write('race.md', raceSrc)
+    const pg = await openDoc(raceUrl)
+    await sw.evaluate(
+      async ([url, src]) => {
+        const fh = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('work')).getFileHandle('race.md')
+        const { lastModified } = await fh.getFile()
+        self.copyFetch = self.fetch
+        self.fetch = async (input, init) => (String(input) === url ? new Response(src, { headers: { 'last-modified': new Date(lastModified).toUTCString() } }) : self.copyFetch(input, init))
+        const { sha256 } = Markloupe
+        Markloupe.sha256 = async text => {
+          Markloupe.sha256 = sha256
+          const w = await fh.createWritable()
+          await w.write(src + '\n只在副本的內容\n')
+          await w.close()
+          return sha256(text)
+        }
+      },
+      [raceUrl, raceSrc],
+    )
+    try {
+      await pg.locator('input.ml-task-box').first().click()
+      await pg.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent.includes('其他地方修改'))
+      assert.ok(!(await pg.locator('.markdown-body').textContent()).includes('只在副本的內容'))
+      assert.equal((await opfs.read('race.md')).text, raceSrc + '\n只在副本的內容\n', '副本的存檔保留')
+      // 再點一次：副本的內容已不同，不寫入
+      await pg.locator('input.ml-task-box').first().click()
+      await pg.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent.includes('尚未授權'))
+    } finally {
+      await sw.evaluate(() => void (self.fetch = self.copyFetch))
+      await pg.close()
+    }
+  })
+  await check('勾選寫回：連續勾選，每次都以最新的修改時間確認', async () => {
+    await opfs.write('race.md', raceSrc)
+    const pg = await openDoc(raceUrl)
+    try {
+      for (const [i, prefix] of ['已勾選', '已取消勾選', '已勾選'].entries()) {
+        if (i) await pg.waitForTimeout(1100) // 修改時間換到下一秒
+        await pg.evaluate(() => document.querySelector('.ml-toast')?.classList.remove('show'))
+        await pg.locator('input.ml-task-box').first().click()
+        await pg.waitForFunction(t => document.querySelector('.ml-toast.show')?.textContent.startsWith(t), prefix, { timeout: 5000 })
+      }
+      assert.equal((await opfs.read('race.md')).text, raceSrc.replace('[ ]', '[x]'))
+    } finally {
+      await pg.close()
+    }
+  })
+  await check('勾選寫回：衝突時依實際讀到的內容更新與提示；讀到 Big5 或空檔時保留畫面，不說已重新載入', async () => {
+    const src = '# 衝突\n\n- [ ] 任務\n\n原本的內文\n'
+    const big5 = [...Buffer.from('# T\n\n- [ ] '), 0xa4, 0xa4, 0x0a]
+    const utf8 = [...Buffer.from(src + '\n新的段落\n')]
+    const kept = '檔案已在其他地方修改，沒有寫入。畫面仍是修改前的內容'
+    const reloaded = '檔案已在其他地方修改，已重新載入'
+    for (const [name, step, bytes, autoRefresh, message] of [
+      ['換掉原檔之前存成 Big5', 'write', big5, 'off', kept],
+      ['寫入之後存成 Big5', 'close', big5, 'off', kept],
+      ['換掉原檔之前清空', 'write', [], 'off', kept],
+      ['寫入之後清空，自動更新開啟', 'close', [], 'local', kept],
+      ['換掉原檔之前清空，自動更新開啟', 'write', [], 'local', kept],
+      ['換掉原檔之前存成 Big5，自動更新開啟', 'write', big5, 'local', kept],
+      ['換掉原檔之前存檔', 'write', utf8, 'off', reloaded],
+      ['寫入之後存檔', 'close', utf8, 'off', reloaded],
+    ]) {
+      await opfs.write('race.md', src)
+      await sw.evaluate(autoRefresh => Markloupe.saveSettings({ autoRefresh }), autoRefresh)
+      const pg = await openDoc(raceUrl)
+      // 在寫入的這一步之後，模擬編輯器另存
+      await sw.evaluate(
+        ([step, bytes]) => {
+          const proto = FileSystemWritableFileStream.prototype
+          const real = proto[step]
+          proto[step] = async function (...args) {
+            proto[step] = real
+            await real.apply(this, args)
+            const fh = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('work')).getFileHandle('race.md')
+            const w = await fh.createWritable()
+            await w.write(new Uint8Array(bytes))
+            await w.close()
+          }
+        },
+        [step, bytes],
+      )
+      try {
+        const text = () => pg.locator('.markdown-body').textContent()
+        await pg.locator('input.ml-task-box').click()
+        const toast = await (await pg.waitForSelector('.ml-toast.show')).textContent()
+        assert.ok(toast.startsWith(message), `${name}：${toast}`)
+        const onDisk = () => sw.evaluate(async () => {
+          const fh = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('work')).getFileHandle('race.md')
+          return Array.from(new Uint8Array(await (await fh.getFile()).arrayBuffer()))
+        })
+        assert.deepEqual(await onDisk(), bytes, `${name}：保留編輯器存的內容`)
+        assert.equal((await text()).includes('新的段落'), bytes === utf8, name)
+        assert.ok(!(await text()).includes('\ufffd'), `${name}：沒有亂碼`)
+        if (bytes !== utf8) assert.ok((await text()).includes('原本的內文'), name)
+        if (!bytes.length && autoRefresh === 'local') {
+          // 空檔持續 2 秒後，由自動更新換成空的
+          await pg.waitForFunction(() => !document.querySelector('.markdown-body').textContent.includes('原本的內文'), null, { timeout: 5000 })
+        }
+        if (bytes === big5) {
+          await pg.locator('input.ml-task-box').click()
+          await pg.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent.includes('不是 UTF-8'))
+          assert.deepEqual(await onDisk(), bytes, `${name}：再點一次也不寫入`)
+        }
+        if (name === '換掉原檔之前存成 Big5') {
+          // 提示的按鈕：由瀏覽器重新載入整頁
+          writeFileSync(join(taskDir, 'race.md'), Buffer.from(bytes))
+          await pg.reload()
+          await pg.waitForSelector('input.ml-task-box')
+          assert.equal(await pg.locator('input.ml-task-box').getAttribute('data-ml-readonly'), 'taskNotUtf8')
+        }
+        if (name === '換掉原檔之前清空') {
+          await opfs.write('race.md', '# 重新載入後\n')
+          await pg.locator('.ml-toast-btn').click()
+          await pg.waitForFunction(() => document.querySelector('.markdown-body')?.textContent.includes('重新載入後'))
+        }
+      } finally {
+        await pg.close()
+        await sw.evaluate(() => Markloupe.saveSettings({ autoRefresh: 'off' }))
+      }
+    }
+  })
+  await check('勾選寫回：頁面採用寫入後或衝突時的內容後，檔案立即被改回原狀，自動更新仍讀到變更', async () => {
+    for (const status of ['ok', 'conflict']) {
+      await opfs.write('race.md', raceSrc)
+      const r = await sw.evaluate(
+        async ([url, src, want]) => {
+          const fh = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('work')).getFileHandle('race.md')
+          const save = async text => {
+            const w = await fh.createWritable()
+            await w.write(text)
+            await w.close()
+          }
+          const sender = { url, tab: { id: -1 }, frameId: 0 }
+          const poll = () => HANDLERS['read-self']({ ifChanged: true }, sender)
+          await poll()
+          if (want === 'conflict') await save(src + '\n別處的修改\n')
+          const res = await toggleTask({ line: 2, from: ' ', to: 'x', hash: await Markloupe.sha256(src) }, sender)
+          if (want === 'conflict') await HANDLERS['read-self']({}, sender) // 頁面在衝突後重新讀取
+          await save(src)
+          return { status: res.status, next: await poll() }
+        },
+        [raceUrl, raceSrc, status],
+      )
+      assert.deepEqual(r, { status, next: { text: raceSrc } })
+    }
   })
   await check('勾選寫回：保留 CRLF 與 BOM', async () => {
     const cp = await openDoc(pathToFileURL(join(taskDir, 'tasks-crlf.md')).href)
@@ -4992,6 +5310,42 @@ try {
     await tp.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent.includes('尚未授權'))
     assert.equal(await tp.locator('.ml-toast-btn:text("授權資料夾")').count(), 1)
     assert.equal((await opfs.read('tasks.md')).text, before)
+  })
+  await check('勾選寫回：授權的資料夾要重新確認權限（重開 Chrome 之後）時提示前往確認，確認後可寫入', async () => {
+    await opfs.setup()
+    writeFileSync(join(taskDir, 'tasks.md'), tasksSrc)
+    // OPFS 的資料夾一律有權限：模擬 Chrome 重開後的狀態，確認權限前連裡面有哪些檔案都讀不到
+    await sw.evaluate(() => {
+      const proto = FileSystemDirectoryHandle.prototype
+      const real = { getDirectoryHandle: proto.getDirectoryHandle, getFileHandle: proto.getFileHandle }
+      const query = FileSystemHandle.prototype.queryPermission
+      FileSystemHandle.prototype.queryPermission = async () => 'prompt'
+      for (const k of Object.keys(real)) proto[k] = async () => { throw new DOMException('not allowed', 'NotAllowedError') }
+      self.confirmRoots = () => {
+        FileSystemHandle.prototype.queryPermission = query
+        Object.assign(proto, real)
+      }
+    })
+    const pg = await openDoc(pathToFileURL(join(taskDir, 'tasks.md')).href)
+    try {
+      const click = async expect => {
+        await pg.locator('.task-list-item', { hasText: '第一項' }).first().locator('input').click()
+        await pg.waitForFunction(() => document.querySelector('.ml-toast.show'))
+        assert.equal(await pg.locator('.ml-toast.show').textContent(), expect)
+      }
+      await click('需要重新確認「work」的存取權限前往確認')
+      await sw.evaluate(() => self.confirmRoots())
+      assert.equal((await opfs.read('tasks.md')).text, tasksSrc, '確認前不寫入')
+      await pg.evaluate(() => document.querySelector('.ml-toast').classList.remove('show'))
+      await click('已勾選並存檔復原')
+      assert.equal((await opfs.read('tasks.md')).text, tasksSrc.replace('- [ ] 第一項', '- [x] 第一項'))
+    } finally {
+      await pg.close()
+      await sw.evaluate(async () => {
+        self.confirmRoots()
+        for (const r of await Markloupe.Roots.list()) await Markloupe.Roots.remove(r.id)
+      })
+    }
   })
   await check('勾選寫回：關閉設定後勾選框唯讀，點擊時說明原因', async () => {
     await sw.evaluate(() => Markloupe.saveSettings({ taskWrite: false }))
@@ -5052,14 +5406,15 @@ try {
       await p4.close()
     }
   })
-  await check('勾選寫回：多個授權資料夾都有這個路徑時，寫入內容與頁面相同的那一份；分不出來或只有別處的同名檔案就不寫，寫錯時還原', async () => {
+  await check('勾選寫回：多個授權資料夾都有這個路徑時，寫入內容與頁面相同的那一份；分不出來或只有別處的同名檔案就不寫', async () => {
     // OPFS：<暫存目錄名>/work/tasks.md（與頁面相同）、copy/work/tasks.md（另一份同名檔案）
     // 授權 <暫存目錄名>、<暫存目錄名>/work（巢狀，指向同一個檔案）與 copy/work
     const base = work.split(/[\\/]/).pop()
     writeFileSync(join(taskDir, 'tasks.md'), tasksSrc) // 前面的檢查已把勾選結果同步到實體檔
-    const setup = (copySrc, onlyCopy = false) =>
+    // gap：兩份檔案的修改時間是否要在不同的秒
+    const setup = (copySrc, onlyCopy = false, gap = false) =>
       sw.evaluate(
-        async ([b, a, c, only]) => {
+        async ([b, a, c, only, gap]) => {
           const top = await navigator.storage.getDirectory()
           for (const n of [b, 'copy']) await top.removeEntry(n, { recursive: true }).catch(() => {})
           const put = async (dir, text) => {
@@ -5070,12 +5425,16 @@ try {
           const baseDir = await top.getDirectoryHandle(b, { create: true })
           const mine = await baseDir.getDirectoryHandle('work', { create: true })
           const other = await (await top.getDirectoryHandle('copy', { create: true })).getDirectoryHandle('work', { create: true })
-          await put(mine, a)
-          await put(other, c)
+          const second = async dir => Math.floor((await (await dir.getFileHandle('tasks.md')).getFile()).lastModified / 1000)
+          do {
+            await put(mine, a)
+            if (gap) await new Promise(r => setTimeout(r, 1100))
+            await put(other, c)
+          } while (!gap && (await second(mine)) !== (await second(other)))
           for (const r of await Markloupe.Roots.list()) await Markloupe.Roots.remove(r.id)
           for (const d of only ? [other] : [baseDir, mine, other]) await Markloupe.Roots.add(d)
         },
-        [base, tasksSrc, copySrc, onlyCopy],
+        [base, tasksSrc, copySrc, onlyCopy, gap],
       )
     const readOpfs = path =>
       sw.evaluate(async p => {
@@ -5110,13 +5469,24 @@ try {
       assert.equal(await p7.locator('.task-list-item', { hasText: '另一份檔案' }).count(), 0, '頁面維持原內容')
       await p7.close()
       assert.equal(await readOpfs(['copy', 'work', 'tasks.md']), other, '別處的同名檔案不動')
-      // 只授權了別處內容相同的同名檔案：寫入後頁面所在的檔案沒變，還原那一份並提示未授權
+      // 內容相同、修改時間不同：寫入頁面所在的那一份；只授權了別處的那一份時不寫入
+      const ticked = tasksSrc.replace('- [ ] 第一項', '- [x] 第一項')
+      for (const only of [false, true]) {
+        await setup(tasksSrc, only, true)
+        const p8 = await openDoc(pathToFileURL(join(taskDir, 'tasks.md')).href)
+        await click(p8, only ? '此檔案所在的資料夾尚未授權' : '已勾選並存檔')
+        await p8.close()
+        assert.equal(await readOpfs([base, 'work', 'tasks.md']), only ? tasksSrc : ticked)
+        assert.equal(await readOpfs(['copy', 'work', 'tasks.md']), tasksSrc, '別處的同名檔案不動')
+      }
+      // 只授權了別處的檔案，內容與修改時間（秒）都相同：寫入前分不出來，寫入後提示檢查，不再寫第二次
       await setup(tasksSrc, true)
-      const p8 = await openDoc(pathToFileURL(join(taskDir, 'tasks.md')).href)
-      await click(p8, '此檔案所在的資料夾尚未授權')
-      assert.equal(await p8.locator('.task-list-item', { hasText: '第一項' }).first().locator('input').isChecked(), false, '勾選框維持原狀')
-      await p8.close()
-      assert.equal(await readOpfs(['copy', 'work', 'tasks.md']), tasksSrc, '別處的同名檔案已還原')
+      const p9 = await openDoc(pathToFileURL(join(taskDir, 'tasks.md')).href)
+      await p9.locator('.task-list-item', { hasText: '第一項' }).first().locator('input').click()
+      await p9.locator('.ml-notice', { hasText: '已寫入授權資料夾中的「work/tasks.md」，但無法確認' }).waitFor()
+      assert.equal(await p9.locator('.task-list-item', { hasText: '第一項' }).first().locator('input').isChecked(), false, '勾選框維持原狀')
+      await p9.close()
+      assert.equal(await readOpfs(['copy', 'work', 'tasks.md']), ticked)
       assert.equal(await readOpfs([base, 'work', 'tasks.md']), tasksSrc)
     } finally {
       // 回到前一項檢查之後的狀態：沒有授權資料夾

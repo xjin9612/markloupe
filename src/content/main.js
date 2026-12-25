@@ -75,6 +75,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.rawExact = exact
       this.taskBusy = false
       this.emptySince = 0 // 自動更新開始讀到空檔案的時間；0 表示沒有
+      this.fullRead = false // 下一次自動更新讀完整內容，不問背景程式有沒有變
       this.liveWrites = new Map() // 本分頁還沒寫完的全域外觀設定：鍵 → 寫入數
       this.liveEpoch = 0 // 套用設定通知的次數；讀取期間有變動，讀到的值就可能比通知舊
       this.md = Markloupe.createMarkdown()
@@ -495,7 +496,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       const pos = rawMode ? this.rawPosition() : this.held?.pos ?? this.readingPosition()
       const old = this.raw
       this.raw = src
-      this.rawExact = location.protocol === 'file:' // 自動更新與衝突重載都是以 UTF-8 精確讀取
+      this.rawExact = location.protocol === 'file:' // 自動更新與衝突後的重讀都是以 UTF-8 嚴格解碼
       this.pre.textContent = src
       this.render(src)
       // 表格還原排序前標記，標在列上的 class 才會跟著列移動
@@ -1403,13 +1404,30 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         case 'permission':
           Markloupe.toast(t('taskPermission', res.root), [{ label: t('goConfirm'), fn: openGrant }], 8000)
           break
-        case 'conflict':
-          // 讀到空檔案可能是編輯器寫入中途：不重繪，交給自動更新等內容穩定
-          if (res.text !== '' || this.raw === '') this.update(res.text)
-          Markloupe.toast(t('taskConflict'))
+        case 'conflict': {
+          let src = await Markloupe.fetchSource()
+          if (src) src = await settledSource(src)
+          this.fullRead = true // 進行中的自動更新可能帶著較舊的內容回來：下一次讀完整內容
+          if (src) {
+            this.update(src)
+            Markloupe.toast(t('taskConflict'))
+          } else {
+            // 讀不到、不是 UTF-8，或是空的（可能是編輯器寫入中途）：保留畫面，由自動更新或使用者重新載入
+            Markloupe.toast(t('taskConflictKept'), [{ label: t('reloadPage'), fn: () => location.reload() }], 8000)
+          }
           break
+        }
         case 'not-utf8':
           Markloupe.toast(t('taskNotUtf8'))
+          break
+        case 'unverified':
+          Markloupe.notice(t('taskUnverified', res.path, Markloupe.sourcePath(location.href)), [
+            { label: t('manageRoots'), fn: openGrant },
+            { label: t('close'), fn: close => close() },
+          ])
+          break
+        case 'no-mtime':
+          Markloupe.toast(t('taskNoMtime'), [], 8000)
           break
         case 'ambiguous':
           Markloupe.toast(t('taskAmbiguous'), [{ label: t('authorizeFolder'), fn: openGrant }], 8000)
@@ -1444,10 +1462,12 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       const tick = async () => {
         if (!Markloupe.alive()) return this.onOrphaned()
         if (!document.hidden) {
-          let src = await Markloupe.fetchSource({ ifChanged: true })
+          const full = this.fullRead
+          let src = await Markloupe.fetchSource({ ifChanged: !full })
           // 背景程式記住空內容後只回傳 UNCHANGED：仍在等空內容持續時，視為又讀到空的
           if (src === Markloupe.UNCHANGED) src = this.emptySince ? '' : this.raw
           else if (typeof src === 'string' && src !== this.raw && location.protocol === 'file:') src = await settledSource(src)
+          if (full && typeof src === 'string') this.fullRead = false
           if (typeof src !== 'string') {
             // 讀取失敗：維持目前畫面
           } else if (src === '' && this.raw !== '') {

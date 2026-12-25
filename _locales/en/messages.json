@@ -273,11 +273,20 @@
   "undo": {
     "message": "Undo"
   },
+  "cancel": {
+    "message": "Cancel"
+  },
+  "close": {
+    "message": "Close"
+  },
   "taskNoRoot": {
     "message": "This file's folder is not authorized for saving yet"
   },
   "authorizeFolder": {
     "message": "Authorize folder"
+  },
+  "manageRoots": {
+    "message": "Manage folders"
   },
   "taskPermission": {
     "message": "Access to “$1” needs to be confirmed again"
@@ -287,6 +296,12 @@
   },
   "taskConflict": {
     "message": "The file was changed elsewhere and has been reloaded. Click again."
+  },
+  "taskConflictKept": {
+    "message": "The file was changed elsewhere, so nothing was saved. This page still shows the earlier content"
+  },
+  "reloadPage": {
+    "message": "Reload"
   },
   "taskUndoStale": {
     "message": "This line has changed and can no longer be undone"
@@ -302,6 +317,12 @@
   },
   "taskAmbiguous": {
     "message": "Several authorized folders contain this file, so Markloupe can't tell which one to save. Remove the extra folder"
+  },
+  "taskUnverified": {
+    "message": "Saved to \"$1\" in an allowed folder, but could not confirm that it is the file you have open, \"$2\". Check both files. If you allowed a folder with the same name in another place, remove it and allow the right one"
+  },
+  "taskNoMtime": {
+    "message": "The modification time of this file could not be read, so Markloupe cannot tell which file to change. Nothing was saved"
   },
   "taskNotUtf8": {
     "message": "This file is not UTF-8 and cannot be saved"
