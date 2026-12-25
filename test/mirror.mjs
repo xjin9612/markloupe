@@ -1,4 +1,4 @@
-// scripts/mirror.mjs 的測試：只寫有變的檔案、不碰沒有同步紀錄的資料夾、中斷後能補齊
+// scripts/mirror.mjs 的測試：只寫有變或不見的檔案、不碰沒有同步紀錄的資料夾、中斷後能補齊
 // 執行：node test/mirror.mjs（不需要瀏覽器）
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -33,6 +33,14 @@ test('只同步擴充功能的檔案；沒有變動就不寫，刪掉的檔案�
   assert.deepEqual(mirror(root, dest), { written: 1, removed: 1 })
   assert.equal(readFileSync(join(dest, 'src/content/b.js'), 'utf8'), 'b')
   assert.equal(existsSync(join(dest, 'icons/a.txt')), false)
+})
+
+test('目的地的檔案被刪掉時補回', () => {
+  const { root, dest } = fixture()
+  mirror(root, dest)
+  rmSync(join(dest, 'manifest.json'))
+  assert.deepEqual(mirror(root, dest), { written: 1, removed: 0 })
+  assert.equal(existsSync(join(dest, 'manifest.json')), true)
 })
 
 test('目的地已有其他內容時拒絕，即使有 manifest.json，也不刪除任何檔案', () => {
