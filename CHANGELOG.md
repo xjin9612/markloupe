@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Fixed
+- Sorting a table treats `-`, `—` and `N/A` as empty, so the rest of the column still sorts as numbers. Columns of durations such as `90 s`, `5 min` and `1h 30m` sort by length, dates with and without a time sort correctly together, and text sorts by the document's language
+- Tables and diagrams inside quotes and lists fill the window in fullscreen, and **Alt+Shift+R** no longer leaves a page you cannot scroll when something is in fullscreen
+- Documents with hundreds of tables open much faster
 - Live reload keeps you on the same paragraph when text is added or removed above it, in the reading view and in the raw source
 - Reopening a document returns to the paragraph you were reading even if the window width or the font size changed, and stays there after diagrams and formulas finish drawing
 

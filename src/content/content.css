@@ -856,7 +856,7 @@ html.markloupe .ml-resizing .ml-col-resizer:active { background: var(--accent); 
 html.markloupe .ml-resizing { cursor: col-resize; user-select: none; }
 
 /* 全螢幕表格：頂部整列工具列（表格所在章節、列數、篩選與按鈕），表格比畫面窄時置中，表頭固定 */
-html.markloupe .markdown-body > .ml-table.ml-table-full {
+html.markloupe .markdown-body .ml-table.ml-table-full {
   position: fixed;
   inset: 0;
   z-index: 40;
@@ -964,8 +964,8 @@ html.markloupe .ml-viewer :focus-visible { outline: 2px solid #fff; outline-offs
   /* 表頭的 position: relative 是給拖拉欄寬的把手用的；列印時 Chrome 畫不出定位儲存格的合併框線 */
   html.markloupe .markdown-body th { position: static; }
   /* 全螢幕表格回到文件中的位置，不然只印得出這張表 */
-  html.markloupe .markdown-body > .ml-table.ml-table-full { position: static; display: block; padding: 0; }
-  html.markloupe .markdown-body > .ml-mermaid.ml-mermaid-full { position: static; }
+  html.markloupe .markdown-body .ml-table.ml-table-full { position: static; display: block; padding: 0; }
+  html.markloupe .markdown-body .ml-mermaid.ml-mermaid-full { position: static; }
   html.markloupe .ml-mermaid-full .ml-mermaid-view svg { transform: none; height: auto; }
   html.markloupe .ml-table-full .ml-table-scroll { overflow: visible; padding: 0; }
   html.markloupe .ml-table-full .ml-table-scroll table { margin: 0; box-shadow: none; }
@@ -1069,7 +1069,7 @@ html.markloupe .markdown-body .ml-mermaid .ml-mermaid-zoom { display: none; }
 html.markloupe .markdown-body .ml-mermaid-source .ml-mermaid-full-btn { display: none; }
 /* 語法錯誤、還沒畫好時沒有圖可以另存 */
 html.markloupe .markdown-body .ml-mermaid:not([data-ml-mermaid-theme]) .ml-mermaid-image { display: none; }
-html.markloupe .markdown-body > .ml-mermaid.ml-mermaid-full {
+html.markloupe .markdown-body .ml-mermaid.ml-mermaid-full {
   position: fixed;
   inset: 0;
   z-index: 40;

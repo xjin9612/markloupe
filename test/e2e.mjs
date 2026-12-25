@@ -526,6 +526,42 @@ try {
     assert.equal(await th(3).getAttribute('aria-sort'), 'ascending')
     assert.equal(await page.evaluate(() => document.activeElement.tagName), 'TH', '焦點留在表頭')
   })
+  /** 開啟只有一張表格的文件，依 col 欄升冪排序後回傳第一欄 */
+  async function sortedBy(name, rows, { col = 1, front = '' } = {}) {
+    const file = join(work, `sort-${name}.md`)
+    writeFileSync(file, `${front}# 排序\n\n| 項目 | 值 |\n| --- | --- |\n${rows.map(r => `| ${r.join(' | ')} |`).join('\n')}\n`)
+    const sp = await openDoc(pathToFileURL(file).href)
+    try {
+      await sp.locator('th').nth(col).click()
+      return await sp.$$eval('tbody tr', trs => trs.map(r => r.cells[0].textContent.trim()).join(' '))
+    } finally {
+      await sp.close()
+    }
+  }
+  await check('排序：-、—、N/A 視為空值，其餘照數字排序', async () => {
+    assert.equal(await sortedBy('blank', [['a', '1,000'], ['b', '-'], ['c', '9'], ['d', '—'], ['e', 'N/A'], ['f', '-5']]), 'f c a b d e')
+  })
+  await check('排序：整欄都是時間單位時換算後比較；m 混在公尺等其他單位時不當成分鐘', async () => {
+    assert.equal(await sortedBy('time', [['a', '90 s'], ['b', '5 min'], ['c', '2 h'], ['d', '800ms'], ['e', '1h 30m'], ['f', '3 分鐘']]), 'd a f b e c')
+    assert.equal(await sortedBy('metre', [['a', '10 m'], ['b', '9 m'], ['c', '100 m']]), 'b a c')
+    assert.equal(await sortedBy('mixed', [['a', '5 kg'], ['b', '90 s'], ['c', '2 h']]), 'c a b', '單位不全是時間：照數字')
+  })
+  await check('排序：日期有無時間、有無時區混在同一欄', async () => {
+    const rows = [['a', '2026-01-05 07:00'], ['b', '2026-01-05'], ['c', '2026/1/4 23:59:30'], ['d', '2026-01-05 0:30'], ['e', '2026.01.06']]
+    assert.equal(await sortedBy('date', rows), 'c b d a e')
+    assert.equal(await sortedBy('tz', [['a', '2026-01-05T07:00:00+08:00'], ['b', '2026-01-05T00:00:00Z'], ['c', '2026-01-04T22:00:00.500Z']]), 'c a b')
+    assert.equal(await sortedBy('notdate', [['a', '2026-02-10'], ['b', '2026-02-30']]), 'a b', '不存在的日期照文字排序')
+  })
+  await check('排序：文字依文件語言，沒有寫語言時依介面語言', async () => {
+    // 瑞典文的 ä 排在 z 之後，德文與 a 同級；中文（台灣）依筆畫，中國依拼音
+    const latin = [['z', 'z'], ['ä', 'ä'], ['b', 'b']]
+    assert.equal(await sortedBy('sv', latin, { front: '---\nlang: sv\n---\n\n' }), 'b z ä')
+    assert.equal(await sortedBy('de', latin, { front: '---\nlang: de\n---\n\n' }), 'ä b z')
+    const han = [['一', '一'], ['阿', '阿'], ['丁', '丁']]
+    assert.equal(await sortedBy('tw', han), '一 丁 阿')
+    assert.equal(await sortedBy('cn', han, { front: '---\nlang: zh-CN\n---\n\n' }), '阿 丁 一')
+    assert.equal(await sortedBy('bad', latin, { front: '---\nlang: not_a_lang!\n---\n\n' }), 'ä b z', '不合法的語言代碼改用介面語言')
+  })
   await check('拖拉欄寬', async () => {
     const before = (await th(4).boundingBox()).width
     const b = await th(4).locator('.ml-col-resizer').boundingBox()
@@ -1396,6 +1432,48 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.classList.contains('ml-noscroll')), false)
     assert.equal(await wrap.getAttribute('role'), null)
     assert.equal(await page.evaluate(() => document.activeElement?.textContent), '全螢幕', '焦點回到全螢幕按鈕')
+  })
+  await check('全螢幕：引用與清單裡的表格、圖表也能填滿畫面；全螢幕時快捷鍵不切換原始文字', async () => {
+    const file = join(work, 'nested-full.md')
+    writeFileSync(file, `# 巢狀\n\n> | a | b |\n> | --- | --- |\n> | 1 | 2 |\n\n- 項目\n\n  \`\`\`mermaid\n  graph LR\n  A --> B\n  \`\`\`\n\n${'段落\n\n'.repeat(80)}`)
+    const np = await openDoc(pathToFileURL(file).href)
+    try {
+      await np.waitForSelector('.ml-mermaid-view svg')
+      for (const [sel, btn, inside] of [['blockquote .ml-table', '.ml-table-bar button:has-text("全螢幕")', 'td'], ['li .ml-mermaid', '.ml-mermaid-full-btn', 'svg']]) {
+        const el = np.locator(sel)
+        await el.locator(inside).first().hover()
+        await el.locator(btn).click()
+        const box = await el.boundingBox()
+        const view = np.viewportSize()
+        assert.ok(box.x === 0 && box.y === 0 && box.width >= view.width - 20 && box.height === view.height, `${sel} ${JSON.stringify(box)}`)
+        await np.bringToFront()
+        const tab = await sw.evaluate(async () => (await chrome.tabs.query({ active: true, currentWindow: true }))[0].id)
+        await sw.evaluate(id => onCommand('toggle-raw', { id }), tab)
+        await np.waitForTimeout(150)
+        assert.equal(await np.evaluate(() => document.documentElement.classList.contains('ml-raw')), false, '不切換原始文字')
+        await np.keyboard.press('Escape')
+        assert.equal(await np.evaluate(() => document.documentElement.classList.contains('ml-noscroll')), false)
+      }
+    } finally {
+      await np.close()
+    }
+  })
+  await check('表格很多時開檔：量測與套用樣式分開進行，不逐張強制排版', async () => {
+    const file = join(work, 'many-tables.md')
+    writeFileSync(file, `# 很多表格\n\n${'| a | b |\n| --- | --- |\n| 1 | 2 |\n\n文字\n\n'.repeat(300)}`)
+    const mp = await ctx.newPage()
+    try {
+      const cdp = await ctx.newCDPSession(mp)
+      await cdp.send('Performance.enable')
+      await mp.goto(pathToFileURL(file).href)
+      await mp.waitForSelector('#ml-root .markdown-body h1')
+      await mp.waitForTimeout(600)
+      const { metrics } = await cdp.send('Performance.getMetrics')
+      const layouts = metrics.find(m => m.name === 'LayoutCount').value
+      assert.ok(layouts < 100, `300 張表格排版了 ${layouts} 次`)
+    } finally {
+      await mp.close()
+    }
   })
   await check('網址帶 #錨點 指向被摺疊的段落：展開並捲到該處', async () => {
     const hp = await openDoc()
