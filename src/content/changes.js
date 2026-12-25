@@ -100,6 +100,44 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     return { a, b, map, kept, next }
   }
 
+  /**
+   * 舊版的閱讀位置在新版的行號；line 可帶小數（該行之內的比例）。那一行已修改或刪除時，取前後保留下來的行之間的同一處
+   * @param {string} oldRaw
+   * @param {string} newRaw
+   */
+  Markloupe.mapLine = function (oldRaw, newRaw, line) {
+    const a = Markloupe.splitLines(oldRaw).map(stripEol)
+    const b = Markloupe.splitLines(newRaw).map(stripEol)
+    const i = Math.min(Math.floor(line), a.length - 1)
+    const frac = line - i
+    const map = Markloupe.diffLines(a, b)
+    if (!map) return mapByText(a, b, i) + frac
+    if (map[i] >= 0) return map[i] + frac
+    let prev = i
+    while (prev >= 0 && map[prev] < 0) prev--
+    let next = i
+    while (next < a.length && map[next] < 0) next++
+    const start = prev < 0 ? -1 : map[prev]
+    const end = next < a.length ? map[next] : b.length
+    return Math.min(start + i - prev + frac, end)
+  }
+
+  /** 改動太多、不逐行比對時：以附近第一個在兩版都只出現一次的行對應；找不到就維持行號 */
+  function mapByText(a, b, line) {
+    const count = lines => {
+      const n = new Map()
+      for (const l of lines) n.set(l, (n.get(l) || 0) + 1)
+      return n
+    }
+    const inA = count(a)
+    const inB = count(b)
+    const unique = i => a[i]?.trim() && inA.get(a[i]) === 1 && inB.get(a[i]) === 1
+    for (let d = 0; d < a.length; d++) {
+      for (const i of [line + d, line - d]) if (unique(i)) return Math.max(0, b.indexOf(a[i]) + line - i)
+    }
+    return line
+  }
+
   /** 新版中新增或修改的非空白行（lines），與只刪除不新增的位置（dels，刪除處下一行的行號） */
   function changesOf({ a, b, map, kept, next }) {
     const blank = j => !b[j]?.trim()

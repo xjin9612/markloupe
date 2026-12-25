@@ -82,6 +82,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.changeMarks = new Map() // 標出改動的元素 → 它代表的改動（目前原文的行號）
       this.changeSeen = null
       this.changeVisible = new Set() // 在畫面中、還沒開始計時的改動標記
+      this.held = null // 圖表與公式畫完前要維持的閱讀位置，見 holdPosition
+      this.drawn = Promise.resolve() // 這次渲染的圖表與公式都畫完
       this.linkGen = 0 // 每次渲染加一；檢查連結的結果回來時已重新渲染就丟棄
       this.darkQuery = matchMedia('(prefers-color-scheme: dark)')
       // Mermaid 圖表另存圖片時暫時改用淺色（同列印與匯出 Word），取完圖再還原
@@ -150,6 +152,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.saveScroll = Markloupe.debounce(() => this.persistScroll(), 400)
       addEventListener('scroll', Markloupe.rafThrottle(() => this.onScroll()), { passive: true })
       addEventListener('resize', Markloupe.rafThrottle(() => this.onScroll()))
+      // 使用者自己捲動或操作後，圖表畫完時就不拉回還原的位置
+      for (const type of ['wheel', 'touchmove', 'pointerdown', 'keydown']) addEventListener(type, () => (this.held = null), { passive: true, capture: true })
       addEventListener('hashchange', () => this.scrollToHash())
       addEventListener('keydown', e => this.onKey(e))
       this.darkQuery.addEventListener('change', () => this.applyLive())
@@ -462,8 +466,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.enableTaskBoxes()
       Markloupe.processAlerts(this.article)
       Markloupe.processCodeBlocks(this.article)
-      Markloupe.renderMermaid(this.article, this.settings.mermaid)
-      Markloupe.renderMath(this.article, this.settings.math)
+      this.drawn = Promise.all([Markloupe.renderMermaid(this.article, this.settings.mermaid), Markloupe.renderMath(this.article, this.settings.math)])
       Markloupe.processImages(this.article)
       Markloupe.processLinks(this.article, this.settings.linkNewTab)
       this.checkLinks()
@@ -475,16 +478,18 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       document.title = h1 ? h1.dataset.mlText : fileName()
     }
 
-    /** 自動更新時重新渲染，保留捲動位置、摺疊狀態與表格狀態 */
+    /** 自動更新時重新渲染，保留閱讀位置、摺疊狀態與表格狀態 */
     update(src) {
       this.emptySince = 0
-      const y = scrollY
       const folded = Array.from(this.article.querySelectorAll(':scope > .ml-folded'), el => el.id)
       const tableStates = this.tables.map(t => t.getState())
       const mermaidFull = this.article.querySelector('.ml-mermaid-full')
       const mermaidIndex = mermaidFull ? [...this.article.querySelectorAll('.ml-mermaid')].indexOf(mermaidFull) : -1
-      // 全螢幕表格會鎖住頁面捲動，先解除，還原狀態時再套回
+      // 全螢幕的表格與圖表鎖住頁面捲動、不佔版面，先解除才量得到閱讀位置，還原狀態時再套回
       document.documentElement.classList.remove('ml-noscroll')
+      Markloupe.currentFullscreen()?.classList.remove('ml-table-full', 'ml-mermaid-full')
+      const rawMode = document.documentElement.classList.contains('ml-raw')
+      const pos = rawMode ? this.rawPosition() : this.held?.pos ?? this.readingPosition()
       const old = this.raw
       this.raw = src
       this.rawExact = location.protocol === 'file:' // 自動更新與衝突重載都是以 UTF-8 精確讀取
@@ -493,13 +498,18 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       // 表格還原排序前標記，標在列上的 class 才會跟著列移動
       this.showChanges(old, src)
       this.syncRawView()
-      this.tables.forEach((t, i) => t.setState(tableStates[i]))
-      if (mermaidFull) this.restoreMermaidFull(mermaidFull.dataset.mlMermaidCode, mermaidIndex)
       for (const id of folded) {
         const el = document.getElementById(id)
         if (el && el.parentElement === this.article) Markloupe.toggleFold(el, true)
       }
-      scrollTo(0, y)
+      // 全螢幕的表格不佔版面：先還原其他狀態並捲到閱讀位置，最後才套回全螢幕
+      this.tables.forEach((t, i) => t.setState({ ...tableStates[i], full: false }))
+      const target = typeof pos === 'number' ? pos : { ...pos, line: Markloupe.mapLine(old, src, pos.line) }
+      this.held = null
+      if (rawMode) this.scrollToRawPosition(target)
+      else this.holdPosition(target)
+      this.tables.forEach((t, i) => tableStates[i]?.full && t.setState(tableStates[i]))
+      if (mermaidFull) this.restoreMermaidFull(mermaidFull.dataset.mlMermaidCode, mermaidIndex)
     }
 
     /** 自動更新前全螢幕的 Mermaid 圖表：找原文相同、位置最接近的一張重新開啟 */
@@ -1079,24 +1089,80 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     }
 
     /**
-     * 閱讀畫面頂端對應的原文行號，0 起算
-     * 取蓋住頂端的最內層區塊，依頂端在區塊內的比例推算；頂端落在區塊間的空隙時取下一個區塊的開頭
+     * 閱讀位置：畫面頂端對應的原文行號 line（0 起算，小數為該行之內的比例），以及頂端到那一處的距離 gap（px）
+     * 取蓋住頂端的最內層區塊，依頂端在區塊內的比例推算；頂端落在沒有行號的區塊或空隙時，取下一個區塊的開頭，gap 為到它的距離
+     * @returns {{line: number, gap: number} | number} 在頁首，或頂端之後沒有帶行號的區塊時，為捲動的像素值
      */
-    readingTopLine() {
+    readingPosition() {
+      if (scrollY <= 0) return 0
       const top = this.viewTop()
       let hit = null
       for (const el of this.article.querySelectorAll('[data-ml-line][data-ml-end]')) {
         const r = el.getBoundingClientRect()
-        if (!r.height || r.bottom <= top) continue
+        // 摺疊中的元素看不到，但仍有外框
+        if (!r.height || r.bottom <= top || el.closest('[data-ml-fold]')) continue
         if (r.top > top) {
-          hit ??= { el, r, frac: 0 }
+          hit ??= { el, r }
           break
         }
-        hit = { el, r, frac: (top - r.top) / r.height }
+        hit = { el, r }
       }
-      if (!hit) return null
+      if (!hit) return scrollY
       const start = +hit.el.dataset.mlLine
-      return start + Math.floor(hit.frac * (+hit.el.dataset.mlEnd - start))
+      if (hit.r.top > top) return { line: start, gap: hit.r.top - top }
+      return { line: start + ((top - hit.r.top) / hit.r.height) * (+hit.el.dataset.mlEnd - start), gap: 0 }
+    }
+
+    /** 閱讀畫面頂端對應的原文行號，0 起算 */
+    readingTopLine() {
+      const pos = this.readingPosition()
+      return typeof pos === 'number' ? null : Math.floor(pos.line)
+    }
+
+    /** 捲到 readingPosition 的位置，不展開摺疊的章節；那一處看不到時取之後第一個看得到的區塊 */
+    scrollToPosition(pos) {
+      if (typeof pos === 'number') return scrollTo(0, pos)
+      const { line, gap } = pos
+      let hit = null
+      for (const el of this.article.querySelectorAll('[data-ml-line][data-ml-end]')) {
+        const after = +el.dataset.mlLine > line
+        if (after && hit) break
+        if (!after && +el.dataset.mlEnd <= line) continue
+        if (el.closest('[data-ml-fold]') || !el.getClientRects().length) continue
+        hit = el
+        if (after) break
+      }
+      if (!hit) return scrollTo(0, document.documentElement.scrollHeight)
+      const start = +hit.dataset.mlLine
+      const frac = Math.max(0, (line - start) / (+hit.dataset.mlEnd - start))
+      const r = hit.getBoundingClientRect()
+      scrollTo(0, scrollY + r.top + frac * r.height - gap - this.viewTop())
+    }
+
+    /** 原始文字模式看不到內文，全螢幕的表格與圖表不佔版面：這兩種情況量不到閱讀位置 */
+    canMeasure() {
+      return !document.documentElement.classList.contains('ml-raw') && !Markloupe.currentFullscreen()
+    }
+
+    /** 捲到 pos；圖表與公式畫完會改變高度，期間使用者沒有捲動，就在畫完後再定位一次 */
+    async holdPosition(pos) {
+      this.scrollToPosition(pos)
+      const held = { pos, y: scrollY, height: document.documentElement.scrollHeight }
+      this.held = held
+      await this.drawn
+      await document.fonts.ready // 公式的字型
+      if (this.held !== held) return
+      this.held = null
+      if (this.canMeasure()) this.scrollToPosition(pos)
+      this.onScroll()
+    }
+
+    /** 高度沒變而捲動位置變了，是使用者捲動；高度變了則是瀏覽器因應上方內容的變化自行調整 */
+    checkHeld() {
+      if (!this.held) return
+      const height = document.documentElement.scrollHeight
+      if (height === this.held.height && Math.abs(scrollY - this.held.y) > 1) this.held = null
+      else Object.assign(this.held, { height, y: scrollY })
     }
 
     /** 原始文字畫面頂端的行號，0 起算：第一個有一半以上露出的行 */
@@ -1115,35 +1181,36 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       return lo
     }
 
-    scrollToRawLine(line) {
+    scrollToRawLine(line, gap = 0) {
       const row = this.rawView.children[line]
-      if (row) scrollTo(0, scrollY + row.getBoundingClientRect().top - this.viewTop())
+      if (row) scrollTo(0, scrollY + row.getBoundingClientRect().top - this.viewTop() - gap)
+    }
+
+    /** 原始文字畫面的位置：頂端的行號，與頂端到那一行上緣的距離（可為負值）；在頁首時為 0 */
+    rawPosition() {
+      const line = scrollY > 0 ? this.rawTopLine() : null
+      return line == null ? 0 : { line, gap: this.rawView.children[line].getBoundingClientRect().top - this.viewTop() }
+    }
+
+    scrollToRawPosition(pos) {
+      if (typeof pos === 'number') scrollTo(0, pos)
+      else this.scrollToRawLine(Math.min(Math.floor(pos.line), this.rawView.children.length - 1), pos.gap)
     }
 
     /**
      * 捲到涵蓋這一行、畫面上看得到的最內層區塊；這一行在區塊之間（空白行）時捲到下一個區塊
      * 區塊在摺疊的章節裡就先展開；在收合的 <details> 裡時改用外層的區塊
      */
-    scrollToReadingLine(n) {
-      const hits = []
-      let next = null
+    scrollToReadingLine(line) {
+      let target = null
       for (const el of this.article.querySelectorAll('[data-ml-line][data-ml-end]')) {
-        const start = +el.dataset.mlLine
-        if (start <= n && n < +el.dataset.mlEnd) hits.push(el)
-        else if (start > n) {
-          next = el
-          break
-        }
+        const after = +el.dataset.mlLine > line
+        if (after && target) break
+        if (after || line < +el.dataset.mlEnd) target = el
+        if (after) break
       }
-      const target = hits.at(-1) || next
-      if (!target) return scrollTo(0, document.documentElement.scrollHeight)
-      Markloupe.revealElement(this.article, target)
-      const el = hits.findLast(e => e.getClientRects().length) || next
-      if (!el?.getClientRects().length) return
-      const start = +el.dataset.mlLine
-      const frac = hits.includes(el) ? (n - start) / (+el.dataset.mlEnd - start) : 0
-      const r = el.getBoundingClientRect()
-      scrollTo(0, scrollY + r.top + frac * r.height - this.viewTop())
+      if (target) Markloupe.revealElement(this.article, target)
+      this.scrollToPosition({ line, gap: 0 })
     }
 
     /** 原始文字模式才建立逐行的畫面（大檔有數萬行）；原文變了就重建 */
@@ -1186,6 +1253,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
     /* ---------- 捲動 ---------- */
     onScroll() {
+      this.checkHeld()
       const max = document.documentElement.scrollHeight - innerHeight
       this.progress.style.transform = `scaleX(${max > 0 ? Math.min(1, scrollY / max) : 0})`
       // 保留位置、只切換可見（見 content.css）：用 hidden 移除會讓整排靠右的按鈕位移
@@ -1213,10 +1281,10 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     }
 
     async persistScroll() {
-      if (document.documentElement.classList.contains('ml-raw')) return
       if (!Markloupe.alive()) return this.onOrphaned()
+      if (this.held || !this.canMeasure()) return
       try {
-        await chrome.runtime.sendMessage({ type: 'save-position', y: Math.round(scrollY) })
+        await chrome.runtime.sendMessage({ type: 'save-position', pos: this.readingPosition() })
       } catch {
         // 記住捲動位置是附加功能，失敗不影響閱讀
       }
@@ -1225,8 +1293,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     async restoreScroll() {
       try {
         const data = (await chrome.storage.local.get(Markloupe.POS_KEY))[Markloupe.POS_KEY] || {}
-        const y = data[this.posKey()]
-        if (y) scrollTo(0, y)
+        const pos = data[this.posKey()]
+        if (pos) this.holdPosition(pos)
       } catch {
         // 同上
       }
