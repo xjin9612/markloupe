@@ -52,7 +52,7 @@
     "message": "Dark"
   },
   "toolTocTitle": {
-    "message": "Show / hide outline (t)"
+    "message": "Show / hide sidebar (t)"
   },
   "toolWidth": {
     "message": "Width: $1"
@@ -298,7 +298,7 @@
     "message": "Tasks in files on WSL or network paths can't be saved"
   },
   "taskReadonlyOff": {
-    "message": "Saving checkboxes is turned off — turn it on in the popup"
+    "message": "Saving checkboxes is turned off. Turn it on in the Markloupe popup"
   },
   "taskAmbiguous": {
     "message": "Several authorized folders contain this file, so Markloupe can't tell which one to save. Remove the extra folder"
@@ -326,6 +326,9 @@
   },
   "mermaidSource": {
     "message": "Source"
+  },
+  "mermaidLoadError": {
+    "message": "The diagram library could not be loaded"
   },
   "mermaidError": {
     "message": "Mermaid syntax error"
@@ -451,7 +454,7 @@
     "message": "Can't read this folder"
   },
   "filesNetwork": {
-    "message": "Folder lists, auto-reload and saving checked tasks don't work for files on WSL or network paths: Chrome doesn't let extensions read these paths."
+    "message": "Folder lists, live reload and saving checked tasks don't work for files on WSL or network paths: Chrome doesn't let extensions read these paths."
   },
   "filesEmpty": {
     "message": "(no Markdown files)"
@@ -625,7 +628,7 @@
     "message": "All"
   },
   "optTocHidden": {
-    "message": "Hide outline by default"
+    "message": "Hide sidebar by default"
   },
   "optTableWrap": {
     "message": "Wrap table cells"
@@ -715,7 +718,7 @@
     "message": "Check interval (ms)"
   },
   "optRefreshHighlight": {
-    "message": "Highlight changes after auto refresh"
+    "message": "Highlight changes after live reload"
   },
   "changesCount": {
     "message": "Changes: $1"

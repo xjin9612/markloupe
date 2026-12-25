@@ -466,6 +466,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         el.querySelector('.ml-anchor').after(copyBtn)
       }
       Markloupe.processTaskLists(this.article, this.md.markloupeNonce)
+      this.toc.setStats(Markloupe.readingStats(this.article)) // 在加上程式碼、表格等按鈕之前，按鈕文字才不會算進字數
       this.enableTaskBoxes()
       Markloupe.processAlerts(this.article)
       Markloupe.processCodeBlocks(this.article)
@@ -476,7 +477,6 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.tables = Array.from(this.article.querySelectorAll('table'), t => Markloupe.enhanceTable(t, this.settings, this.lines()))
 
       this.toc.build(headings, this.settings.tocDepth)
-      this.toc.setStats(Markloupe.readingStats(this.article))
       const h1 = this.article.querySelector('h1')
       document.title = h1 ? h1.dataset.mlText : fileName()
     }
@@ -501,10 +501,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       // 表格還原排序前標記，標在列上的 class 才會跟著列移動
       this.showChanges(old, src)
       this.syncRawView()
-      for (const id of folded) {
-        const el = document.getElementById(id)
-        if (el && el.parentElement === this.article) Markloupe.toggleFold(el, true)
-      }
+      Markloupe.foldHeadings(this.article, folded)
       // 全螢幕的表格不佔版面：先還原其他狀態並捲到閱讀位置，最後才套回全螢幕
       this.tables.forEach((t, i) => t.setState({ ...tableStates[i], full: false }))
       const target = typeof pos === 'number' ? pos : { ...pos, line: Markloupe.mapLine(old, src, pos.line) }

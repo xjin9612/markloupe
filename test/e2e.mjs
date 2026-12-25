@@ -1100,6 +1100,60 @@ try {
   })
   await sw.evaluate(() => Markloupe.saveSettings({ theme: 'auto', textWidth: 1200, tocHidden: false }))
 
+  await check('字數只算文件內容，不含介面按鈕的文字', async () => {
+    const file = join(work, 'stats.md')
+    // 中文 4＋2＋2＋2 字，英文 const、a、1 共 3 個單字
+    writeFileSync(file, '# 標題文字\n\n- [ ] 任務\n\n```js\nconst a = 1\n```\n\n| 甲乙 |\n| --- |\n| 丙丁 |\n')
+    const sp = await openDoc(pathToFileURL(file).href)
+    try {
+      assert.match(await sp.textContent('.ml-toc-stats'), /^約 13 字/)
+    } finally {
+      await sp.close()
+    }
+  })
+  await check('字級快捷鍵可到設定允許的 10 與 32；原始文字跟著字級縮放', async () => {
+    const wait = px => until(async () => (await sw.evaluate(() => Markloupe.loadSettings())).fontSize === px)
+    await page.bringToFront()
+    try {
+      await sw.evaluate(() => Markloupe.saveSettings({ fontSize: 28 }))
+      await pageUntil(page, () => document.querySelector('.ml-tool-font').textContent === '字級：175%')
+      await page.keyboard.press('+')
+      await wait(32)
+      await page.keyboard.press('+')
+      assert.equal(await page.textContent('.ml-tool-font'), '字級：200%')
+      await page.keyboard.press('r')
+      assert.equal(await page.$eval('.ml-source-view', el => getComputedStyle(el).fontSize), '28px', '原始文字是內文的 .875 倍')
+      await page.keyboard.press('r')
+      await sw.evaluate(() => Markloupe.saveSettings({ fontSize: 12 }))
+      await pageUntil(page, () => document.querySelector('.ml-tool-font').textContent === '字級：75%')
+      await page.keyboard.press('-')
+      await wait(10)
+    } finally {
+      if (await page.evaluate(() => document.documentElement.classList.contains('ml-raw'))) await page.keyboard.press('r')
+      await sw.evaluate(() => Markloupe.saveSettings({ fontSize: 16 }))
+      await pageUntil(page, () => document.querySelector('.ml-tool-font').textContent === '字級：100%')
+    }
+  })
+  await check('自動更新還原很多摺疊的章節時，只通知一次', async () => {
+    const file = join(work, 'many-folds.md')
+    const src = `# 摺疊\n\n${Array.from({ length: 60 }, (_, i) => `## 節 ${i}\n\n內文 ${i}\n`).join('\n')}`
+    writeFileSync(file, src)
+    const fp = await openDoc(pathToFileURL(file).href)
+    try {
+      await fp.keyboard.press('[')
+      assert.equal(await fp.locator('.ml-folded').count(), 60)
+      await fp.evaluate(() => {
+        window.mlFolds = 0
+        document.querySelector('.markdown-body').addEventListener('markloupe:fold', () => window.mlFolds++)
+      })
+      writeFileSync(file, src.replace('# 摺疊', '# 摺疊後更新'))
+      await pageUntil(fp, () => document.title === '摺疊後更新', 5000)
+      assert.equal(await fp.locator('.ml-folded').count(), 60, '維持摺疊')
+      assert.equal(await fp.evaluate(() => window.mlFolds), 1)
+    } finally {
+      await fp.close()
+    }
+  })
   await check('字體大小：工具列選單與 +／-／0 鍵等比縮放整篇文件，所有分頁同步', async () => {
     const sizes = p =>
       p.evaluate(() => {
@@ -1168,6 +1222,22 @@ try {
   })
 
   /* ---------- 窄螢幕 ---------- */
+  await check('窄螢幕：420px 寬時工具列不超出畫面', async () => {
+    const np = await openDoc()
+    try {
+      for (const lang of ['zh_TW', 'en']) {
+        await sw.evaluate(l => Markloupe.saveSettings({ uiLang: l }), lang)
+        await np.setViewportSize({ width: 420, height: 800 })
+        await np.reload()
+        await np.waitForSelector('#ml-root .markdown-body h1')
+        const r = await np.$eval('.ml-toolbar', el => ({ content: el.scrollWidth, view: el.clientWidth }))
+        assert.ok(r.content <= r.view, `${lang}：${r.content} > ${r.view}`)
+      }
+    } finally {
+      await sw.evaluate(() => Markloupe.saveSettings({ uiLang: 'auto' }))
+      await np.close()
+    }
+  })
   await check('窄螢幕：目錄為抽屜', async () => {
     await page2.bringToFront() // 背景分頁不會跑 CSS 轉場
     await page2.setViewportSize({ width: 420, height: 800 })
@@ -1822,6 +1892,67 @@ try {
       await sw.evaluate(() => Markloupe.saveSettings({ textWidth: 1200 }))
     }
   })
+  await check('popup：自訂寬度超出範圍時，欄位改為實際儲存的值', async () => {
+    try {
+      await pop.selectOption('[name=textWidth]', 'custom')
+      await pop.fill('[name=customWidth]', '200')
+      await pop.locator('[name=customWidth]').blur()
+      await until(async () => (await sw.evaluate(() => Markloupe.loadSettings())).textWidth === 480)
+      assert.equal(await pop.inputValue('[name=customWidth]'), '480')
+    } finally {
+      await sw.evaluate(() => Markloupe.saveSettings({ textWidth: 1200 }))
+      await pop.reload()
+    }
+  })
+  await check('popup：Word 字級、紙張與記錄最近文件立即生效，不提示重新整理', async () => {
+    const status = () => pop.textContent('#status')
+    try {
+      for (const change of [
+        () => pop.$eval('[name=docxPaper]', el => ((el.value = 'Letter'), el.dispatchEvent(new Event('change', { bubbles: true })))),
+        () => pop.$eval('[name=docxFontSize]', el => ((el.value = '12'), el.dispatchEvent(new Event('change', { bubbles: true })))),
+        () => pop.$eval('[name=recentFiles]', el => el.click()),
+      ]) {
+        await pop.evaluate(() => document.querySelector('#status').replaceChildren())
+        await change()
+        await pop.waitForFunction(() => document.querySelector('#status').textContent)
+        assert.equal(await status(), '已儲存')
+      }
+    } finally {
+      await sw.evaluate(() => Markloupe.saveSettings({ docxPaper: 'A4', docxFontSize: Markloupe.DEFAULTS.docxFontSize, recentFiles: true }))
+      await pop.reload()
+    }
+  })
+  await check('popup：匯入設定或開啟同步後介面語言改變，文字立即更新', async () => {
+    const heading = () => pop.textContent('[data-i18n=optTaskWrite]')
+    const zh = await heading()
+    try {
+      await pop.setInputFiles('#settings-file', { name: 's.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ markloupe: 1, settings: { uiLang: 'en' } })) })
+      await pop.waitForFunction(() => document.documentElement.lang === 'en', null, { timeout: 3000 })
+      const en = await heading()
+      assert.notEqual(en, zh)
+      assert.match(await pop.textContent('#status'), /[A-Za-z]/)
+      // 關閉同步、本機改回中文，再開啟同步：套用雲端的英文
+      await pop.$eval('[name=syncEnabled]', el => el.checked && el.click())
+      await until(() => sw.evaluate(async () => !(await Markloupe.isSyncEnabled())))
+      await sw.evaluate(() => Markloupe.saveSettings({ uiLang: 'zh_TW' }))
+      await pop.reload()
+      await pop.waitForFunction(() => document.documentElement.lang === 'zh-TW')
+      await sw.evaluate(async () => {
+        const k = Markloupe.SETTINGS_KEY
+        const data = (await chrome.storage.sync.get(k))[k]
+        await chrome.storage.sync.set({ [k]: { ...data, uiLang: 'en', _from: 'other-device' } })
+      })
+      await pop.$eval('[name=syncEnabled]', el => el.click())
+      await pop.waitForFunction(() => document.documentElement.lang === 'en', null, { timeout: 3000 })
+      assert.equal(await heading(), en)
+    } finally {
+      await sw.evaluate(async () => {
+        await Markloupe.setSyncEnabled(true)
+        await Markloupe.saveSettings({ uiLang: 'auto' })
+      })
+      await pop.reload()
+    }
+  })
   await check('popup 下拉選單在三種介面語言都放得下最長的選項', async () => {
     const too = []
     try {
@@ -2011,6 +2142,59 @@ try {
       await wrap.evaluate(el => {
         if (el.classList.contains('ml-mermaid-full')) el.querySelector('.ml-mermaid-full-btn').click()
       })
+    }
+  })
+  await check('Mermaid：沒有圖可縮放時（語法錯誤、還在繪製），全螢幕的縮放按鈕與滾輪不出錯', async () => {
+    const file = join(work, 'mermaid-bad.md')
+    writeFileSync(file, '# 錯誤的圖\n\n```mermaid\nflowchart TD\n  A --> \n```\n')
+    const mp = await openDoc(pathToFileURL(file).href)
+    const errs = []
+    mp.on('pageerror', e => errs.push(e.message))
+    try {
+      await mp.waitForSelector('.ml-mermaid-error')
+      await mp.locator('.ml-mermaid').hover()
+      await mp.click('.ml-mermaid-toggle')
+      await mp.click('.ml-mermaid-full-btn')
+      await mp.locator('.ml-mermaid-zoom').first().click()
+      await mp.mouse.move(400, 300)
+      await mp.mouse.wheel(0, 200)
+      await mp.waitForTimeout(200)
+      assert.deepEqual(errs, [])
+    } finally {
+      await mp.close()
+    }
+  })
+  await check('Mermaid 與 KaTeX 載入失敗時顯示原始碼，之後的更新會再試一次', async () => {
+    const url = `http://127.0.0.1:${port}/docs/retry.md`
+    const rp = await openDoc(url)
+    try {
+      const run = (broken, title) =>
+        sw.evaluate(
+          async ([u, bad, h]) => {
+            const [tab] = await chrome.tabs.query({ url: u })
+            await chrome.scripting.executeScript({
+              target: { tabId: tab.id },
+              args: [bad, h],
+              func: async (bad, h) => {
+                self.realGetURL ??= chrome.runtime.getURL
+                chrome.runtime.getURL = bad ? () => 'chrome-extension://invalid/x.js' : self.realGetURL
+                Markloupe.app.update(`# ${h}\n\n\`\`\`mermaid\ngraph LR\n  A --> B\n\`\`\`\n\n公式 $x^2$\n`)
+                await Markloupe.app.drawn
+              },
+            })
+          },
+          [url, broken, title],
+        )
+      await run(true, '失敗')
+      assert.equal(await rp.locator('.ml-mermaid pre').first().isVisible(), true, '顯示原始碼')
+      assert.equal(await rp.locator('.ml-mermaid-pending').count(), 0)
+      assert.equal(await rp.locator('.ml-mermaid-error strong').textContent(), '圖表程式庫載入失敗')
+      assert.equal(await rp.locator('.math-inline').textContent(), '$x^2$')
+      await run(false, '重試')
+      assert.equal(await rp.locator('.ml-mermaid-view svg').count(), 1, '重新載入後畫出圖表')
+      assert.equal(await rp.locator('.katex').count(), 1, '重新載入後畫出公式')
+    } finally {
+      await rp.close()
     }
   })
   await check('Mermaid：圖片選單在深色主題下也輸出淺色的 PNG 與 SVG，可複製 PNG，完成後還原深色', async () => {
@@ -3972,6 +4156,16 @@ try {
       await ip.close()
     }
   })
+  await check('Obsidian 語法：[[Page.mdx]] 連到 .mdx 檔，不補 .md', async () => {
+    const file = join(work, 'wikilink-mdx.md')
+    writeFileSync(file, '# 連結\n\n[[Page.mdx]]\n')
+    const wp = await openDoc(pathToFileURL(file).href)
+    try {
+      assert.equal(await wp.getAttribute('.markdown-body p a', 'href'), 'Page.mdx')
+    } finally {
+      await wp.close()
+    }
+  })
   await check('Obsidian 語法：[[wikilink]] 連到同資料夾的筆記與標題，![[圖片]] 顯示圖片，提示框可摺疊與自訂標題', async () => {
     const dir = join(work, 'obsidian')
     mkdirSync(dir, { recursive: true })
@@ -4733,7 +4927,7 @@ try {
     assert.equal(await b.getAttribute('data-ml-readonly'), 'taskReadonlyOff')
     const was = await b.isChecked()
     await b.click()
-    await p2.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent === '勾選寫回已關閉，可在 popup 開啟')
+    await p2.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent === '勾選寫回已關閉，可在 Markloupe 圖示的設定中開啟')
     assert.equal(await b.isChecked(), was, '勾選狀態不變')
     assert.equal((await opfs.read('tasks.md')).text, before, '檔案不變')
     await p2.close()

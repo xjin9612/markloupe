@@ -142,7 +142,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
   // 連到目前文件所在資料夾的相對路徑。Markloupe 不讀其他檔案，無法像 Obsidian 在整個資料夾找同名檔案
   const IMAGE_EXT = /\.(?:png|jpe?g|gif|svg|webp|avif|bmp)$/i
   // 有這些副檔名時照原樣連結，其他一律視為筆記補上 .md（筆記名稱可能含有點）
-  const FILE_EXT = /\.(?:md|markdown|mdown|mkd|txt|pdf|html?|canvas|png|jpe?g|gif|svg|webp|avif|bmp|mp3|mp4|webm|ogg|wav|m4a)$/i
+  const FILE_EXT = /\.(?:md|markdown|mdown|mkd|mdx|txt|pdf|html?|canvas|png|jpe?g|gif|svg|webp|avif|bmp|mp3|mp4|webm|ogg|wav|m4a)$/i
   const SIZE_RE = /^(\d+)(?:x(\d+))?$/
 
   function wikilinkPlugin(md) {

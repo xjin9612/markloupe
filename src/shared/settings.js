@@ -61,11 +61,11 @@ Markloupe.FONT_MIN = 10
 Markloupe.FONT_MAX = 32
 Markloupe.FONT_PRESETS = [12, 14, 16, 18, 20, 24, 28]
 
-/** 放大／縮小一級：跳到下一個預設尺寸；自訂尺寸先跳到最接近的預設值 */
+/** 放大／縮小一級：跳到下一個預設尺寸，預設尺寸之外再到上下限；自訂尺寸先跳到最接近的預設值 */
 Markloupe.stepFontSize = function (current, dir) {
   const list = Markloupe.FONT_PRESETS
   const next = dir > 0 ? list.find(v => v > current) : [...list].reverse().find(v => v < current)
-  return next ?? Math.min(Markloupe.FONT_MAX, Math.max(Markloupe.FONT_MIN, current))
+  return next ?? (dir > 0 ? Markloupe.FONT_MAX : Markloupe.FONT_MIN)
 }
 
 Markloupe.fontPercent = function (px) {

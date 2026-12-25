@@ -91,10 +91,16 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
   }
 
   function load() {
-    loading ??= import(chrome.runtime.getURL(ENTRY)).then(m => {
-      document.documentElement.dataset.mlMermaid = 'loaded'
-      return m.default
-    })
+    loading ??= import(chrome.runtime.getURL(ENTRY)).then(
+      m => {
+        document.documentElement.dataset.mlMermaid = 'loaded'
+        return m.default
+      },
+      err => {
+        loading = null // 下次繪製時重試
+        throw err
+      },
+    )
     return loading
   }
 
@@ -119,6 +125,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     const zoomAt = (next, cx, cy) => {
       next = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, next))
       const c = svgCenter()
+      if (!c) return
       const px = cx - c.x
       const py = cy - c.y
       x = px - ((px - x) * next) / zoom
@@ -126,14 +133,15 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       zoom = next
       apply()
     }
-    /** 未變形時 SVG 的中心：以自身中心縮放時中心只受位移影響，扣掉位移即可 */
+    /** 未變形時 SVG 的中心：以自身中心縮放時中心只受位移影響，扣掉位移即可；語法錯誤或還沒畫好時為 null */
     const svgCenter = () => {
-      const r = view().querySelector('svg').getBoundingClientRect()
+      const r = view().querySelector('svg')?.getBoundingClientRect()
+      if (!r) return null
       return { x: r.left + r.width / 2 - x, y: r.top + r.height / 2 - y }
     }
     const zoomCenter = factor => {
       const c = svgCenter()
-      zoomAt(zoom * factor, c.x, c.y)
+      if (c) zoomAt(zoom * factor, c.x, c.y)
     }
     const reset = () => {
       zoom = 1
@@ -335,12 +343,12 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     wrap.dataset.mlMermaidTheme = theme
   }
 
-  function setError(wrap, err) {
+  function setError(wrap, err, title = t('mermaidError')) {
     const view = wrap.querySelector('.ml-mermaid-view')
     view.classList.remove('ml-mermaid-pending')
     view.classList.add('ml-mermaid-error')
     const msg = String(err?.message || err).trim().split('\n').slice(0, 6).join('\n')
-    view.replaceChildren(h('strong', { text: t('mermaidError') }), h('pre', { text: msg }))
+    view.replaceChildren(h('strong', { text: title }), h('pre', { text: msg }))
     delete wrap.dataset.mlMermaidTheme
     showSource(wrap, true)
   }
@@ -351,7 +359,13 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     const code = wrap.dataset.mlMermaidCode
     const key = `${theme}\n${code}`
     if (cache.has(key)) return setSvg(wrap, cache.get(key), theme)
-    const mermaid = await load()
+    let mermaid
+    try {
+      mermaid = await load()
+    } catch (err) {
+      if (wrap.isConnected) setError(wrap, err, t('mermaidLoadError'))
+      return
+    }
     mermaid.initialize({
       startOnLoad: false,
       securityLevel: 'strict',

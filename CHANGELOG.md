@@ -12,6 +12,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Sorting a table treats `-`, `—` and `N/A` as empty, so the rest of the column still sorts as numbers. Columns of durations such as `90 s`, `5 min` and `1h 30m` sort by length, dates with and without a time sort correctly together, and text sorts by the document's language
 - Tables and diagrams inside quotes and lists fill the window in fullscreen, and **Alt+Shift+R** no longer leaves a page you cannot scroll when something is in fullscreen
 - Documents with hundreds of tables open much faster
+- The word count in the sidebar no longer includes button labels
+- The `+` and `-` keys reach the largest and smallest font sizes allowed in the popup (32 and 10 px), and the raw source follows the font size
+- The toolbar fits in 420 px wide windows
+- `[[Page.mdx]]` links to `Page.mdx` instead of `Page.mdx.md`
+- Live reload is faster in documents with hundreds of folded sections
+- Zooming a Mermaid diagram that has not been drawn no longer causes an error. If the diagram or formula library fails to load, the source is shown and the next update tries again
+- Popup: the custom width field shows the value that was saved, the interface language changes right away after importing settings or turning on sync, and settings that apply immediately no longer ask you to reload
+- Interface wording: the button and the setting that hide the sidebar now say *sidebar* instead of *outline*, live reload has the same name everywhere, and the Simplified Chinese text uses mainland terms
 - Word shows English text, numbers and code in the fonts set in the popup. In Chinese, Japanese and Korean documents it used the Chinese, Japanese or Korean font for them
 - Live reload keeps you on the same paragraph when text is added or removed above it, in the reading view and in the raw source
 - Reopening a document returns to the paragraph you were reading even if the window width or the font size changed, and stays there after diagrams and formulas finish drawing

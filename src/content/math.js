@@ -13,12 +13,15 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
   function load() {
     loading ??= (async () => {
-      await adoptStyle()
       const mod = await import(chrome.runtime.getURL(ENTRY))
+      await adoptStyle()
       katex = mod.default
       document.documentElement.dataset.mlMath = 'loaded'
       return katex
-    })()
+    })().catch(err => {
+      loading = null // 下次渲染時重試
+      throw err
+    })
     return loading
   }
 
