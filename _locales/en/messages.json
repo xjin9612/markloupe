@@ -684,6 +684,9 @@
   "optLinkCheck": {
     "message": "Mark links to missing local files"
   },
+  "optSingleKeys": {
+    "message": "Single-key shortcuts (t, r, / and more)"
+  },
   "linkBroken": {
     "message": "File not found"
   },
@@ -915,6 +918,9 @@
   "focusOn": {
     "message": "Focus mode: toolbar and sidebar hidden. Press f or the button at the top right to leave"
   },
+  "focusOnButton": {
+    "message": "Focus mode: toolbar and sidebar hidden. Use the button at the top right to leave"
+  },
   "focusOff": {
     "message": "Focus mode off"
   },
@@ -956,6 +962,9 @@
   },
   "toggleSidebar": {
     "message": "Show or hide sidebar"
+  },
+  "skipToContent": {
+    "message": "Skip to content"
   },
   "filesUpLabel": {
     "message": "Parent folder"

@@ -92,6 +92,12 @@ Markloupe.downloadBlob = function (blob, name) {
 // Markdown 副檔名：匯出的檔名與匯出檔裡改寫的 .md 連結共用，兩者才對得上
 Markloupe.MD_EXT = /\.(md|markdown|mkd|mdx)$/i
 
+/** 按鈕提示：文字最後以括號註明單鍵快捷鍵；單鍵快捷鍵關閉時（Markloupe.singleKeys）去掉括號 */
+Markloupe.keyTitle = function (key) {
+  const text = Markloupe.t(key)
+  return Markloupe.singleKeys === false ? text.replace(/\s*[（(][^（(]*[）)]$/, '') : text
+}
+
 /** 文件的檔名，不含 Markdown 副檔名（匯出與下載的預設檔名） */
 Markloupe.docBaseName = function () {
   let base = location.pathname.split('/').pop() || 'document'

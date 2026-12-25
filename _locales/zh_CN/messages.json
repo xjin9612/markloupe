@@ -684,6 +684,9 @@
   "optLinkCheck": {
     "message": "标出指向不存在本地文件的链接"
   },
+  "optSingleKeys": {
+    "message": "单键快捷键（t、r、/ 等）"
+  },
   "linkBroken": {
     "message": "找不到这个文件"
   },
@@ -915,6 +918,9 @@
   "focusOn": {
     "message": "专注模式：已隐藏工具栏与侧边栏，按 f 或右上角的按钮退出"
   },
+  "focusOnButton": {
+    "message": "专注模式：已隐藏工具栏与侧边栏，按右上角的按钮退出"
+  },
   "focusOff": {
     "message": "已退出专注模式"
   },
@@ -956,6 +962,9 @@
   },
   "toggleSidebar": {
     "message": "显示／收起侧边栏"
+  },
+  "skipToContent": {
+    "message": "跳到内容"
   },
   "filesUpLabel": {
     "message": "上一层文件夹"
