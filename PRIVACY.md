@@ -2,23 +2,24 @@
 
 English | [繁體中文](PRIVACY.zh-TW.md)
 
-*Last updated: 2026-11-21*
+*Last updated: 2026-12-24*
 
-Markloupe is a browser extension that displays Markdown files. **It does not collect, sell or send your data to anyone.** It has no account, no analytics, no ads and no server of its own. Everything described below stays in your browser on your computer.
+Markloupe is a browser extension that displays Markdown files. **It does not collect, sell or send your data to anyone.** It has no account, no analytics, no ads and no server of its own. Everything described below stays in your browser on your computer. The one exception is settings sync: while it's on, your browser copies your settings to your other computers (see below).
 
 ## What Markloupe stores, and where
 
 | Data | Where it is kept | Why |
 |---|---|---|
 | Your settings (theme, colors, custom CSS, font size, text width, language, and the other options in the popup) | The extension's own storage (`chrome.storage.local`). With settings sync on, also `chrome.storage.sync` (see below) | So your choices apply every time you open a document |
-| Reading position: the address of the last 300 Markdown files you opened and how far you had scrolled | The extension's own storage (`chrome.storage.local`) | To return you to the same place when you reopen a file. Older entries are removed automatically. Files opened in an incognito window are not recorded |
+| Reading position: the address of the last 300 Markdown files you opened and where you were in each | The extension's own storage (`chrome.storage.local`) | To return you to the same place when you reopen a file. Older entries are removed automatically. Files opened in an incognito window are not recorded |
 | Recent and pinned documents: the address and title of the last 20 Markdown documents you opened, and of up to 20 you pinned | The extension's own storage (`chrome.storage.local`) | To list them in the sidebar's **Recent** tab of local documents and in the popup, so you can open them again. Documents opened in an incognito window are not recorded. Turn it off or clear the list in the popup; turning it off also clears the recent list |
 | Folders you allowed for task check-off | The extension's own database (IndexedDB), as folder access handles from Chrome | So checking a box can write back to the file without asking again. Remove them from the popup → **Manage folders** |
 | Word template you chose: its file name and its style and theme definitions (fonts, sizes, colors, spacing), not the document text | The extension's own storage (`chrome.storage.local`) | To apply the template's styles when you export a Word document. Remove it in the popup → **Word export** |
 | Folder tree of each tab: the starting folder, which subfolders are open, and the names it has listed | The extension's own session storage (`chrome.storage.session`). It is removed when you close the tab or the browser | So the tree stays as it was when you open another file in the same tab |
+| Device ID: a random ID that says nothing about you or your computer | The extension's own storage (`chrome.storage.local`). With settings sync on, it is also saved to `chrome.storage.sync` along with your settings | To tell which computer wrote the synced settings, so an older change doesn't replace a newer setting on this computer |
 | Small interface states: which popup sections are open, the sidebar of the current tab, the theme of the loading screen | The browser's storage for the popup or for local `file://` pages only (`localStorage`, `sessionStorage`). Markloupe does not read or write the storage of websites | So the interface looks the same as you left it |
 
-**Settings sync** is on by default and can be turned off in the popup. While it's on, your settings are also saved to `chrome.storage.sync`. Your browser then copies them to your other computers through your Google or Microsoft account. Markloupe never receives or sends this data; the browser handles the sync. Folder access, reading positions, recent and pinned documents, the Word template, the custom editor URL and the sidebar width are never synced.
+**Settings sync** is on by default and can be turned off in the popup. While it's on, your settings and the device ID are also saved to `chrome.storage.sync`. Your browser then copies them to your other computers through your Google or Microsoft account. Markloupe never receives or sends this data; the browser handles the sync. Folder access, reading positions, recent and pinned documents, the Word template, the custom editor URL, the sidebar width and the **Enabled** switch are never synced.
 
 Uninstalling Markloupe deletes all of this data from your computer.
 
@@ -26,14 +27,14 @@ Uninstalling Markloupe deletes all of this data from your computer.
 
 Markloupe never sends your data anywhere. It makes network requests on its own in only two cases:
 
-- **Live reload** of a Markdown file opened from a website reloads that same address from that same website, the way pressing Reload would. No other site is contacted.
+- **Live reload** of a Markdown file opened from a website reloads that same address, the way pressing Reload would. If the website redirects the address, the browser follows the redirect.
 - **Export** as an HTML **Single file** or as a **Word document** downloads the images the document shows from wherever they are hosted, to embed them in the exported file. This happens only when you choose one of these options.
 - **Images and links** inside a document are loaded from wherever the document points, as with any web page. Apart from the export above, Markloupe does not add requests of its own.
 - **Mermaid diagrams and math** are drawn with libraries packaged inside the extension. No code or data is downloaded from elsewhere.
 
 ## Your files
 
-- Markloupe reads a local file only when you open it in the browser, and only that file. When you export a local document as a **Single file** or a **Word document**, it also reads the local images the document shows, to embed them. The **Files** tab lists the names of Markdown files and folders next to it, and in the folders you expand or move up to; it does not read their contents until you open one. To mark links to missing local files, Markloupe lists the names in the folders those links point to, without reading any file. You can turn this off in the popup.
+- Markloupe reads a local file only when you open it in the browser. When you check a task in a folder you allowed, it also reads files in allowed folders whose name and path match, to confirm which one you have open. When you export a local document as a **Single file** or a **Word document**, it also reads the local images the document shows, to embed them. The **Files** tab lists the names of Markdown files and folders next to it, and in the folders you expand or move up to; it does not read their contents until you open one. To mark links to missing local files, Markloupe lists the names in the folders those links point to, without reading any file. You can turn this off in the popup.
 - Markloupe changes a file only when you check or uncheck a task box in a folder you allowed, and then only that one line. You can turn task check-off off in the popup.
 - **Export** and **Copy** only happen when you click them; the file goes where you choose to save it, and copied text goes to your clipboard.
 - **Open in your editor** passes the file's path and line number to the editor installed on your computer.

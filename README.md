@@ -55,7 +55,7 @@ To upgrade, replace the folder with the new release. Then click the reload icon 
 
 ### Check off tasks in your files
 
-Click a task checkbox in a local `.md` file. Markloupe saves `[ ]` / `[x]` straight back to the file, and changes only that line. Undo from the notification. If the file changed elsewhere, Markloupe refuses to write.
+Click a task checkbox in a local `.md` file. Markloupe saves `[ ]` / `[x]` straight back to the file, and changes only that line. Undo from the notification. If Markloupe finds that the file changed elsewhere before it writes, it does not write.
 
 ![Checking two tasks; the editor on the right shows the file change](docs/screenshots/tasks.gif)
 
@@ -174,7 +174,9 @@ Browser-wide, changeable at `chrome://extensions/shortcuts`:
 Open the Markloupe icon in the toolbar for all settings.
 
 - **Theme, colors, custom CSS, font size, line height and body font** apply to every open tab right away.
-- **Sidebar, its width, and text width** that you change on the reading page (toolbar, keys or dragging) apply to the current tab only, so you can compare documents side by side. For local files they're kept when you reload or open another file in the same tab; on websites they reset when you reload. The popup's **Layout defaults** set them for new tabs.
+- **Sidebar and text width** that you change on the reading page (toolbar or keys) apply to the current tab only, so you can compare documents side by side. For local files they're kept when you reload or open another file in the same tab; on websites they reset when you reload. The popup's **Layout defaults** set the text width and whether the sidebar is hidden in new tabs.
+- **Sidebar width**: dragging changes the current tab and becomes the default for new tabs; other open tabs stay as they are.
+- **The on/off switch, settings sync, recent documents and the Word export settings** take effect right away.
 - **Everything else** is the default for new tabs; open tabs pick it up after a reload.
 
 ## Privacy and security
