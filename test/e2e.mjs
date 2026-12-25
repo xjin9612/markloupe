@@ -206,6 +206,7 @@ try {
     await wp.waitForSelector('#file-status[data-state="ok"]')
     assert.ok((await wp.textContent('#version')).startsWith('Markloupe '))
     assert.equal(await wp.locator('#open-details').isVisible(), false, '已開啟時隱藏設定按鈕')
+    assert.equal(await wp.locator('#step-file ol').isVisible(), false, '已開啟時隱藏操作步驟')
     await wp.setViewportSize({ width: 1000, height: 1400 })
     await wp.screenshot({ path: join(shotDir, 'ml-welcome.png'), fullPage: true })
     await wp.close()
@@ -791,6 +792,56 @@ try {
     assert.equal(await visible(page, '.ml-side-search'), false)
     assert.equal(await page.inputValue('.ml-toc-search'), '')
     await page.locator('.ml-body').click({ position: { x: 5, y: 5 } })
+  })
+
+  await check('任務勾選框以任務文字命名，不含下層清單，操作提示作為說明', async () => {
+    const file = join(work, 'task-names.md')
+    writeFileSync(file, '# 任務\n\n- [ ] 買 **蘋果**\n  - [ ] 切片\n\n1. [x] 鬆散\n\n   補充說明\n')
+    const ap = await openDoc(pathToFileURL(file).href)
+    try {
+      const boxes = await ap.$$eval('input.ml-task-box', els => els.map(el => [el.getAttribute('aria-label'), !!el.title]))
+      assert.deepEqual(boxes, [['買 蘋果', true], ['切片', true], ['鬆散', true]])
+    } finally {
+      await ap.close()
+    }
+  })
+  await check('窄螢幕收起的側邊欄不能取得焦點；打開後可以，改回寬視窗後恢復', async () => {
+    const np = await openDoc()
+    try {
+      const inert = () => np.$eval('.ml-toc', el => el.inert)
+      assert.equal(await inert(), false)
+      await np.setViewportSize({ width: 420, height: 800 })
+      await np.waitForFunction(() => document.querySelector('.ml-toc').inert)
+      await np.keyboard.press('Tab')
+      assert.equal(await np.evaluate(() => !!document.activeElement.closest('.ml-toc')), false)
+      await np.click('.ml-tool-toc')
+      assert.equal(await inert(), false)
+      assert.equal(await np.evaluate(() => !!document.activeElement.closest('.ml-toc')), true, '打開後焦點在側邊欄')
+      for (const key of ['Tab', 'Shift+Tab']) {
+        const seen = new Set()
+        for (let i = 0; i < 40; i++) {
+          await np.keyboard.press(key)
+          seen.add(await np.evaluate(() => (document.activeElement.closest('.ml-toc') ? 'in' : document.activeElement.className)))
+        }
+        assert.deepEqual([...seen], ['in'], `${key} 留在側邊欄`)
+      }
+      await np.keyboard.press('Escape')
+      assert.equal(await inert(), true)
+      assert.equal(await np.evaluate(() => document.activeElement.classList.contains('ml-tool-toc')), true, '關閉後焦點回到按鈕')
+      for (const mode of ['r', 'f']) {
+        await np.keyboard.press('t')
+        await np.keyboard.press(mode)
+        assert.equal(await inert(), true, `按 ${mode} 後側邊欄收起`)
+        for (const key of ['Tab', 'Shift+Tab', 'Tab']) await np.keyboard.press(key)
+        assert.equal(await np.evaluate(() => document.activeElement !== document.body && !document.activeElement.closest('.ml-toc')), true, `按 ${mode} 後 Tab 移到看得見的按鈕`)
+        await np.evaluate(() => document.activeElement.blur())
+        await np.keyboard.press(mode)
+      }
+      await np.setViewportSize({ width: 1400, height: 800 })
+      await np.waitForFunction(() => !document.querySelector('.ml-toc').inert)
+    } finally {
+      await np.close()
+    }
   })
 
   /* ---------- 摺疊 ---------- */
@@ -1585,6 +1636,27 @@ try {
       })
     } finally {
       await hp.close()
+    }
+  })
+  await check('閱讀位置：腳註的定義寫在文件前段時，自動更新與切換原始文字仍停在文末的腳註', async () => {
+    const file = join(work, 'footnote-pos.md')
+    const src = `# 腳註位置\n\n前文[^a]\n\n[^a]: ${'很長的腳註內容。'.repeat(1200)}\n\n${Array.from({ length: 80 }, (_, i) => `正文 ${i}\n`).join('\n')}`
+    writeFileSync(file, src)
+    const fp = await openDoc(pathToFileURL(file).href)
+    try {
+      const offset = () => fp.evaluate(() => Math.round(document.querySelector('.footnote-item').getBoundingClientRect().top))
+      await fp.evaluate(() => scrollTo(0, scrollY + document.querySelector('.footnote-item').getBoundingClientRect().top + 60))
+      const before = await offset()
+      writeFileSync(file, `${src}\n新增的一段\n`)
+      await fp.waitForFunction(() => document.querySelector('.markdown-body').textContent.includes('新增的一段'))
+      await fp.waitForTimeout(200)
+      assert.ok(Math.abs((await offset()) - before) <= 2, `更新前 ${before}，更新後 ${await offset()}`)
+      await fp.keyboard.press('r')
+      await fp.keyboard.press('r')
+      const back = await offset()
+      assert.ok(back < 200 && back > -400, `切換原始文字後，腳註在 ${back}px`)
+    } finally {
+      await fp.close()
     }
   })
   await check('記住閱讀位置：重新開啟同一份檔案回到原本的位置；關閉後從頂端開始', async () => {

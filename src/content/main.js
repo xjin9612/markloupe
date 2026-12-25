@@ -158,6 +158,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.saveScroll = Markloupe.debounce(() => this.persistScroll(), 400)
       addEventListener('scroll', Markloupe.rafThrottle(() => this.onScroll()), { passive: true })
       addEventListener('resize', Markloupe.rafThrottle(() => this.onScroll()))
+      addEventListener('resize', () => this.syncTocInert())
+      this.syncTocInert()
       // 使用者自己捲動或操作後，圖表畫完時就不拉回還原的位置
       for (const type of ['wheel', 'touchmove', 'pointerdown', 'keydown']) addEventListener(type, () => (this.held = null), { passive: true, capture: true })
       addEventListener('hashchange', () => this.scrollToHash())
@@ -365,6 +367,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     /** 專注模式只影響目前分頁；工具列藏起來，進入時提示離開的方法 */
     toggleFocus(force) {
       const on = force ?? !this.view.focus
+      if (on) this.setTocOpen(false) // 專注模式與原始文字模式會隱藏側邊欄
       this.setView({ focus: on })
       Markloupe.toast(t(on ? 'focusOn' : 'focusOff'), [], on ? 4000 : 1500)
     }
@@ -410,6 +413,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         e.preventDefault()
         return this.setTocOpen(false)
       }
+      // 抽屜蓋在內文上：Tab 留在抽屜裡
+      if (e.key === 'Tab' && this.isNarrow() && document.documentElement.classList.contains('ml-toc-open') && this.toc.el.checkVisibility()) return Markloupe.trapTab(e, this.toc.el)
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
       if (e.key === '/') {
         e.preventDefault()
@@ -1136,11 +1141,17 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       else this.setView({ tocHidden: !this.view.tocHidden })
     }
 
-    /** focus：打開時把焦點移到目前章節；關閉時焦點在抽屜裡就還給目錄按鈕（抽屜移出畫面後仍可聚焦） */
+    /** focus：打開時把焦點移到目前章節；關閉時焦點在抽屜裡就還給目錄按鈕 */
     setTocOpen(open, focus = false) {
       document.documentElement.classList.toggle('ml-toc-open', open)
+      if (!open && this.toc.el.contains(document.activeElement)) this.tocBtn.focus({ preventScroll: true })
+      this.syncTocInert()
       if (open && focus) this.toc.focusCurrent()
-      else if (!open && this.toc.el.contains(document.activeElement)) this.tocBtn.focus({ preventScroll: true })
+    }
+
+    /** 收起的抽屜只是移出畫面：設為 inert，Tab 與螢幕閱讀器才不會進到裡面 */
+    syncTocInert() {
+      this.toc.el.inert = this.isNarrow() && !document.documentElement.classList.contains('ml-toc-open')
     }
 
     /* ---------- 原始文字 ---------- */
@@ -1150,6 +1161,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       const on = !root.classList.contains('ml-raw')
       // 切換後捲到畫面頂端的同一行；在頁首時留在頁首
       const line = scrollY > 0 ? (on ? this.readingTopLine() : this.rawTopLine()) : null
+      if (on) this.setTocOpen(false)
       root.classList.toggle('ml-raw', on)
       setTool(this.rawBtn, on ? 'arrow-left' : 'code', t(on ? 'toolBack' : 'toolRaw'))
       this.rawBtn.classList.toggle('active', on)
@@ -1196,19 +1208,26 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       return typeof pos === 'number' ? null : Math.floor(pos.line)
     }
 
+    /**
+     * 涵蓋這一行、符合 usable 的最內層區塊；沒有時為之後的第一個區塊
+     * 腳註畫在文末，行號不照畫面順序，不能遇到較大的行號就停
+     */
+    blockAt(line, usable = () => true) {
+      let hit = null
+      let next = null
+      for (const el of this.article.querySelectorAll('[data-ml-line][data-ml-end]')) {
+        if (+el.dataset.mlLine > line) {
+          if (!hit && !next && usable(el)) next = el
+        } else if (+el.dataset.mlEnd > line && usable(el)) hit = el
+      }
+      return hit || next
+    }
+
     /** 捲到 readingPosition 的位置，不展開摺疊的章節；那一處看不到時取之後第一個看得到的區塊 */
     scrollToPosition(pos) {
       if (typeof pos === 'number') return scrollTo(0, pos)
       const { line, gap } = pos
-      let hit = null
-      for (const el of this.article.querySelectorAll('[data-ml-line][data-ml-end]')) {
-        const after = +el.dataset.mlLine > line
-        if (after && hit) break
-        if (!after && +el.dataset.mlEnd <= line) continue
-        if (el.closest('[data-ml-fold]') || !el.getClientRects().length) continue
-        hit = el
-        if (after) break
-      }
+      const hit = this.blockAt(line, el => !el.closest('[data-ml-fold]') && el.getClientRects().length)
       if (!hit) return scrollTo(0, document.documentElement.scrollHeight)
       const start = +hit.dataset.mlLine
       const frac = Math.max(0, (line - start) / (+hit.dataset.mlEnd - start))
@@ -1279,13 +1298,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
      * 區塊在摺疊的章節裡就先展開；在收合的 <details> 裡時改用外層的區塊
      */
     scrollToReadingLine(line) {
-      let target = null
-      for (const el of this.article.querySelectorAll('[data-ml-line][data-ml-end]')) {
-        const after = +el.dataset.mlLine > line
-        if (after && target) break
-        if (after || line < +el.dataset.mlEnd) target = el
-        if (after) break
-      }
+      const target = this.blockAt(line)
       if (target) Markloupe.revealElement(this.article, target)
       this.scrollToPosition({ line, gap: 0 })
     }

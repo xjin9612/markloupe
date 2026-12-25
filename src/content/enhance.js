@@ -185,6 +185,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
   /* ---------- 任務清單 [ ] / [x] ---------- */
   const TASK_RE = /^\[([ xX])\][ \u00a0]/
+  const BLOCK_IN_TASK = /^(?:UL|OL|DL|P|PRE|BLOCKQUOTE|TABLE|DIV|DETAILS|H[1-6])$/
 
   /** 第一個非空白子節點；markdown-it 的鬆散清單會輸出 <li>\n<p>…，開頭有換行文字節點 */
   function firstMeaningful(el) {
@@ -212,6 +213,9 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         box.dataset.mlLine = lm[1]
         box.dataset.mlState = m[1] === ' ' ? ' ' : 'x'
       }
+      // 名稱用任務本身的文字，不含下層清單；操作提示放在 title，由螢幕閱讀器唸成說明
+      const name = Array.from(first.parentElement.childNodes, n => (BLOCK_IN_TASK.test(n.nodeName) ? '' : n.textContent)).join('').trim()
+      if (name) box.setAttribute('aria-label', name)
       first.before(box, ' ')
       li.classList.add('task-list-item')
       li.parentElement.classList.add('contains-task-list')
