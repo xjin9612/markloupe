@@ -83,10 +83,9 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       el.removeAttribute('style')
     }
     for (const tr of clone.querySelectorAll('tr[hidden]')) tr.hidden = false
-    // 畫好的 Mermaid 圖顯示圖本身，不是原始碼
-    for (const el of clone.querySelectorAll('.ml-mermaid-source')) {
-      if (el.querySelector('.ml-mermaid-view svg')) el.classList.remove('ml-mermaid-source')
-    }
+    // 畫好的 Mermaid 圖顯示圖本身，沒畫好的顯示原始碼
+    for (const el of clone.querySelectorAll('.ml-mermaid')) el.classList.toggle('ml-mermaid-source', !el.querySelector('.ml-mermaid-view svg'))
+    Markloupe.showPendingMath(clone)
     // 勾選狀態是屬性值（checked property），序列化成 HTML 前要寫成 checked 屬性
     const states = Array.from(article.querySelectorAll('input.ml-task-box'), box => box.checked)
     clone.querySelectorAll('input.ml-task-box').forEach((box, i) => {
@@ -99,7 +98,11 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       img.classList.remove('ml-zoomable')
       for (const a of ['tabindex', 'role', 'aria-label']) img.removeAttribute(a)
     }
-    for (const th of clone.querySelectorAll('th.ml-sortable')) th.removeAttribute('tabindex')
+    for (const th of clone.querySelectorAll('th.ml-sortable')) {
+      th.classList.remove('ml-sortable')
+      if (!th.classList.length) th.removeAttribute('class')
+      for (const a of ['tabindex', 'title', 'aria-sort']) th.removeAttribute(a)
+    }
     for (const el of clone.querySelectorAll('.ml-math-copy')) {
       el.classList.remove('ml-math-copy')
       el.removeAttribute('title')
@@ -233,7 +236,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       .map(p => `${p}: ${root.style.getPropertyValue(p)}`)
       .join('; ')
     const classes = ['markloupe', 'ml-toc-hidden', 'ml-export']
-    for (const c of ['ml-wide-blocks', 'ml-code-wrap']) if (root.classList.contains(c)) classes.push(c)
+    for (const c of ['ml-wide-blocks', 'ml-code-wrap', 'ml-code-numbers']) if (root.classList.contains(c)) classes.push(c)
     const version = chrome.runtime.getManifest().version
 
     const html = `<!doctype html>
