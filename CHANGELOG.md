@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-12-26
+
 ### Fixed
 - Checking tasks in the same file from two tabs at the same moment no longer loses one of the changes. The later tab reloads the new content and asks you to check the task again
 - After Chrome restarts, checking a task asks you to confirm access to the folder again. It used to say that the folder was not authorized
@@ -28,6 +30,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - In narrow windows, table columns in Chinese, Japanese and Korean are no longer squeezed to one character per line. The table scrolls sideways instead
 - On touch screens, the pin and remove buttons in the recent documents list are always shown
 - A mark on a changed block goes away only after it has stayed in view for 3 seconds. Scrolling past it no longer counts as reading it, and neither does a mark behind the toolbar or in a folded section. Saving other parts of the file no longer keeps it from going away
+- Removing one paragraph after another marks every removal, and **Changes: N** scrolls to the removed text even when the block below it is taller than the window
 - Popup: the **Reload tab** message stays while its button has keyboard focus
 - The welcome page hides the setup steps once file access is on
 - When the document reloads, an open menu closes, so copying or printing a section never applies to a different one
@@ -310,7 +313,8 @@ First public release.
 ### Security
 - Allow-list HTML sanitizer, minimal permissions (`storage` only), no remote code
 
-[Unreleased]: https://github.com/xjin9612/markloupe/compare/v1.12.0...HEAD
+[Unreleased]: https://github.com/xjin9612/markloupe/compare/v1.13.0...HEAD
+[1.13.0]: https://github.com/xjin9612/markloupe/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/xjin9612/markloupe/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/xjin9612/markloupe/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/xjin9612/markloupe/compare/v1.9.0...v1.10.0
