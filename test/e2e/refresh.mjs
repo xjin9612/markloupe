@@ -468,6 +468,59 @@ await run(async () => {
       { first: big5Task, bootFails: true },
     )
   })
+  await check('自動更新：網頁不是 UTF-8 時不變成亂碼；標明編碼的照常更新，沒標明的內容變了才提示', async () => {
+    const big5 = (...bytes) => Buffer.concat([Buffer.from('# T\r\n\r\n'), Buffer.from(bytes)])
+    const zhong = big5(0xa4, 0xa4) // Big5 的「中」
+    const yi = big5(0xa4, 0x40) // Big5 的「一」
+    const old = await sw.evaluate(async () => {
+      const { autoRefresh, refreshInterval } = await Markloupe.loadSettings()
+      await Markloupe.saveSettings({ autoRefresh: 'all', refreshInterval: 300 })
+      return { autoRefresh, refreshInterval }
+    })
+    let type, body
+    let reads = 0
+    const server = createServer((_req, res) => {
+      reads++
+      res.writeHead(200, { 'content-type': type })
+      res.end(body)
+    })
+    const port = await listen(server)
+    try {
+      // after：內容換成 next 之後畫面上的文字，null 是維持開頁時的；notice：有沒有提示
+      for (const [name, contentType, first, next, after, notice] of [
+        ['標明 big5', 'text/markdown; charset=big5', zhong, yi, '一', false],
+        ['標明 big5，改存成 UTF-8', 'text/markdown; charset="big5"', zhong, Buffer.from('# T\n\n新的\n'), '新的', false],
+        ['標明 big5，讀到不完整的內容', 'text/markdown; charset=big5', zhong, big5(0xa4), null, true],
+        ['沒標明', 'text/markdown', zhong, yi, null, true],
+        ['標明不存在的編碼', 'text/markdown; charset=nope', zhong, yi, null, true],
+        ['原本是 UTF-8', 'text/markdown; charset=utf-8', Buffer.from('# T\n\n原文\n'), zhong, null, true],
+      ]) {
+        ;[type, body] = [contentType, first]
+        const pg = await openDoc(`http://127.0.0.1:${port}/x.md`)
+        try {
+          const n = await notUtf8Notice(pg)
+          const text = () => pg.textContent('.markdown-body p')
+          const shown = await text()
+          const from = reads
+          await pg.waitForTimeout(2600)
+          assert.ok(reads >= from + 3, name)
+          assert.equal(await text(), shown, `${name}：內容沒變，畫面不變`)
+          assert.equal(await n.appeared(), 0, `${name}：內容沒變，不提示`)
+          const since = Date.now()
+          body = next
+          if (after) await until(async () => (await text()) === after, 5000)
+          if (notice) await n.after(since, name)
+          else assert.equal(await n.appeared(), 0, name)
+          if (!after) assert.equal(await text(), shown, `${name}：保留先前的內容`)
+        } finally {
+          await pg.close()
+        }
+      }
+    } finally {
+      server.close()
+      await sw.evaluate(old => Markloupe.saveSettings(old), old)
+    }
+  })
   await check('自動更新還原很多摺疊的章節時，只通知一次', async () => {
     const file = join(work, 'many-folds.md')
     const src = `# 摺疊\n\n${Array.from({ length: 60 }, (_, i) => `## 節 ${i}\n\n內文 ${i}\n`).join('\n')}`
