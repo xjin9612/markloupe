@@ -607,6 +607,29 @@ await run(async () => {
         await until(async () => (await rect('.ml-notices')).height >= full, 2000)
         await press('.ml-notices', pg.locator('.ml-notice button').last())
         assert.equal(await pg.locator('.ml-notice').count(), 0, label)
+        // 列印通知的取消按鈕不必捲動就看得到，由短暫提示讓出高度
+        await inContentScript(pg, steps.find(s => s.includes('toast')))
+        await inContentScript(pg, `void Markloupe.notice('正在準備列印，圖表與圖片載入後開啟列印對話框'.repeat(2), [{ label: '取消', fn: close => close() }], { first: true })`)
+        await pg.waitForTimeout(300)
+        const cancel = await pg.locator('.ml-notice button').evaluate(el => {
+          const r = el.getBoundingClientRect()
+          const box = document.querySelector('.ml-notices').getBoundingClientRect()
+          return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === el && r.top >= box.top && r.bottom <= box.bottom
+        })
+        assert.ok(cancel, `${label}：取消列印`)
+        // 短暫提示放得下整則才同時顯示，否則等通知關閉後再顯示
+        const toastState = () => pg.locator('.ml-toast').evaluate(el => [el.classList.contains('show'), el.scrollHeight <= el.clientHeight + 1])
+        const [shown, fits] = await toastState()
+        assert.ok(!shown || fits, `${label}：短暫提示的按鈕沒有被裁掉`)
+        if (height === 200) assert.equal(shown, false, `${label}：延後顯示`)
+        // 兩則都出現之後視窗才縮小
+        if (height === 300) {
+          assert.equal(shown, true, label)
+          await pg.setViewportSize({ width: 420, height: 200 })
+          await until(async () => !(await toastState())[0], 2000)
+        }
+        await pg.locator('.ml-notice button').click()
+        assert.equal((await toastState())[0], true, `${label}：通知關閉後看得到短暫提示`)
       } finally {
         await pg.close()
       }

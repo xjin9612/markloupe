@@ -1,11 +1,13 @@
 // 自動更新：讀檔的各種情況、標出改動
+import { createServer } from 'node:http'
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-import { check, emptyText, errors, exportFrom, inContentScript, notUtf8Notice, notUtf8Text, openDoc, pageUntil, run, shotDir, sw, until, watchNotice, work } from './harness.mjs'
+import { check, ctx, emptyText, errors, exportFrom, inContentScript, listen, notUtf8Notice, notUtf8Text, openDoc, pageUntil, run, shotDir, sw, until, watchNotice, work } from './harness.mjs'
 
 await run(async () => {
+  const long = `# 長文\n\n${Array.from({ length: 200 }, (_, i) => `第 ${i} 段`).join('\n\n')}\n`
   const big5Doc = Buffer.concat([Buffer.from('# T\n\n'), Buffer.from([0xa4, 0xa4, 0x0a])]) // A4 A4 是 Big5 的「中」，不是合法的 UTF-8
   const big5Other = Buffer.concat([Buffer.from('# U\n\n'), Buffer.from([0xa4, 0x40, 0x0a])]) // 另一份 Big5 內容（A4 40 是「一」）
   /**
@@ -171,6 +173,126 @@ await run(async () => {
       assert.equal(await pg.evaluate(() => window.mlBlank), false, '畫面從來沒有變成空白')
     }),
   )
+  await check('自動更新：0 個位元組的檔案也接管，寫入內容後顯示；清空後按重新載入也一樣', async () => {
+    const file = join(work, 'zero.md')
+    const shows = (pg, text) => until(() => pg.evaluate(t => !!document.querySelector('#ml-root .markdown-body')?.textContent.includes(t), text).catch(() => false), 10000)
+    writeFileSync(file, '')
+    const pg = await ctx.newPage()
+    try {
+      await pg.goto(pathToFileURL(file).href)
+      await pg.waitForSelector('#ml-root .markdown-body', { state: 'attached' })
+      writeFileSync(file, '# 第一次\n')
+      await shows(pg, '第一次')
+      writeFileSync(file, '')
+      await pg.locator('.ml-notice button', { hasText: '重新載入' }).click()
+      await until(() => pg.evaluate(() => document.querySelector('#ml-root .markdown-body')?.textContent === '').catch(() => false), 10000)
+      writeFileSync(file, '# 第二次\n')
+      await shows(pg, '第二次')
+    } finally {
+      await pg.close()
+    }
+  })
+
+  await check('自動更新：網頁的間隔有下限，連續失敗時逐次加倍，恢復後照常更新', async () => {
+    const before = errors.length
+    const times = []
+    let body = '# 網頁\n\n第 1 版\n'
+    let status = 200
+    const server = createServer((_req, res) => {
+      times.push(Date.now())
+      res.writeHead(status, { 'content-type': 'text/markdown; charset=utf-8' })
+      res.end(body)
+    })
+    const port = await listen(server)
+    const old = await sw.evaluate(async () => {
+      const { autoRefresh, refreshInterval } = await Markloupe.loadSettings()
+      await Markloupe.saveSettings({ autoRefresh: 'all', refreshInterval: 300 })
+      return { autoRefresh, refreshInterval }
+    })
+    const pg = await openDoc(`http://insecure.test:${port}/poll.md`)
+    const gaps = async n => {
+      const from = times.length
+      await until(() => times.length >= from + n, 15000)
+      return times.slice(from - 1, from + n).map((t, i, all) => t - all[i - 1]).slice(1)
+    }
+    try {
+      assert.equal(await inContentScript(pg, 'Markloupe.app.refreshDelay()'), 5000, '設定 300 ms 時，網頁仍是 5 秒')
+      const local = await openDoc(`http://127.0.0.1:${port}/poll.md`)
+      const delays = await inContentScript(local, '[0, 1, 9].map(n => ((Markloupe.app.webFailures = n), Markloupe.app.refreshDelay()))')
+      await local.close()
+      assert.deepEqual(delays, [300, 600, 5000], '自己電腦上的網頁照設定的間隔，連不上時最長 5 秒')
+      // 縮短下限與上限，不必等那麼久
+      await inContentScript(pg, 'Markloupe.WEB_REFRESH_MS = 400; Markloupe.WEB_REFRESH_MAX_MS = 1600; Markloupe.app.startRefresh()')
+      await gaps(1)
+      status = 500
+      await gaps(1)
+      const failing = await gaps(3)
+      for (const [i, min] of [800, 1600, 1600].entries()) assert.ok(failing[i] >= min - 50 && failing[i] < min + 700, `連續失敗的間隔：${failing}`)
+      ;[status, body] = [200, '# 網頁\n\n第 2 版\n']
+      await until(() => pg.evaluate(() => document.querySelector('.markdown-body').textContent.includes('第 2 版')), 5000)
+      const [, normal] = await gaps(2)
+      assert.ok(normal < 800, `恢復後的間隔：${normal}`)
+    } finally {
+      await sw.evaluate(old => Markloupe.saveSettings(old), old)
+      await pg.close()
+      server.close()
+      errors.splice(before, Infinity, ...errors.slice(before).filter(e => !e.includes('status of 500')))
+    }
+  })
+
+  await check('自動更新：網站一直不回應時，那一次請求到期就放棄，之後照常更新；傳輸緩慢但持續有資料時照常讀完', async () => {
+    let count = 0
+    const server = createServer((req, res) => {
+      if (req.url !== '/hang.md') return res.writeHead(404).end() // 瀏覽器會自己要 favicon
+      if (++count === 2) return // 第二次請求一直不回應
+      res.writeHead(200, { 'content-type': 'text/markdown; charset=utf-8' })
+      if (count === 3) {
+        // 每 250 ms 送一段，整份要 1.5 秒；中文字拆在兩段裡
+        const body = Buffer.from('# 慢慢傳完\n')
+        const parts = Array.from({ length: 6 }, (_, i) => body.subarray((i * body.length) / 6, ((i + 1) * body.length) / 6))
+        const timer = setInterval(() => (parts.length ? res.write(parts.shift()) : (clearInterval(timer), res.end())), 250)
+        return
+      }
+      res.end(`# 網頁\n\n第 ${count} 次\n`)
+    })
+    const port = await listen(server)
+    const old = await sw.evaluate(async () => {
+      const { autoRefresh } = await Markloupe.loadSettings()
+      await Markloupe.saveSettings({ autoRefresh: 'all' })
+      return { autoRefresh }
+    })
+    const pg = await openDoc(`http://127.0.0.1:${port}/hang.md`)
+    try {
+      await inContentScript(pg, 'Markloupe.WEB_REFRESH_MS = 300; Markloupe.WEB_IDLE_MS = 500; Markloupe.app.startRefresh()')
+      await until(() => pg.evaluate(() => document.title === '慢慢傳完'), 10000)
+      await until(() => pg.evaluate(() => /第 [4-9] 次/.test(document.querySelector('.markdown-body').textContent)), 10000)
+    } finally {
+      await sw.evaluate(old => Markloupe.saveSettings(old), old)
+      await pg.close()
+      server.closeAllConnections()
+      server.close()
+    }
+  })
+
+  await check('自動更新：標出改動與換算閱讀位置共用同一次逐行比對', () =>
+    watchReads(
+      'diff-once.md',
+      async ({ pg, save }) => {
+        await pg.evaluate(() => scrollTo(0, 2000))
+        await pg.waitForFunction(() => scrollY > 1000)
+        await inContentScript(pg, `(() => {
+          const real = Markloupe.diffLines
+          window.mlDiffs = 0
+          Markloupe.diffLines = (...args) => (window.mlDiffs++, real(...args))
+        })()`)
+        await save(`# 開頭多一行\n\n${long}`, ['text'])
+        await until(() => pg.evaluate(() => document.querySelector('.markdown-body h1').dataset.mlText === '開頭多一行'), 5000)
+        assert.equal(await inContentScript(pg, 'window.mlDiffs'), 1)
+      },
+      { first: long },
+    ),
+  )
+
   await check('自動更新：讀取還沒回來時處理過勾選，那一次讀到的內容不採用', () =>
     watchReads(
       'late-read.md',

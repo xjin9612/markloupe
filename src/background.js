@@ -94,11 +94,17 @@ const LAST_READ_LIMIT = 20
 // 快取以分頁區分：同一個檔案開在兩個分頁時，各自都要拿到變更
 const readKey = (sender, url) => `${sender.tab?.id}:${sender.frameId}:${url}`
 
-/** @param {Promise<string>|null} [notUtf8] bytes 不是合法的 UTF-8 時，它的 SHA-256。傳 Promise：不等雜湊算完就記下，快取才依讀取完成的順序更新 */
-function rememberRead(key, bytes, notUtf8 = null) {
+/**
+ * 記下這次讀到的內容，只留雜湊：很多分頁開著大檔時才不佔記憶體。
+ * digest 是 Promise，不等算完就記下，快取才依讀取完成的順序更新
+ * @returns {{digest: Promise<string>, utf8: boolean|undefined}} utf8：是否為合法的 UTF-8；還沒解碼過是 undefined
+ */
+function rememberRead(key, bytes, utf8) {
+  const entry = { digest: Markloupe.sha256Bytes(bytes), utf8 }
   lastRead.delete(key)
-  lastRead.set(key, { bytes, notUtf8 })
+  lastRead.set(key, entry)
   if (lastRead.size > LAST_READ_LIMIT) lastRead.delete(lastRead.keys().next().value)
+  return entry
 }
 
 function sameBytes(a, b) {
@@ -176,24 +182,23 @@ const HANDLERS = {
     }
     // 自動更新：文字與上次相同就不回傳，省下大檔的傳輸與頁面端比對。
     // 頁面拿不到文字的內容照常回覆。解碼後是空字串的（空檔，或只有 BOM）：頁面要知道檔案還是空的。
-    // 不是 UTF-8 的：附上雜湊，頁面才分得出是不是畫面上的那一份；與上次相同時沿用那次的雜湊，不重新解碼
+    // 不是 UTF-8 的：附上雜湊，頁面才分得出是不是畫面上的那一份；與上次相同時不重新解碼
     const last = lastRead.get(cacheKey)
-    const same = sameBytes(last?.bytes, bytes)
+    const read = rememberRead(cacheKey, bytes)
+    if (last && (await last.digest) === (await read.digest)) read.utf8 = last.utf8
     const blank = !bytes.length || (bytes.length === 3 && hasBom(bytes))
-    const unchanged = msg.ifChanged && same && !blank
-    let notUtf8 = same ? last.notUtf8 : null
-    let text = null
-    if (!notUtf8 && !unchanged) {
+    if (msg.ifChanged && read.utf8 && !blank) return { unchanged: true }
+    if (read.utf8 !== false) {
       try {
-        text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+        const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+        read.utf8 = true
+        return { text }
       } catch {
-        notUtf8 = Markloupe.sha256Bytes(bytes)
+        read.utf8 = false
       }
     }
-    rememberRead(cacheKey, bytes, notUtf8)
     // 不是 UTF-8：頁面沿用瀏覽器原本的解碼結果
-    if (notUtf8) return { text: null, notUtf8: await notUtf8 }
-    return unchanged ? { unchanged: true } : { text }
+    return { text: null, notUtf8: await read.digest }
   },
 
   /** 開啟授權頁；完成後可切回原分頁 */
@@ -692,7 +697,7 @@ async function writeTask(msg, sender) {
     }
     if (!sameBytes(after, written)) return { status: 'conflict' }
     // 頁面會改用寫入的內容：快取跟著更新，檔案立即被改回原狀時才讀得到變更
-    rememberRead(readKey(sender, url), written)
+    rememberRead(readKey(sender, url), written, true)
     return { status: 'ok', text: updated }
   }
   if (failure) throw failure

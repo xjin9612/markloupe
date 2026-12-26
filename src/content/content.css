@@ -1074,6 +1074,9 @@ html.markloupe .ml-notices {
   pointer-events: auto;
 }
 html.markloupe .ml-notices:not(:empty) { padding: 0 8px 16px; } /* 捲動的容器會裁掉陰影 */
+/* 取消列印的按鈕不必捲動就要看得到：視窗太矮時由短暫提示讓出高度，放不下就延後顯示（見 util.js 的 deferToast） */
+html.markloupe .ml-notices:has(.ml-notice-first) { flex-shrink: 0; max-height: calc(100% - 44px); }
+html.markloupe .ml-notices:has(.ml-notice-first) + .ml-toast.show { flex-shrink: 1; min-height: 0; }
 html.markloupe .ml-notice {
   display: flex;
   flex: none;

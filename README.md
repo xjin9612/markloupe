@@ -61,7 +61,7 @@ Click a task checkbox in a local `.md` file. Markloupe saves `[ ]` / `[x]` strai
 
 ### Live reload
 
-Save the file in your editor and the page updates. Your scroll position, folded sections and table state stay as they were.
+Save the file in your editor and the page updates. Your scroll position, folded sections and table state stay as they were. If you turn on live reload for web pages too, Markloupe asks the site at most once every 5 seconds. Pages on your own computer, such as `localhost`, follow the interval you set.
 
 Changed blocks get a colored bar, and a line marks where text was removed. Click **Changes: N** in the toolbar to jump to the next one. A mark goes away a few seconds after it scrolls into view while you are on the page, so saving from your editor keeps the marks until you come back. Turn this off in the popup → **Live reload**.
 

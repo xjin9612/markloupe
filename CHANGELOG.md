@@ -40,9 +40,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Reopening a document returns to the paragraph you were reading even if the window width or the font size changed, and stays there after diagrams and formulas finish drawing
 - Live reload notices when a file is changed back right after you check a task, instead of leaving the task checked on the page
 - Live reload no longer clears the page when a file becomes empty, and no longer stays on the earlier content without saying why when a file is saved in an encoding other than UTF-8, such as Big5. In both cases the page keeps the content it had, and once the file has been that way for about 2 seconds, a message says so and offers to reload. The message goes away when the page shows the content of the file again. A file that was not UTF-8 when you opened it gets the message when its content changes
+- A file that is completely empty when you open or reload it is updated as soon as it has content. It used to stay blank until you reloaded it
 - In very short windows, the brief message at the bottom no longer covers the buttons of the messages at the top
+- Markloupe uses less memory when many large files are open, or when a Word export leaves out images that do not fit
 - Printing while a Mermaid diagram is in fullscreen no longer covers the text with the diagram
 - Opening a document in a new tab always shows the waiting background in your theme. It sometimes showed the system colors until the document appeared, more often when several documents opened at once
+
+### Changed
+- Live reload of web pages asks the site at most once every 5 seconds, and less often while the site fails. Pages on your own computer, such as `localhost`, still follow the interval you set. A site that never answers no longer stops live reload
 
 ## [1.12.0] - 2026-12-10
 
