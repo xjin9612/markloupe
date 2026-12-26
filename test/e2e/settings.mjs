@@ -66,9 +66,23 @@ await run(async () => {
         chrome.tabs.getCurrent = async () => undefined
         chrome.tabs.query = async () => [{ id: tabId }]
       }, id)
+      await pp.clock.install()
       await gotoPopup(pp)
-      await pp.selectOption('[name=textWidth]', '1200')
-      await pp.locator('#status button', { hasText: '重新整理分頁' }).waitFor()
+      const ask = async width => {
+        await pp.selectOption('[name=textWidth]', width)
+        await pp.locator('#status button', { hasText: '重新整理分頁' }).waitFor()
+      }
+      // 提示顯示 8 秒；焦點在按鈕上時不收起，離開後重新計時
+      await ask('960')
+      await pp.focus('#status button')
+      await pp.clock.runFor(20000)
+      assert.equal(await pp.locator('#status button').count(), 1, '焦點在按鈕上時保留')
+      await pp.focus('[name=textWidth]')
+      await pp.clock.runFor(7000)
+      assert.equal(await pp.locator('#status button').count(), 1, '離開後重新計時')
+      await pp.clock.runFor(1500)
+      assert.equal(await pp.locator('#status button').count(), 0, '到時間收起')
+      await ask('1200')
       await rp.evaluate(() => (window.mlBeforeReload = true))
       await Promise.all([rp.waitForEvent('load'), pp.click('#status button')])
       await rp.waitForSelector('#ml-root .markdown-body h1')

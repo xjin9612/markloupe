@@ -22,6 +22,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The `+` and `-` keys reach the largest and smallest font sizes allowed in the popup (32 and 10 px), and the raw source follows the font size
 - The toolbar fits in 420 px wide windows
 - In narrow windows, Tab and screen readers no longer reach the closed sidebar, and Tab stays inside the open one. Screen readers read the text of each task as the name of its checkbox
+- Closing the sidebar search returns keyboard focus to the search button
+- Screen readers read headings, including the descriptions of their images, without the names of the fold, link and copy buttons, announce tasks that cannot be checked as unavailable, and read out the result of actions on the folder page
+- The page behind an enlarged image no longer scrolls, and the image view has a name for screen readers
+- On touch screens, the pin and remove buttons in the recent documents list are always shown
+- Popup: the **Reload tab** message stays while its button has keyboard focus
 - The welcome page hides the setup steps once file access is on
 - When the document reloads, an open menu closes, so copying or printing a section never applies to a different one
 - `[[Page.mdx]]` links to `Page.mdx` instead of `Page.mdx.md`

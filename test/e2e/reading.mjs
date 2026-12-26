@@ -257,6 +257,20 @@ await run(async () => {
     assert.deepEqual(bad, [], JSON.stringify(bad))
     assert.equal(await page.locator('[role="tree"], [role="treeitem"], [role="tablist"]').count(), 0)
   })
+  await check('無障礙：標題的名稱是文字與圖片的替代文字，不含摺疊、連結與複製按鈕', async () => {
+    const file = join(work, 'heading-names.md')
+    writeFileSync(file, '# 第一章 `code`\n\n內文\n\n<h2 aria-label="自訂">第二章</h2>\n\n## ![成功](ok.png)部署 <b>結果</b>\n\n## [![架構圖](a.png)](b.md)\n')
+    const ap = await openDoc(pathToFileURL(file).href)
+    try {
+      const { nodes } = await (await ctx.newCDPSession(ap)).send('Accessibility.getFullAXTree')
+      const names = nodes.filter(n => n.role?.value === 'heading').map(n => n.name.value)
+      assert.deepEqual(names, ['第一章 code', '第二章', '成功 部署 結果', '架構圖'])
+      const { html } = await exportFrom(ap)
+      assert.ok(!/<h[1-6][^>]*aria-label/.test(html), '匯出檔沒有這些按鈕，不帶名稱')
+    } finally {
+      await ap.close()
+    }
+  })
   await check('無障礙：鍵盤焦點有外框；可點擊元素至少 24×24', async () => {
     await page.locator('.ml-body').click({ position: { x: 5, y: 5 } })
     await page.keyboard.press('Tab')
@@ -290,6 +304,34 @@ await run(async () => {
     assert.equal(await page.evaluate(() => document.activeElement.classList.contains('ml-zoomable')), true)
     assert.equal(await page.getAttribute('img[alt="示意圖"]', 'aria-label'), '放大圖片：示意圖')
   })
+  await check('圖片放大：對話框以圖片說明命名；開著時背景不能捲動，內文不重新換行，關閉後恢復', async () => {
+    writeFileSync(join(work, 'view.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"><rect width="300" height="200"/></svg>')
+    const file = join(work, 'viewer.md')
+    writeFileSync(file, `# 圖片\n\n![架構圖](view.svg)\n\n![](view.svg)\n\n${'一段文字。\n\n'.repeat(120)}`)
+    const vp = await openDoc(pathToFileURL(file).href)
+    try {
+      const width = () => vp.$eval('.markdown-body', el => el.getBoundingClientRect().width)
+      const scrolled = async () => {
+        const y = await vp.evaluate(() => scrollY)
+        await vp.mouse.move(300, 500)
+        await vp.mouse.wheel(0, 200)
+        await vp.waitForTimeout(300)
+        return (await vp.evaluate(() => scrollY)) !== y
+      }
+      const before = await width()
+      for (const [i, name] of ['架構圖', '圖片'].entries()) {
+        await vp.locator('img.ml-zoomable').nth(i).click()
+        assert.equal(await vp.getAttribute('.ml-viewer.open', 'aria-label'), name)
+        assert.equal(await scrolled(), false, '背景不捲動')
+        assert.equal(await width(), before, '內文寬度不變')
+        await vp.keyboard.press('Escape')
+      }
+      assert.equal(await scrolled(), true, '關閉後恢復捲動')
+      assert.equal(await vp.evaluate(() => document.documentElement.className.includes('ml-viewing')), false)
+    } finally {
+      await vp.close()
+    }
+  })
   await check('原始文字：快捷鍵 r 來回切換', async () => {
     await page.keyboard.press('r')
     assert.equal(await visible(page, '.ml-source-view'), true)
@@ -314,6 +356,10 @@ await run(async () => {
     }
     assert.equal(await visible(page, '.ml-side-search'), false)
     assert.equal(await page.inputValue('.ml-toc-search'), '')
+    assert.equal(await page.evaluate(() => document.activeElement.classList.contains('ml-side-icon')), true, 'Esc 後焦點回到搜尋按鈕')
+    await page.keyboard.press('Enter')
+    await page.click('.ml-side-search-close')
+    assert.equal(await page.evaluate(() => document.activeElement.classList.contains('ml-side-icon')), true, '按關閉後也是')
     await page.locator('.ml-body').click({ position: { x: 5, y: 5 } })
   })
   await check('任務勾選框以任務文字命名，不含下層清單，操作提示作為說明', async () => {
@@ -350,6 +396,9 @@ await run(async () => {
       await np.keyboard.press('Escape')
       assert.equal(await inert(), true)
       assert.equal(await np.evaluate(() => document.activeElement.classList.contains('ml-tool-toc')), true, '關閉後焦點回到按鈕')
+      await np.keyboard.press('/')
+      for (let i = 0; i < 2; i++) await np.keyboard.press('Escape') // 先關搜尋，再關側邊欄
+      assert.equal(await np.evaluate(() => document.activeElement.classList.contains('ml-tool-toc')), true, '從搜尋關閉後焦點也回到按鈕')
       for (const mode of ['r', 'f']) {
         await np.keyboard.press('t')
         await np.keyboard.press(mode)

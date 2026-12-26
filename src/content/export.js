@@ -60,6 +60,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       delete el.dataset.mlLine
       delete el.dataset.mlEnd
     }
+    for (const el of clone.querySelectorAll('[data-ml-text]')) el.removeAttribute('aria-label') // 加上按鈕時才需要的名稱
     // 全部展開、顯示被篩選掉的表格列
     for (const el of clone.querySelectorAll('[data-ml-fold]')) {
       el.removeAttribute('hidden')
@@ -91,7 +92,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     clone.querySelectorAll('input.ml-task-box').forEach((box, i) => {
       box.toggleAttribute('checked', states[i])
       box.disabled = true
-      box.removeAttribute('title')
+      for (const a of ['title', 'aria-disabled']) box.removeAttribute(a)
     })
     // 匯出的檔案沒有放大與複製功能：圖片不再是按鈕；表頭不再可聚焦排序；公式不再點一下複製
     for (const img of clone.querySelectorAll('img.ml-zoomable')) {

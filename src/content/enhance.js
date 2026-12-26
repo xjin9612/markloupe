@@ -17,6 +17,14 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
   }
   Markloupe.slugify = slugify
 
+  /** 標題的朗讀名稱：文字加上圖片的替代文字 */
+  function headingName(el) {
+    const parts = []
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT)
+    for (let n; (n = walker.nextNode()); ) parts.push(n.nodeType === Node.TEXT_NODE ? n.data : n.tagName === 'IMG' ? ` ${n.alt} ` : '')
+    return parts.join('').replace(/\s+/g, ' ').trim()
+  }
+
   Markloupe.processHeadings = function (article) {
     const used = new Map()
     const headings = Array.from(article.querySelectorAll('h1, h2, h3, h4, h5, h6'))
@@ -35,6 +43,9 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       el.id = id
       el.dataset.mlLevel = el.tagName[1]
       el.dataset.mlText = text
+      // 名稱只有標題的內容，螢幕閱讀器的標題清單才不會念出下面加上的摺疊、連結與複製按鈕。原文自己寫的 aria-label 已由 sanitize.js 移除
+      const name = headingName(el)
+      if (name) el.setAttribute('aria-label', name)
       el.append(h('a', { class: 'ml-anchor', href: `#${encodeURIComponent(id)}`, text: '#', title: Markloupe.t('headingAnchor') }))
       // 只有文章直接子元素的標題才能摺疊（摺疊範圍以兄弟節點計算）
       if (el.parentElement === article) {
@@ -266,6 +277,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
   function closeViewer() {
     if (!viewer?.classList.contains('open')) return
     viewer.classList.remove('open')
+    document.documentElement.classList.remove('ml-viewing', 'ml-viewing-gutter')
     opener?.focus?.()
     opener = null
   }
@@ -293,6 +305,11 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     const img = viewer.firstChild
     img.src = src
     img.alt = alt || ''
+    viewer.setAttribute('aria-label', alt || Markloupe.t('imageViewer'))
+    // 背景停止捲動；捲軸占版面寬度時留著位置，後面的文字才不會重新換行
+    const root = document.documentElement
+    root.classList.toggle('ml-viewing-gutter', innerWidth > root.clientWidth)
+    root.classList.add('ml-viewing')
     opener = document.activeElement
     viewer.classList.add('open')
     viewer.lastChild.focus()
