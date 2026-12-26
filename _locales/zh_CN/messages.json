@@ -672,6 +672,12 @@
   "optRememberScroll": {
     "message": "记住阅读位置"
   },
+  "positionsClear": {
+    "message": "清除阅读位置"
+  },
+  "positionsCleared": {
+    "message": "已清除阅读位置"
+  },
   "optLinkNewTab": {
     "message": "外部链接在新标签页打开"
   },

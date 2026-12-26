@@ -672,6 +672,12 @@
   "optRememberScroll": {
     "message": "Remember reading position"
   },
+  "positionsClear": {
+    "message": "Clear reading positions"
+  },
+  "positionsCleared": {
+    "message": "Reading positions cleared"
+  },
   "optLinkNewTab": {
     "message": "Open external links in a new tab"
   },
