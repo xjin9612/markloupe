@@ -52,7 +52,7 @@
     "message": "深色"
   },
   "toolTocTitle": {
-    "message": "顯示／收合目錄（t）"
+    "message": "顯示／收合側邊欄（t）"
   },
   "toolWidth": {
     "message": "寬度：$1"
@@ -174,6 +174,9 @@
   "printSectionNoneTitle": {
     "message": "先捲動到要列印的章節"
   },
+  "printPreparing": {
+    "message": "正在準備列印，完成前暫停自動更新與任務勾選"
+  },
   "printTocTitle": {
     "message": "目錄"
   },
@@ -255,6 +258,9 @@
   "exportMissed": {
     "message": "已匯出 $1；$2 張圖片無法內嵌，保留原網址"
   },
+  "exportDocxMissed": {
+    "message": "已匯出 $1；$2 張圖片無法嵌入，改以替代文字表示"
+  },
   "exportNeedsWebAccess": {
     "message": "。其中的網路圖片，若網址能在瀏覽器開啟，可在 Markloupe 圖示的設定中開啟「$1」後再試一次"
   },
@@ -270,6 +276,12 @@
   "undo": {
     "message": "復原"
   },
+  "cancel": {
+    "message": "取消"
+  },
+  "close": {
+    "message": "關閉"
+  },
   "taskNoRoot": {
     "message": "此檔案所在的資料夾尚未授權寫回"
   },
@@ -282,8 +294,20 @@
   "goConfirm": {
     "message": "前往確認"
   },
+  "taskUnread": {
+    "message": "已存檔，但暫時讀不到檔案，無法確認畫面是不是最新的內容"
+  },
+  "taskBadName": {
+    "message": "瀏覽器不允許擴充功能存取這個檔名或資料夾名稱，無法寫回。請改用不含 ?、*、: 等符號的名稱"
+  },
   "taskConflict": {
     "message": "檔案已在其他地方修改，已重新載入，請再點一次"
+  },
+  "taskConflictKept": {
+    "message": "檔案已在其他地方修改，這次勾選未能保留。畫面仍是修改前的內容"
+  },
+  "reloadPage": {
+    "message": "重新載入"
   },
   "taskUndoStale": {
     "message": "這一行已被修改，無法復原"
@@ -295,19 +319,28 @@
     "message": "WSL 與網路路徑上的檔案無法勾選寫回"
   },
   "taskReadonlyOff": {
-    "message": "勾選寫回已關閉，可在 popup 開啟"
-  },
-  "taskAmbiguous": {
-    "message": "多個授權資料夾都有這個檔案，無法確定要寫入哪一個；請移除多餘的授權資料夾"
+    "message": "勾選寫回已關閉，可在 Markloupe 圖示的設定中開啟"
   },
   "taskNotUtf8": {
     "message": "此檔案不是 UTF-8 編碼，無法寫回"
+  },
+  "taskUnreadable": {
+    "message": "暫時讀不到這個檔案，無法寫回，請稍後再試"
+  },
+  "taskReread": {
+    "message": "已重新讀取檔案，請確認後再點一次"
   },
   "taskError": {
     "message": "寫回失敗：$1"
   },
   "unknownError": {
     "message": "未知錯誤"
+  },
+  "refreshEmpty": {
+    "message": "這個檔案目前是空的，畫面保留先前的內容"
+  },
+  "refreshNotUtf8": {
+    "message": "這個檔案目前不是 UTF-8 編碼，畫面保留先前的內容"
   },
   "orphanBefore": {
     "message": "擴充功能已更新，"
@@ -323,6 +356,9 @@
   },
   "mermaidSource": {
     "message": "原始碼"
+  },
+  "mermaidLoadError": {
+    "message": "圖表程式庫載入失敗"
   },
   "mermaidError": {
     "message": "Mermaid 語法錯誤"
@@ -622,7 +658,7 @@
     "message": "全部"
   },
   "optTocHidden": {
-    "message": "預設隱藏目錄"
+    "message": "預設隱藏側邊欄"
   },
   "optTableWrap": {
     "message": "表格儲存格換行"
@@ -920,6 +956,9 @@
   },
   "imageClose": {
     "message": "關閉圖片（Esc）"
+  },
+  "imageViewer": {
+    "message": "圖片"
   },
   "imageOpen": {
     "message": "放大圖片"

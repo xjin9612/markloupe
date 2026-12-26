@@ -17,6 +17,14 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
   }
   Markloupe.slugify = slugify
 
+  /** 標題的朗讀名稱：文字加上圖片的替代文字 */
+  function headingName(el) {
+    const parts = []
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT)
+    for (let n; (n = walker.nextNode()); ) parts.push(n.nodeType === Node.TEXT_NODE ? n.data : n.tagName === 'IMG' ? ` ${n.alt} ` : '')
+    return parts.join('').replace(/\s+/g, ' ').trim()
+  }
+
   Markloupe.processHeadings = function (article) {
     const used = new Map()
     const headings = Array.from(article.querySelectorAll('h1, h2, h3, h4, h5, h6'))
@@ -35,6 +43,9 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       el.id = id
       el.dataset.mlLevel = el.tagName[1]
       el.dataset.mlText = text
+      // 名稱只有標題的內容，螢幕閱讀器的標題清單才不會念出下面加上的摺疊、連結與複製按鈕。原文自己寫的 aria-label 已由 sanitize.js 移除
+      const name = headingName(el)
+      if (name) el.setAttribute('aria-label', name)
       el.append(h('a', { class: 'ml-anchor', href: `#${encodeURIComponent(id)}`, text: '#', title: Markloupe.t('headingAnchor') }))
       // 只有文章直接子元素的標題才能摺疊（摺疊範圍以兄弟節點計算）
       if (el.parentElement === article) {
@@ -154,6 +165,13 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     notify(article)
   }
 
+  /** 摺疊 ids 中仍可摺疊的標題，全部完成後通知一次 */
+  Markloupe.foldHeadings = function (article, ids) {
+    const want = new Set(ids)
+    const changed = foldableHeadings(article).filter(el => want.has(el.id) && fold(el, true))
+    if (changed.length) notify(article)
+  }
+
   Markloupe.unfoldAll = function (article) {
     for (const el of foldableHeadings(article)) fold(el, false)
     notify(article)
@@ -178,6 +196,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
   /* ---------- 任務清單 [ ] / [x] ---------- */
   const TASK_RE = /^\[([ xX])\][ \u00a0]/
+  const BLOCK_IN_TASK = /^(?:UL|OL|DL|P|PRE|BLOCKQUOTE|TABLE|DIV|DETAILS|H[1-6])$/
 
   /** 第一個非空白子節點；markdown-it 的鬆散清單會輸出 <li>\n<p>…，開頭有換行文字節點 */
   function firstMeaningful(el) {
@@ -205,6 +224,9 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         box.dataset.mlLine = lm[1]
         box.dataset.mlState = m[1] === ' ' ? ' ' : 'x'
       }
+      // 名稱用任務本身的文字，不含下層清單；操作提示放在 title，由螢幕閱讀器唸成說明
+      const name = Array.from(first.parentElement.childNodes, n => (BLOCK_IN_TASK.test(n.nodeName) ? '' : n.textContent)).join('').trim()
+      if (name) box.setAttribute('aria-label', name)
       first.before(box, ' ')
       li.classList.add('task-list-item')
       li.parentElement.classList.add('contains-task-list')
@@ -255,6 +277,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
   function closeViewer() {
     if (!viewer?.classList.contains('open')) return
     viewer.classList.remove('open')
+    document.documentElement.classList.remove('ml-viewing', 'ml-viewing-gutter')
     opener?.focus?.()
     opener = null
   }
@@ -282,9 +305,31 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     const img = viewer.firstChild
     img.src = src
     img.alt = alt || ''
+    viewer.setAttribute('aria-label', alt || Markloupe.t('imageViewer'))
+    // 背景停止捲動；捲軸占版面寬度時留著位置，後面的文字才不會重新換行
+    const root = document.documentElement
+    root.classList.toggle('ml-viewing-gutter', innerWidth > root.clientWidth)
+    root.classList.add('ml-viewing')
     opener = document.activeElement
     viewer.classList.add('open')
     viewer.lastChild.focus()
+  }
+
+  /** nodes 引用的腳註（文末清單的項目），含腳註裡再引用的腳註，依編號排列 */
+  Markloupe.footnotesOf = function (article, nodes) {
+    const items = [...article.querySelectorAll('.footnotes .footnote-item')]
+    const byHref = new Map(items.map(n => [`#${n.id}`, n]))
+    const found = new Set()
+    const visit = node => {
+      for (const a of node.querySelectorAll('.footnote-ref > a')) {
+        const note = byHref.get(a.getAttribute('href'))
+        if (!note || found.has(note)) continue
+        found.add(note)
+        visit(note)
+      }
+    }
+    nodes.forEach(visit)
+    return items.filter(n => found.has(n))
   }
 
   /* ---------- 腳註預覽：滑過或聚焦上標時，在旁邊顯示腳註內容，不必跳到文末 ---------- */

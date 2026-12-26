@@ -60,6 +60,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       delete el.dataset.mlLine
       delete el.dataset.mlEnd
     }
+    for (const el of clone.querySelectorAll('[data-ml-text]')) el.removeAttribute('aria-label') // 加上按鈕時才需要的名稱
     // 全部展開、顯示被篩選掉的表格列
     for (const el of clone.querySelectorAll('[data-ml-fold]')) {
       el.removeAttribute('hidden')
@@ -83,23 +84,26 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       el.removeAttribute('style')
     }
     for (const tr of clone.querySelectorAll('tr[hidden]')) tr.hidden = false
-    // 畫好的 Mermaid 圖顯示圖本身，不是原始碼
-    for (const el of clone.querySelectorAll('.ml-mermaid-source')) {
-      if (el.querySelector('.ml-mermaid-view svg')) el.classList.remove('ml-mermaid-source')
-    }
+    // 畫好的 Mermaid 圖顯示圖本身，沒畫好的顯示原始碼
+    for (const el of clone.querySelectorAll('.ml-mermaid')) el.classList.toggle('ml-mermaid-source', !el.querySelector('.ml-mermaid-view svg'))
+    Markloupe.showPendingMath(clone)
     // 勾選狀態是屬性值（checked property），序列化成 HTML 前要寫成 checked 屬性
     const states = Array.from(article.querySelectorAll('input.ml-task-box'), box => box.checked)
     clone.querySelectorAll('input.ml-task-box').forEach((box, i) => {
       box.toggleAttribute('checked', states[i])
       box.disabled = true
-      box.removeAttribute('title')
+      for (const a of ['title', 'aria-disabled']) box.removeAttribute(a)
     })
     // 匯出的檔案沒有放大與複製功能：圖片不再是按鈕；表頭不再可聚焦排序；公式不再點一下複製
     for (const img of clone.querySelectorAll('img.ml-zoomable')) {
       img.classList.remove('ml-zoomable')
       for (const a of ['tabindex', 'role', 'aria-label']) img.removeAttribute(a)
     }
-    for (const th of clone.querySelectorAll('th.ml-sortable')) th.removeAttribute('tabindex')
+    for (const th of clone.querySelectorAll('th.ml-sortable')) {
+      th.classList.remove('ml-sortable')
+      if (!th.classList.length) th.removeAttribute('class')
+      for (const a of ['tabindex', 'title', 'aria-sort']) th.removeAttribute(a)
+    }
     for (const el of clone.querySelectorAll('.ml-math-copy')) {
       el.classList.remove('ml-math-copy')
       el.removeAttribute('title')
@@ -215,7 +219,9 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
    */
   Markloupe.buildExportHtml = async function (article, { embed = false } = {}) {
     const root = document.documentElement
+    const unmark = Markloupe.markPrintTables(article) // 匯出檔沒有程式碼，列印時的換行方式要先標好
     const body = staticArticle(article, { portable: embed })
+    unmark()
     const images = embed ? await embedImages(body) : { missed: 0, needsWebAccess: false }
     let css = `${(await asset('src/shared/tokens.css')).text}\n${(await asset('src/content/content.css')).text}`
     if (article.querySelector('.katex')) css += `\n${await katexCss()}`
@@ -233,7 +239,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       .map(p => `${p}: ${root.style.getPropertyValue(p)}`)
       .join('; ')
     const classes = ['markloupe', 'ml-toc-hidden', 'ml-export']
-    for (const c of ['ml-wide-blocks', 'ml-code-wrap']) if (root.classList.contains(c)) classes.push(c)
+    for (const c of ['ml-wide-blocks', 'ml-code-wrap', 'ml-code-numbers']) if (root.classList.contains(c)) classes.push(c)
     const version = chrome.runtime.getManifest().version
 
     const html = `<!doctype html>

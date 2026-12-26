@@ -5,6 +5,63 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-12-26
+
+### Fixed
+- Checking tasks in the same file from two tabs at the same moment no longer loses one of the changes. The later tab reloads the new content and asks you to check the task again
+- After Chrome restarts, checking a task asks you to confirm access to the folder again. It used to say that the folder was not authorized
+- Before saving a task, Markloupe confirms that the file in the allowed folder is the very file you have open. A copy in another folder is never changed, even when it has the same name, content and modification time. If Markloupe finds, just before it replaces the file, that another program has saved it, it gives up and reloads the file you have open. If that file is empty or not UTF-8 by then, the page keeps the earlier content and says so, until the file matches the page again. It never writes a second time, which could overwrite what your editor just saved
+- Checking another task while the last one is still being saved is no longer ignored. The tasks are saved one after another
+- When the browser does not let extensions open a file because of its name, such as a name with `?` on Linux, checking a task says so instead of asking you to authorize the folder
+- When a file cannot be read while it is being opened, its tasks no longer stay locked with a message that the file is not UTF-8. Markloupe says that the file cannot be read right now, and lets you check tasks as soon as it can, at the next live reload or when you click a task
+- Exporting right after opening a document waits for diagrams and formulas to finish drawing. Any that take longer than 15 seconds are exported as their source
+- Word export includes SVG images, and tells you how many images could not be included instead of always reporting success
+- Exported HTML keeps the line numbers of code blocks, and table headers no longer look clickable
+- Sorting a table treats `-`, `—` and `N/A` as empty, so the rest of the column still sorts as numbers. Columns of durations such as `90 s`, `5 min` and `1h 30m` sort by length, dates with and without a time sort correctly together, and text sorts by the document's language
+- Tables and diagrams inside quotes and lists fill the window in fullscreen, and **Alt+Shift+R** no longer leaves a page you cannot scroll when something is in fullscreen
+- Documents with hundreds of tables open much faster
+- The word count in the sidebar no longer includes button labels
+- The `+` and `-` keys reach the largest and smallest font sizes allowed in the popup (32 and 10 px), and the raw source follows the font size
+- The toolbar fits in 420 px wide windows
+- In narrow windows, Tab and screen readers no longer reach the closed sidebar, and Tab stays inside the open one. Screen readers read the text of each task as the name of its checkbox
+- Closing the sidebar search returns keyboard focus to the search button
+- Screen readers read headings, including the descriptions of their images, without the names of the fold, link and copy buttons, announce tasks that cannot be checked as unavailable, and read out the result of actions on the folder page
+- The page behind an enlarged image no longer scrolls, and the image view has a name for screen readers
+- In narrow windows, table columns in Chinese, Japanese and Korean are no longer squeezed to one character per line. The table scrolls sideways instead
+- On touch screens, the pin and remove buttons in the recent documents list are always shown
+- A mark on a changed block goes away only after it has stayed in view for 3 seconds. Scrolling past it no longer counts as reading it, and neither does a mark behind the toolbar or in a folded section. Saving other parts of the file no longer keeps it from going away
+- Removing one paragraph after another marks every removal, and **Changes: N** scrolls to the removed text even when the block below it is taller than the window
+- Popup: the **Reload tab** message stays while its button has keyboard focus
+- The welcome page hides the setup steps once file access is on
+- When the document reloads, an open menu closes, so copying or printing a section never applies to a different one
+- `[[Page.mdx]]` links to `Page.mdx` instead of `Page.mdx.md`
+- Live reload is faster in documents with hundreds of folded sections
+- Zooming a Mermaid diagram that has not been drawn no longer causes an error. If the diagram or formula library fails to load, the source is shown and the next update tries again
+- Popup: the custom width field shows the value that was saved, the interface language changes right away after importing settings or turning on sync, and settings that apply immediately no longer ask you to reload
+- Interface wording: the button and the setting that hide the sidebar now say *sidebar* instead of *outline*, live reload has the same name everywhere, and the Simplified Chinese text uses mainland terms
+- Wide tables no longer lose columns when printed: the text wraps so the table fits the page. Words are split only in tables that cannot fit otherwise
+- The right border of a full-width table is no longer cut thinner when printed
+- Switching the theme while a Mermaid diagram is still being drawn no longer leaves a dark diagram on the light page, on paper or in the Word file
+- Word shows English text, numbers and code in the fonts set in the popup. In Chinese, Japanese and Korean documents it used the Chinese, Japanese or Korean font for them
+- Printing one section prints only the footnotes that section refers to, with their original numbers
+- While Markloupe waits for images and diagrams before printing, live reload and task check-off pause, so you get the text as it was when you chose to print. A task you checked just before still shows its result. A message lets you cancel, even in a very short window
+- Web pages that Markloupe does not render but whose address ends in `.md` no longer print with Markloupe's page numbers
+- Live reload keeps you on the same paragraph when text is added or removed above it, in the reading view and in the raw source
+- Reopening a document returns to the paragraph you were reading even if the window width or the font size changed, and stays there after diagrams and formulas finish drawing
+- Live reload notices when a file is changed back right after you check a task, instead of leaving the task checked on the page
+- Live reload no longer clears the page when a file becomes empty, and no longer stays on the earlier content without saying why when a file is saved in an encoding other than UTF-8, such as Big5. In both cases the page keeps the content it had, and once the file has been that way for about 2 seconds, a message says so and offers to reload. The message goes away when the page shows the content of the file again. A file that was not UTF-8 when you opened it gets the message when its content changes
+- Live reload works on raw files on GitHub, and on other sites that show the file in a sandbox. GitHub can take about 5 minutes to serve a new version
+- Live reload no longer turns a web page that is not UTF-8 into unreadable text. If the server states the encoding, the page updates as usual. Otherwise the page keeps the content it had, and says so when the content changes
+- Turning settings sync off takes effect at once. A change that had just arrived from another computer could still be applied
+- A file that is completely empty when you open or reload it is updated as soon as it has content. It used to stay blank until you reloaded it
+- In very short windows, the brief message at the bottom no longer covers the buttons of the messages at the top
+- Markloupe uses less memory when many large files are open, or when a Word export leaves out images that do not fit
+- Printing while a Mermaid diagram is in fullscreen no longer covers the text with the diagram
+- Opening a document in a new tab always shows the waiting background in your theme. It sometimes showed the system colors until the document appeared, more often when several documents opened at once
+
+### Changed
+- Live reload of web pages asks the site at most once every 5 seconds, and less often while the site fails. Pages on your own computer, such as `localhost`, still follow the interval you set. A site that never answers no longer stops live reload
+
 ## [1.12.0] - 2026-12-10
 
 ### Added
@@ -31,10 +88,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 - **Image** on a Mermaid diagram copies it as a PNG, or downloads it as a PNG or SVG file. Images always use light colors, like Word export, and the PNG has a solid background. Copying needs an https page or a local file
-- In local documents, links to files or folders that do not exist get a wavy underline and a tooltip. Markloupe checks only the names in the linked folders and never reads those files. Turn it off in the popup → **Layout defaults**
+- In local documents, links to files or folders that do not exist get a wavy underline and a tooltip. Markloupe checks only the names in the linked folders and never reads those files. Turn it off in the popup → **Reading**
 - Line numbers for code blocks (popup → **Layout defaults**). Copying code never includes them. ```` ```js {1,3-5} ```` highlights lines, and `showLineNumbers` or `:line-numbers` after the language turns on line numbers for one block (`:no-line-numbers` turns them off)
 - Obsidian syntax: `[[Note]]`, `[[Note#Heading|text]]` and `[[#Heading]]` become links to the file in the same folder, `![[pic.png]]` shows the image, and callouts accept Obsidian types, a custom title and folding (`> [!faq]- Title`). Other `![[…]]` embeds show as links. `[[1]](url)`, the citation style of pages converted from Wikipedia, stays a normal link with the text `[1]`
-- Live reload highlights what changed: changed blocks get a colored bar, and a line marks removed text. **N changes** in the toolbar jumps to the next one, opening folded sections. A mark goes away a few seconds after it is on screen while you use the page, so marks wait while you work in your editor; changes you have not seen stay marked through later saves, and disappear if you undo them. Turn it off in the popup → **Auto refresh**
+- Live reload highlights what changed: changed blocks get a colored bar, and a line marks removed text. **N changes** in the toolbar jumps to the next one, opening folded sections. A mark goes away a few seconds after it is on screen while you use the page, so marks wait while you work in your editor; changes you have not seen stay marked through later saves, and disappear if you undo them. Turn it off in the popup → **Live reload**
 - **Copy content** puts Mermaid diagrams on the clipboard as light-colored PNG images, so they show up when you paste into Word or Google Docs instead of the diagram source. On plain http pages the copied HTML keeps the diagram as before
 
 ### Fixed
@@ -256,7 +313,9 @@ First public release.
 ### Security
 - Allow-list HTML sanitizer, minimal permissions (`storage` only), no remote code
 
-[Unreleased]: https://github.com/xjin9612/markloupe/compare/v1.11.0...HEAD
+[Unreleased]: https://github.com/xjin9612/markloupe/compare/v1.13.0...HEAD
+[1.13.0]: https://github.com/xjin9612/markloupe/compare/v1.12.0...v1.13.0
+[1.12.0]: https://github.com/xjin9612/markloupe/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/xjin9612/markloupe/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/xjin9612/markloupe/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/xjin9612/markloupe/compare/v1.8.0...v1.9.0

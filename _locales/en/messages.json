@@ -52,7 +52,7 @@
     "message": "Dark"
   },
   "toolTocTitle": {
-    "message": "Show / hide outline (t)"
+    "message": "Show / hide sidebar (t)"
   },
   "toolWidth": {
     "message": "Width: $1"
@@ -174,6 +174,9 @@
   "printSectionNoneTitle": {
     "message": "Scroll to the section you want to print first"
   },
+  "printPreparing": {
+    "message": "Preparing to print. Live reload and task check-off are paused until it is done"
+  },
   "printTocTitle": {
     "message": "Contents"
   },
@@ -255,6 +258,9 @@
   "exportMissed": {
     "message": "Exported $1. Images not embedded: $2. They keep their original addresses"
   },
+  "exportDocxMissed": {
+    "message": "Exported $1. Images not embedded: $2. Their alt text is shown instead"
+  },
   "exportNeedsWebAccess": {
     "message": ". If an image from a website opens in the browser, turn on \"$1\" in the Markloupe popup and try again"
   },
@@ -270,6 +276,12 @@
   "undo": {
     "message": "Undo"
   },
+  "cancel": {
+    "message": "Cancel"
+  },
+  "close": {
+    "message": "Close"
+  },
   "taskNoRoot": {
     "message": "This file's folder is not authorized for saving yet"
   },
@@ -282,8 +294,20 @@
   "goConfirm": {
     "message": "Confirm"
   },
+  "taskUnread": {
+    "message": "Saved, but the file cannot be read right now, so this page may not show its latest content"
+  },
+  "taskBadName": {
+    "message": "The browser does not let extensions open a file or folder with this name, so nothing was saved. Use a name without characters such as ?, * or :"
+  },
   "taskConflict": {
     "message": "The file was changed elsewhere and has been reloaded. Click again."
+  },
+  "taskConflictKept": {
+    "message": "The file was changed elsewhere, so your change was not kept. This page still shows the earlier content"
+  },
+  "reloadPage": {
+    "message": "Reload"
   },
   "taskUndoStale": {
     "message": "This line has changed and can no longer be undone"
@@ -295,19 +319,28 @@
     "message": "Tasks in files on WSL or network paths can't be saved"
   },
   "taskReadonlyOff": {
-    "message": "Saving checkboxes is turned off — turn it on in the popup"
-  },
-  "taskAmbiguous": {
-    "message": "Several authorized folders contain this file, so Markloupe can't tell which one to save. Remove the extra folder"
+    "message": "Saving checkboxes is turned off. Turn it on in the Markloupe popup"
   },
   "taskNotUtf8": {
     "message": "This file is not UTF-8 and cannot be saved"
+  },
+  "taskUnreadable": {
+    "message": "This file cannot be read right now, so it cannot be saved. Try again in a moment"
+  },
+  "taskReread": {
+    "message": "The file has been read again. Check the task and click again"
   },
   "taskError": {
     "message": "Could not save: $1"
   },
   "unknownError": {
     "message": "unknown error"
+  },
+  "refreshEmpty": {
+    "message": "This file is empty right now, so this page still shows the earlier content"
+  },
+  "refreshNotUtf8": {
+    "message": "This file is not UTF-8 right now, so this page still shows the earlier content"
   },
   "orphanBefore": {
     "message": "Markloupe was updated — "
@@ -323,6 +356,9 @@
   },
   "mermaidSource": {
     "message": "Source"
+  },
+  "mermaidLoadError": {
+    "message": "The diagram library could not be loaded"
   },
   "mermaidError": {
     "message": "Mermaid syntax error"
@@ -448,7 +484,7 @@
     "message": "Can't read this folder"
   },
   "filesNetwork": {
-    "message": "Folder lists, auto-reload and saving checked tasks don't work for files on WSL or network paths: Chrome doesn't let extensions read these paths."
+    "message": "Folder lists, live reload and saving checked tasks don't work for files on WSL or network paths: Chrome doesn't let extensions read these paths."
   },
   "filesEmpty": {
     "message": "(no Markdown files)"
@@ -622,7 +658,7 @@
     "message": "All"
   },
   "optTocHidden": {
-    "message": "Hide outline by default"
+    "message": "Hide sidebar by default"
   },
   "optTableWrap": {
     "message": "Wrap table cells"
@@ -712,7 +748,7 @@
     "message": "Check interval (ms)"
   },
   "optRefreshHighlight": {
-    "message": "Highlight changes after auto refresh"
+    "message": "Highlight changes after live reload"
   },
   "changesCount": {
     "message": "Changes: $1"
@@ -920,6 +956,9 @@
   },
   "imageClose": {
     "message": "Close image (Esc)"
+  },
+  "imageViewer": {
+    "message": "Image"
   },
   "imageOpen": {
     "message": "Enlarge image"

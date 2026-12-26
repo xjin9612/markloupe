@@ -6,18 +6,22 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
   const ENTRY = 'vendor/katex/katex.mjs'
   const STYLE = 'vendor/katex/katex.min.css'
   const SELECTOR = '.math-inline, .math-display'
+  const PENDING = 'ml-math-pending' // 等待 KaTeX 載入，內容還是沒有 $ 的 LaTeX
 
   let katex = null // 載入完成後同步繪製，自動更新時不閃爍
   let loading = null
 
   function load() {
     loading ??= (async () => {
-      await adoptStyle()
       const mod = await import(chrome.runtime.getURL(ENTRY))
+      await adoptStyle()
       katex = mod.default
       document.documentElement.dataset.mlMath = 'loaded'
       return katex
-    })()
+    })().catch(err => {
+      loading = null // 下次渲染時重試
+      throw err
+    })
     return loading
   }
 
@@ -53,6 +57,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       maxSize: 50,
       output: 'htmlAndMathml',
     })
+    el.classList.remove(PENDING)
     el.classList.add('ml-math-copy')
     el.title = Markloupe.t('mathCopyTitle')
   }
@@ -75,8 +80,11 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     for (const el of els) {
       const d = isDisplay(el) ? '$$' : '$'
       el.textContent = `${d}${el.textContent}${d}`
+      el.classList.remove(PENDING)
     }
   }
+  /** root 中還沒畫好的公式改為原始寫法 */
+  Markloupe.showPendingMath = root => showSource(root.querySelectorAll(`.${PENDING}`))
 
   /**
    * 把 .math-inline／.math-display 繪製成公式
@@ -88,6 +96,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     if (!els.length) return
     if (!enabled) return showSource(els)
     if (!katex) {
+      for (const el of els) el.classList.add(PENDING)
       try {
         await load()
       } catch {

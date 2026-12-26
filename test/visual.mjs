@@ -4,14 +4,17 @@
 // 字型隨作業系統不同，基準圖依平台分開存放（linux、win32、darwin），各自在該平台上建立
 // 差異圖輸出到 SHOT_DIR（預設為系統暫存目錄）下的 ml-visual/：紅色是不同的像素
 import { createRequire } from 'node:module'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { localRoot } from '../scripts/local-root.mjs'
+import { tempDir } from '../scripts/temp-dir.mjs'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+const docRoot = localRoot(root)
 const baseDir = join(root, 'test/visual', process.platform)
 const outDir = join(process.env.SHOT_DIR || tmpdir(), 'ml-visual')
 const update = process.argv.includes('--update')
@@ -22,14 +25,16 @@ const RATIO = Number(process.env.VISUAL_TOLERANCE || 0.001)
 mkdirSync(baseDir, { recursive: true })
 mkdirSync(outDir, { recursive: true })
 
-const doc = name => pathToFileURL(join(root, name)).href
+const doc = name => pathToFileURL(join(docRoot, name)).href
+// Windows 上每台電腦安裝的等寬字型不同（更紗黑體、Cascadia Code）：固定用系統內建的 Consolas
+const MONO = process.platform === 'win32' ? ':root { --ml-mono: Consolas, "Microsoft JhengHei", monospace !important; }' : ''
 // 截圖前統一：關閉轉場與游標閃爍、隱藏會隨發布改變的版本號
-const FREEZE = '*, *::before, *::after { transition: none !important; animation: none !important; caret-color: transparent !important; } #version { visibility: hidden; }'
+const FREEZE = `*, *::before, *::after { transition: none !important; animation: none !important; caret-color: transparent !important; } #version { visibility: hidden; } ${MONO}`
 
-const ctx = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'ml-visual-')), {
+const ctx = await chromium.launchPersistentContext(tempDir('ml-visual-'), {
   headless: true,
   channel: 'chromium',
-  args: [`--disable-extensions-except=${root}`, `--load-extension=${root}`, '--disable-extensions-file-access-check', '--lang=zh-TW'],
+  args: [`--disable-extensions-except=${docRoot}`, `--load-extension=${docRoot}`, '--disable-extensions-file-access-check', '--lang=zh-TW'],
   viewport: { width: 1280, height: 800 },
   deviceScaleFactor: 1,
 })

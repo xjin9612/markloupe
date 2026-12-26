@@ -1,6 +1,6 @@
 {
   "name": "markloupe",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "private": true,
   "description": "Lightweight, auditable Markdown reader for Chrome/Edge (dev tooling only; the extension needs no build)",
   "license": "MIT",
@@ -8,11 +8,15 @@
     "test": "node test/e2e.mjs",
     "test:visual": "node test/visual.mjs",
     "test:crx": "node test/crx.mjs",
+    "test:mirror": "node test/mirror.mjs",
+    "test:manual-encoding": "node test/manual-encoding.mjs",
     "audit:layout": "node scripts/layout-audit.mjs",
+    "mirror": "node scripts/mirror.mjs",
     "vendor": "node scripts/vendor.mjs",
     "screenshots": "node scripts/screenshots.mjs",
     "gifs": "node scripts/demo-gifs.mjs",
-    "manual:bigfile": "node scripts/manual-bigfile.mjs"
+    "manual:bigfile": "node scripts/manual-bigfile.mjs",
+    "manual:encoding": "node scripts/manual-encoding.mjs"
   },
   "devDependencies": {
     "playwright": "1.65.1"
