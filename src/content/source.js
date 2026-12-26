@@ -159,4 +159,15 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     }
     return title ? `${text} (${title})` : text
   }
+
+  /** 標題那一節的節點：標題與其後同一層的兄弟節點，到下一個同級或更高的標題為止 */
+  Markloupe.sectionNodes = function (heading) {
+    const level = +heading.dataset.mlLevel
+    const nodes = [heading]
+    for (let n = heading.nextElementSibling; n; n = n.nextElementSibling) {
+      if (/^H[1-6]$/.test(n.tagName) && +n.dataset.mlLevel <= level) break
+      nodes.push(n)
+    }
+    return nodes
+  }
 })()

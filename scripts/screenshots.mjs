@@ -6,15 +6,17 @@
 // 字型取決於執行的作業系統，建議在 Windows 上產生（Segoe UI、微軟正黑體），與多數使用者看到的一致
 import { createRequire } from 'node:module'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, readFileSync, readdirSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, readFileSync, readdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { localRoot } from './local-root.mjs'
+import { tempDir } from './temp-dir.mjs'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
-const doc = name => pathToFileURL(join(root, name)).href
+const docRoot = localRoot(root)
+const doc = name => pathToFileURL(join(docRoot, name)).href
 const WIDTH = 1280
 const HEIGHT = 800
 // 截圖前統一：關閉轉場與游標閃爍
@@ -179,10 +181,10 @@ for (const { lang, dir, demo, table: tableDoc, readme, text, promoText, captions
   const rawDir = join(root, 'docs/screenshots', dir)
   mkdirSync(outDir, { recursive: true })
   mkdirSync(rawDir, { recursive: true })
-  const ctx = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'ml-store-')), {
+  const ctx = await chromium.launchPersistentContext(tempDir('ml-store-'), {
     headless: true,
     channel: 'chromium',
-    args: [`--disable-extensions-except=${root}`, `--load-extension=${root}`, '--disable-extensions-file-access-check', `--lang=${lang}`],
+    args: [`--disable-extensions-except=${docRoot}`, `--load-extension=${docRoot}`, '--disable-extensions-file-access-check', `--lang=${lang}`],
     viewport: { width: WIDTH, height: HEIGHT },
     deviceScaleFactor: 1,
   })
@@ -190,8 +192,9 @@ for (const { lang, dir, demo, table: tableDoc, readme, text, promoText, captions
   // 每張都從文件頂端開始，不受前一張的閱讀位置影響
   await sw.evaluate(() => Markloupe.saveSettings({ rememberScroll: false }))
   // 檔案分頁只列出進版控的項目：本機才有的檔案（個人筆記、本機設定）不入鏡
-  const tracked = new Set(execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n').map(p => p.split('/')[0]))
-  const localOnly = readdirSync(root).filter(n => !tracked.has(n))
+  // safe.directory：repo 在 WSL、以 Windows 的 git 執行時，擁有者不同會被拒絕
+  const tracked = new Set(execFileSync('git', ['-c', 'safe.directory=*', 'ls-files'], { cwd: root, encoding: 'utf8' }).split('\n').map(p => p.split('/')[0]))
+  const localOnly = readdirSync(docRoot).filter(n => !tracked.has(n))
   await sw.evaluate(names => Markloupe.saveSettings({ fileIgnore: [Markloupe.DEFAULTS.fileIgnore, ...names].join(', ') }), localOnly)
 
   /** 以指定主題與配色開啟文件，等字型、Mermaid、公式都畫完 */

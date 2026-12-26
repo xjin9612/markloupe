@@ -36,7 +36,7 @@ jobs:
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 22
+          node-version-file: .node-version
           cache: npm
 
       # 版本一致、商店欄位長度、manifest 引用的檔案；不必等推送標籤才發現
@@ -92,6 +92,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/shots"
           npm test
           npm run test:crx
+          npm run test:mirror
+          npm run test:manual-encoding
         env:
           SHOT_DIR: ${{ runner.temp }}/shots
 
@@ -114,7 +116,7 @@ jobs:
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 22
+          node-version-file: .node-version
 
       - name: 重現第三方程式庫
         run: |

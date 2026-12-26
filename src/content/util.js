@@ -168,6 +168,16 @@ Markloupe.flash = function (btn, text, ms = 1000) {
 }
 
 Markloupe.UNCHANGED = Symbol('unchanged')
+/**
+ * fetchSource 讀到的內容不是合法的 UTF-8，也不是網站標明的編碼。
+ * digest：本機檔案的雜湊，相同就是同一份內容；shown：網頁以瀏覽器開頁時採用的編碼解出的文字
+ */
+Markloupe.NotUtf8 = class {
+  constructor(digest, shown) {
+    this.digest = digest
+    this.shown = shown
+  }
+}
 
 /**
  * WSL（file://wsl.localhost/…）與網路共用（file://主機/…）上的檔案：Chrome 不讓擴充功能讀取帶主機名稱的 file:// 網址，
@@ -175,28 +185,99 @@ Markloupe.UNCHANGED = Symbol('unchanged')
  */
 Markloupe.networkFile = location.protocol === 'file:' && (location.host !== '' || location.pathname.startsWith('//'))
 
+// 向網站讀取文件的期限：多久沒有收到資料就放棄，以及整份的上限。沒有期限的話，網站一直不回應時自動更新就停住
+Markloupe.WEB_IDLE_MS = 15000
+Markloupe.WEB_TOTAL_MS = 120000
+
+/** 網頁的內容先當成 UTF-8，不合法時採用網站標明的編碼 */
+function decodeWeb(bytes, contentType) {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    // 不是 UTF-8
+  }
+  const charset = /charset\s*=\s*"?([^\s;"]+)/i.exec(contentType)?.[1]
+  try {
+    const decoder = new TextDecoder(charset, { fatal: true })
+    if (decoder.encoding !== 'utf-8') return decoder.decode(bytes)
+  } catch {
+    // 內容不完整，或瀏覽器不認得的編碼名稱
+  }
+  return new Markloupe.NotUtf8(undefined, new TextDecoder(document.characterSet).decode(bytes))
+}
+
+/** 讀取網頁上的文件；失敗或逾時回傳 null */
+async function fetchWeb(url) {
+  const stalled = new AbortController()
+  let timer
+  const wait = () => {
+    clearTimeout(timer)
+    timer = setTimeout(() => stalled.abort(), Markloupe.WEB_IDLE_MS)
+  }
+  wait()
+  try {
+    const signal = AbortSignal.any([stalled.signal, AbortSignal.timeout(Markloupe.WEB_TOTAL_MS)])
+    // CSP 含 sandbox 的頁面（例如 raw.githubusercontent.com）沒有自己的來源，請求算跨站：帶 cookie 就讀不到
+    const credentials = self.origin === 'null' ? 'omit' : 'include'
+    const res = await fetch(url, { cache: 'no-store', credentials, signal })
+    if (!res.ok) {
+      stalled.abort()
+      return null
+    }
+    const reader = res.body?.getReader()
+    const parts = []
+    for (let part; reader && !(part = await reader.read()).done; wait()) parts.push(part.value)
+    return decodeWeb(await new Blob(parts).arrayBuffer(), res.headers.get('content-type'))
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 /**
- * 讀取目前頁面的原始內容；失敗回傳 null
+ * 讀取目前頁面的原始內容；讀取失敗回傳 null，解不出文字時回傳 Markloupe.NotUtf8
  * - file://：content script 無法直接讀（CORS），交給 background 讀 bytes 並以 UTF-8 嚴格解碼，
  *   同時修正 Chrome 對無 BOM 檔案猜錯編碼造成的中文亂碼
  * - http(s)：fetch（同源，不需額外權限）
- * @param {{ifChanged?: boolean}} [opts] ifChanged：本機檔案若與上次讀取時相同，回傳 Markloupe.UNCHANGED，
- *   不必把整份內容傳回頁面（自動更新每秒檢查一次，大檔時可省下大量傳輸與比對）
+ * @param {{ifChanged?: boolean}} [opts] ifChanged：本機檔案與上次讀取時相同，回傳 Markloupe.UNCHANGED，
+ *   不必把整份內容傳回頁面（自動更新每秒檢查一次，大檔時可省下大量傳輸與比對）；空內容與不是 UTF-8 的內容不會回傳 UNCHANGED
  */
 Markloupe.fetchSource = async function (opts = {}) {
   if (location.protocol === 'file:') {
     try {
       const res = await chrome.runtime.sendMessage({ type: 'read-self', ifChanged: !!opts.ifChanged })
       if (res?.unchanged) return Markloupe.UNCHANGED
+      if (res?.notUtf8) return new Markloupe.NotUtf8(res.notUtf8)
       return typeof res?.text === 'string' ? res.text : null
     } catch {
       return null
     }
   }
   const url = location.href.split('#')[0]
-  return fetch(url, { cache: 'no-store', credentials: 'include' })
-    .then(r => (r.ok ? r.text() : null))
-    .catch(() => null)
+  return fetchWeb(url)
+}
+
+/** 通知與短暫提示共用的容器：上下排列，視窗太矮時各自縮小並捲動，不會重疊 */
+function messageBox() {
+  let box = document.querySelector('.ml-messages')
+  if (!box) {
+    document.body.append((box = Markloupe.h('div', { class: 'ml-messages' })))
+    new ResizeObserver(deferToast).observe(box) // 視窗縮小後可能就放不下
+  }
+  return box
+}
+
+/**
+ * 有固定在最前面的通知（取消列印）時，短暫提示要讓出高度：放不下整則就先收起，按鈕才不會被裁掉；
+ * 通知關閉後再顯示，重新計時
+ */
+function deferToast() {
+  const el = document.querySelector('.ml-toast.show')
+  if (!el || !document.querySelector('.ml-notice-first') || el.scrollHeight <= el.clientHeight + 1) return
+  clearTimeout(Markloupe.toast.timer)
+  el.classList.remove('show')
+  Markloupe.toast.deferred = true
 }
 
 /**
@@ -204,6 +285,7 @@ Markloupe.fetchSource = async function (opts = {}) {
  * @param {string} text
  * @param {Array<{label:string, fn:Function}>} [actions]
  * @param {number} [ms]
+ * @returns {{close: () => void, dropActions: () => void}} 收起這則提示、只拿掉按鈕（正在操作時不拿掉）；已換成別則時不作用
  */
 Markloupe.toast = function (text, actions = [], ms = 5000) {
   const toast = Markloupe.toast
@@ -220,9 +302,10 @@ Markloupe.toast = function (text, actions = [], ms = 5000) {
     el.addEventListener('focusin', pause)
     el.addEventListener('mouseleave', () => el.contains(document.activeElement) || resume())
     el.addEventListener('focusout', e => el.contains(e.relatedTarget) || el.matches(':hover') || resume())
-    document.body.append(el)
+    messageBox().append(el)
   }
   toast.ms = ms
+  toast.deferred = false
   el.textContent = ''
   el.append(Markloupe.h('span', { text }))
   for (const a of actions) {
@@ -239,9 +322,55 @@ Markloupe.toast = function (text, actions = [], ms = 5000) {
       }),
     )
   }
-  el.classList.add('show')
-  clearTimeout(toast.timer)
-  toast.timer = setTimeout(() => el.classList.remove('show'), ms)
+  toast.show = () => {
+    toast.deferred = false
+    el.classList.add('show')
+    clearTimeout(toast.timer)
+    toast.timer = setTimeout(() => el.classList.remove('show'), toast.ms)
+  }
+  toast.show()
+  deferToast()
+  const id = (toast.current = {})
+  return {
+    close() {
+      if (toast.current !== id) return
+      toast.deferred = false
+      el.classList.remove('show')
+    },
+    dropActions() {
+      if (toast.current !== id || el.matches(':hover') || el.contains(document.activeElement)) return
+      for (const button of el.querySelectorAll('button')) button.remove()
+    },
+  }
+}
+
+/**
+ * 需要使用者處理或等待的通知：一直顯示到關閉，可同時有好幾則，不會被 toast 或其他通知換掉
+ * @param {string} text
+ * @param {Array<{label:string, fn:Function}>} actions 按下後不會自動關閉，需要時在 fn 呼叫傳入的 close
+ * @param {{first?: boolean}} [opts] first：排在其他通知前面，視窗再矮都不必捲動就看得到
+ * @returns {() => void} 關閉這則通知
+ */
+Markloupe.notice = function (text, actions, { first = false } = {}) {
+  let box = document.querySelector('.ml-notices')
+  if (!box) {
+    box = Markloupe.h('div', { class: 'ml-notices', attrs: { role: 'status' } })
+    messageBox().prepend(box)
+  }
+  const close = () => {
+    el.remove()
+    if (first && Markloupe.toast.deferred) Markloupe.toast.show()
+  }
+  const buttons = actions.map(a => Markloupe.h('button', { class: 'ml-toast-btn', type: 'button', text: a.label, on: { click: () => a.fn(close) } }))
+  const el = Markloupe.h('div', { class: first ? 'ml-notice ml-notice-first' : 'ml-notice' }, [Markloupe.h('span', { text }), ...buttons])
+  if (first) {
+    box.prepend(el)
+    box.scrollTop = 0
+    deferToast()
+  } else {
+    box.append(el)
+  }
+  return close
 }
 
 /* ---------- 全螢幕的表格與 Mermaid 圖表：Esc 與 Tab 由 main.js 的 onKey 統一處理 ---------- */

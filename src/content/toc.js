@@ -120,9 +120,11 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     }
 
     closeSearch() {
+      const focused = this.searchBox.contains(document.activeElement)
       this.search.value = ''
       this.searchBox.hidden = true
       this.searchBtn.hidden = false
+      if (focused) this.searchBtn.focus({ preventScroll: true })
       this.tabs.hidden = !this.files
       this.applyQuery()
     }

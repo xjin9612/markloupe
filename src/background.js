@@ -91,11 +91,20 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 // service worker 閒置時會被終止，快取隨之清空，下一次讀取就完整回傳一次，不影響正確性
 const lastRead = new Map()
 const LAST_READ_LIMIT = 20
+// 快取以分頁區分：同一個檔案開在兩個分頁時，各自都要拿到變更
+const readKey = (sender, url) => `${sender.tab?.id}:${sender.frameId}:${url}`
 
-function rememberRead(key, bytes) {
+/**
+ * 記下這次讀到的內容，只留雜湊：很多分頁開著大檔時才不佔記憶體。
+ * digest 是 Promise，不等算完就記下，快取才依讀取完成的順序更新
+ * @returns {{digest: Promise<string>, utf8: boolean|undefined}} utf8：是否為合法的 UTF-8；還沒解碼過是 undefined
+ */
+function rememberRead(key, bytes, utf8) {
+  const entry = { digest: Markloupe.sha256Bytes(bytes), utf8 }
   lastRead.delete(key)
-  lastRead.set(key, bytes)
+  lastRead.set(key, entry)
   if (lastRead.size > LAST_READ_LIMIT) lastRead.delete(lastRead.keys().next().value)
+  return entry
 }
 
 function sameBytes(a, b) {
@@ -103,6 +112,8 @@ function sameBytes(a, b) {
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
   return true
 }
+/** 開頭是不是 UTF-8 的 BOM */
+const hasBom = bytes => bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf
 
 /*
  * 檔案分頁的狀態與清單快取：依分頁存在 storage.session（只有擴充功能讀得到，關閉瀏覽器即清除）。
@@ -162,24 +173,32 @@ const HANDLERS = {
   async 'read-self'(msg, sender) {
     const url = (sender.url || '').split('#')[0]
     if (!url.startsWith('file:') || !isLocalFile(url)) return { text: null }
-    // 快取以分頁區分：同一個檔案開在兩個分頁時，各自都要拿到變更
-    const cacheKey = `${sender.tab?.id}:${sender.frameId}:${url}`
+    const cacheKey = readKey(sender, url)
     let bytes
     try {
       bytes = new Uint8Array(await (await fetch(url, { cache: 'no-store' })).arrayBuffer())
     } catch {
       return { text: null }
     }
-    // 自動更新：內容與上次相同就不回傳，省下大檔的傳輸與頁面端比對
-    const same = sameBytes(lastRead.get(cacheKey), bytes)
-    rememberRead(cacheKey, bytes)
-    if (msg.ifChanged && same) return { unchanged: true }
-    try {
-      return { text: new TextDecoder('utf-8', { fatal: true }).decode(bytes) }
-    } catch {
-      // 不是合法 UTF-8：交給瀏覽器原本的解碼結果
-      return { text: null }
+    // 自動更新：文字與上次相同就不回傳，省下大檔的傳輸與頁面端比對。
+    // 頁面拿不到文字的內容照常回覆。解碼後是空字串的（空檔，或只有 BOM）：頁面要知道檔案還是空的。
+    // 不是 UTF-8 的：附上雜湊，頁面才分得出是不是畫面上的那一份；與上次相同時不重新解碼
+    const last = lastRead.get(cacheKey)
+    const read = rememberRead(cacheKey, bytes)
+    if (last && (await last.digest) === (await read.digest)) read.utf8 = last.utf8
+    const blank = !bytes.length || (bytes.length === 3 && hasBom(bytes))
+    if (msg.ifChanged && read.utf8 && !blank) return { unchanged: true }
+    if (read.utf8 !== false) {
+      try {
+        const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+        read.utf8 = true
+        return { text }
+      } catch {
+        read.utf8 = false
+      }
     }
+    // 不是 UTF-8：頁面沿用瀏覽器原本的解碼結果
+    return { text: null, notUtf8: await read.digest }
   },
 
   /** 開啟授權頁；完成後可切回原分頁 */
@@ -203,12 +222,14 @@ const HANDLERS = {
 
   /** 記住閱讀位置；無痕視窗不記：storage.local 在關閉無痕視窗後仍在 */
   async 'save-position'(msg, sender) {
-    if (sender.tab?.incognito || !Number.isFinite(msg.y)) return { status: 'ok' }
+    const { pos } = msg
+    const valid = n => Number.isFinite(n) && n >= 0
+    if (sender.tab?.incognito || !(valid(pos) || (valid(pos?.line) && valid(pos.gap)))) return { status: 'ok' }
     const key = (sender.url || '').split('#')[0]
     positions = positions.then(async () => {
       const data = (await chrome.storage.local.get(Markloupe.POS_KEY))[Markloupe.POS_KEY] || {}
       delete data[key] // 重新插入，讓最近使用的排在最後
-      data[key] = msg.y
+      data[key] = typeof pos === 'number' ? pos : { line: pos.line, gap: pos.gap }
       const keys = Object.keys(data)
       for (const k of keys.slice(0, Math.max(0, keys.length - POS_LIMIT))) delete data[k]
       await chrome.storage.local.set({ [Markloupe.POS_KEY]: data })
@@ -565,11 +586,22 @@ const TASK_LINE_RE = /^((?:[ \t]*>)*[ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)*\[)([ 
  * 切換原文第 line 行（0 起算）的勾選狀態
  * @param {{line:number, from:' '|'x', to:' '|'x', hash:string}} msg
  *   from：頁面認為目前的狀態；hash：頁面持有的原文 SHA-256，用來偵測檔案是否已被其他地方修改
- * @returns {{status:'ok'|'no-root'|'permission'|'ambiguous'|'conflict'|'not-utf8'|'unsupported'|'error', text?:string, root?:string, path?:string}}
- *   no-root：授權資料夾中沒有這個路徑，或同路徑的是別處的同名檔案（內容與頁面不同，或寫入後頁面所在的檔案沒變）
- *   ambiguous：多個授權資料夾都有內容相同的這個檔案，無法判斷是哪一份；path：寫入的檔案（授權資料夾名稱起算）
+ * @returns {{status:'ok'|'no-root'|'permission'|'bad-name'|'conflict'|'not-utf8'|'unsupported'|'error', text?:string, root?:string, unread?:boolean}}
+ *   ok：unread 表示寫入後一直讀不到檔案，不知道有沒有又被改過
+ *   conflict：檔案已被其他地方修改；不附內容，由頁面重新讀取自己的檔案
+ *   no-root：授權資料夾中沒有這個路徑，或同路徑的是別處的同名檔案
+ *   bad-name：瀏覽器不允許擴充功能存取這個檔名或資料夾名稱（例如 Linux 上含有 ? 的檔名）
+ *   permission：找不到檔案，但有同名的授權資料夾（root）要重新確認權限，檔案可能在裡面
  */
-async function toggleTask(msg, sender) {
+function toggleTask(msg, sender) {
+  // 依序執行：兩個分頁同時勾選同一檔案時，後到的要比對到先寫入的內容
+  const run = taskWrites.then(() => writeTask(msg, sender))
+  taskWrites = run.catch(() => {})
+  return run
+}
+let taskWrites = Promise.resolve()
+
+async function writeTask(msg, sender) {
   const url = (sender.url || '').split('#')[0]
   if (!url.startsWith('file:')) return { status: 'unsupported' }
   // to 會原樣寫進檔案：只接受勾選框的兩種狀態與非負整數行號
@@ -578,41 +610,40 @@ async function toggleTask(msg, sender) {
     return { status: 'error', error: 'invalid message' }
   }
 
-  const candidates = await Markloupe.Roots.locate(url)
-  if (!candidates.length) return { status: 'no-root' }
+  const { found: candidates, unconfirmed, refused } = await Markloupe.Roots.locate(url)
+  const notFound = unconfirmed.length ? { status: 'permission', root: unconfirmed[0].handle.name } : { status: refused ? 'bad-name' : 'no-root' }
   const granted = []
   for (const c of candidates) {
-    if ((await c.root.handle.queryPermission({ mode: 'readwrite' })) !== 'granted') continue
     // 巢狀的授權資料夾（例如 D:\A 與 D:\A\sub）會找到同一個實體檔案，只留一個
     let dup = false
     for (const g of granted) if (await g.file.isSameEntry(c.file)) dup = true
     if (!dup) granted.push(c)
   }
-  if (!granted.length) return { status: 'permission', root: candidates[0].root.handle.name }
+  if (!granted.length) return notFound
 
   // 授權資料夾只以名稱對應到網址路徑，可能對到別處的同名檔案（例如授權 D:\notes，開的是 E:\backup\notes\todo.md）：
-  // 與頁面實際所在的檔案內容一致的才可能是同一個檔案，寫入後再確認頁面所在的檔案確實變了
-  const read = async c => {
-    const file = await c.file.getFile()
-    return { file, bytes: new Uint8Array(await file.arrayBuffer()) }
-  }
+  // 先留下內容和頁面所在的檔案相同的，寫入時再逐一確認位置（見 openVerified）
   const readPage = async () => new Uint8Array(await (await fetch(url, { cache: 'no-store' })).arrayBuffer())
-  let pageBytes
+  let bytes
   try {
-    pageBytes = await readPage()
+    bytes = await readPage()
   } catch (err) {
     return { status: 'error', error: `${err.name}: ${err.message}` }
   }
+  const holds = async file => sameBytes(new Uint8Array(await (await file.getFile()).arrayBuffer()), bytes)
   const same = []
+  let failure = null // 某個候選出錯時（例如副本剛被移走或鎖住）還沒動到任何檔案：先記下，其他候選照試
   for (const c of granted) {
-    const r = await read(c)
-    if (sameBytes(r.bytes, pageBytes)) same.push([c, r])
+    try {
+      if (await holds(c.file)) same.push(c)
+    } catch (err) {
+      failure ??= err
+    }
   }
-  if (!same.length) return { status: 'no-root' }
-  // 兩份內容完全相同的副本：無法確定是哪一個檔案，不寫入
-  if (same.length > 1) return { status: 'ambiguous' }
-  const [found, { file: before, bytes }] = same[0]
-  const hasBom = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf
+  if (!same.length) {
+    if (failure) throw failure
+    return notFound
+  }
   let text
   try {
     text = new TextDecoder('utf-8', { fatal: true }).decode(bytes) // 預設會去掉 BOM，與頁面讀到的一致
@@ -620,37 +651,94 @@ async function toggleTask(msg, sender) {
     return { status: 'not-utf8' }
   }
 
-  // 檔案已被其他地方修改（例如編輯器剛存檔）：不寫入，回傳最新內容讓頁面更新
-  if ((await Markloupe.sha256(text)) !== msg.hash) return { status: 'conflict', text }
+  // 檔案已被其他地方修改（例如編輯器剛存檔）：不寫入
+  if ((await Markloupe.sha256(text)) !== msg.hash) return { status: 'conflict' }
 
   // 保留每行原本的換行字元（LF / CRLF / CR）
   const lines = Markloupe.splitLines(text)
   const line = lines[msg.line]
   const m = line != null && TASK_LINE_RE.exec(line)
-  if (!m || m[2].toLowerCase() !== msg.from) return { status: 'conflict', text }
+  if (!m || m[2].toLowerCase() !== msg.from) return { status: 'conflict' }
 
   lines[msg.line] = m[1] + msg.to + m[3] + line.slice(m[0].length)
   const updated = lines.join('')
-  // 讀檔之後又被改過（例如編輯器剛存檔）：不以舊內容覆寫
-  const now = await found.file.getFile()
-  if (now.lastModified !== before.lastModified || now.size !== before.size) return { status: 'conflict', text: await now.text() }
-  await writeFile(found.file, (hasBom ? '\uFEFF' : '') + updated)
-  // 頁面所在的檔案沒變：寫到的是別處內容相同的同名檔案，還原它
-  let after
-  try {
-    after = await readPage()
-  } catch {
-    after = pageBytes
+  const written = new TextEncoder().encode((hasBom(bytes) ? '\uFEFF' : '') + updated)
+  for (const found of same) {
+    let writable
+    try {
+      writable = await openVerified(found, url)
+    } catch (err) {
+      failure ??= err
+      continue
+    }
+    if (!writable) continue
+    try {
+      await writable.truncate(0)
+      await writable.write({ type: 'write', position: 0, data: written })
+      // 讀檔之後又被改過（例如編輯器剛存檔）：不以舊內容覆寫。比對內容而不是修改時間與大小，兩者可能都沒變；緊接在換檔之前
+      if (!(await holds(found.file).catch(() => false))) {
+        await writable.abort()
+        return { status: 'conflict' }
+      }
+      await writable.close()
+    } catch (err) {
+      await writable.abort().catch(() => {})
+      throw err
+    }
+    // 寫入後又被改過（例如編輯器剛存檔）：頁面改讀新的內容，不再寫入
+    let after = null
+    for (let n = 0; !after && n < 5; n++) {
+      if (n) await new Promise(r => setTimeout(r, 100))
+      after = await readPage().catch(() => null)
+    }
+    if (!after) {
+      lastRead.delete(readKey(sender, url))
+      return { status: 'ok', text: updated, unread: true }
+    }
+    if (!sameBytes(after, written)) return { status: 'conflict' }
+    // 頁面會改用寫入的內容：快取跟著更新，檔案立即被改回原狀時才讀得到變更
+    rememberRead(readKey(sender, url), written, true)
+    return { status: 'ok', text: updated }
   }
-  if (sameBytes(after, pageBytes)) {
-    await writeFile(found.file, bytes)
-    return { status: 'no-root' }
-  }
-  return { status: 'ok', text: updated, path: found.path }
+  if (failure) throw failure
+  return notFound
 }
 
-async function writeFile(handle, data) {
-  const writable = await handle.createWritable()
-  await writable.write(data)
-  await writable.close()
+/**
+ * 開始寫入 found.file，並確認它就是網址 url 的檔案，不是別處的同名副本。
+ * 瀏覽器把要寫入的內容先存在目標旁邊的暫存檔，close() 才換掉原檔：先寫入隨機碼，在 url 旁邊讀得到，兩者就在同一個資料夾
+ * @returns {Promise<FileSystemWritableFileStream|null>} 內容還是隨機碼，寫入前要清掉；null：是別處的檔案。原檔都還沒動到
+ */
+async function openVerified(found, url) {
+  const writable = await found.file.createWritable()
+  try {
+    const mark = crypto.randomUUID()
+    await writable.write(mark)
+    if (await swapHolds(url, found, mark)) return writable
+  } catch (err) {
+    await writable.abort().catch(() => {})
+    throw err
+  }
+  await writable.abort()
+  return null
+}
+
+/**
+ * url 旁邊有沒有內容是 mark 的暫存檔。檔名是 <檔名>.crswap，已有同名檔時加上編號（.1.crswap…）：
+ * 編號猜不準，第一個不是的話，從授權資料夾 dir 列出實際有的
+ */
+async function swapHolds(url, { dir, file }, mark) {
+  const at = new URL(url)
+  at.search = '' // 檔案網址可以帶查詢參數，不屬於檔名
+  const { pathname } = at
+  const holds = async path => {
+    at.pathname = path
+    return (await fetch(at, { cache: 'no-store' }).then(r => r.text(), () => null)) === mark
+  }
+  if (await holds(`${pathname}.crswap`)) return true
+  const folder = pathname.slice(0, pathname.lastIndexOf('/') + 1)
+  for await (const name of dir.keys()) {
+    if (name.startsWith(`${file.name}.`) && name.endsWith('.crswap') && (await holds(folder + encodeURIComponent(name)))) return true
+  }
+  return false
 }

@@ -61,11 +61,11 @@ Markloupe.FONT_MIN = 10
 Markloupe.FONT_MAX = 32
 Markloupe.FONT_PRESETS = [12, 14, 16, 18, 20, 24, 28]
 
-/** 放大／縮小一級：跳到下一個預設尺寸；自訂尺寸先跳到最接近的預設值 */
+/** 放大／縮小一級：跳到下一個預設尺寸，預設尺寸之外再到上下限；自訂尺寸先跳到最接近的預設值 */
 Markloupe.stepFontSize = function (current, dir) {
   const list = Markloupe.FONT_PRESETS
   const next = dir > 0 ? list.find(v => v > current) : [...list].reverse().find(v => v < current)
-  return next ?? Math.min(Markloupe.FONT_MAX, Math.max(Markloupe.FONT_MIN, current))
+  return next ?? (dir > 0 ? Markloupe.FONT_MAX : Markloupe.FONT_MIN)
 }
 
 Markloupe.fontPercent = function (px) {
@@ -106,7 +106,7 @@ Markloupe.SYNC_KEYS = [
 // storage.sync 單一項目上限 8192 bytes（含鍵名），自訂 CSS 另存一項
 Markloupe.SYNC_CSS_KEY = 'markloupe:customCss'
 Markloupe.CUSTOM_CSS_MAX_BYTES = 8000
-Markloupe.POS_KEY = 'markloupe:scroll' // 各文件的閱讀位置：網址 → 捲動位置
+Markloupe.POS_KEY = 'markloupe:scroll' // 各文件的閱讀位置：網址 → { line, gap }（見 position.js 的 readingPosition）或像素值
 Markloupe.RECENT_KEY = 'markloupe:recent' // 最近開過的文件：[{ url, title, at }]，新的在前
 Markloupe.PINNED_KEY = 'markloupe:pinned' // 釘選的文件：[{ url, title }]
 Markloupe.DOCX_TEMPLATE_KEY = 'markloupe:docx-template' // 匯出 Word 套用的範本：{ name, styles, theme }（styles.xml 與 theme1.xml 的內容）
@@ -252,7 +252,8 @@ Markloupe.migrateLegacyStorage = async function () {
       return next
     })
   const pull = Markloupe.pullSync
-  Markloupe.pullSync = () => serial(pull)
+  // 輪到時再確認一次：排隊期間使用者可能關閉了同步
+  Markloupe.pullSync = () => serial(async () => (await Markloupe.isSyncEnabled()) && pull())
   const setSync = Markloupe.setSyncEnabled
   Markloupe.setSyncEnabled = on => serial(() => setSync(on))
 })()

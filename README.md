@@ -49,21 +49,23 @@ To upgrade, replace the folder with the new release. Then click the reload icon 
 ### Tables you can work with
 
 - Drag column edges to resize.
-- Click a header to sort. Numbers, sizes such as `4.2KB`, dates and Chinese text sort correctly.
+- Click a header to sort. Numbers, sizes such as `4.2KB`, durations such as `90 s` and `5 min`, dates and Chinese text sort correctly.
 - Filter rows as you type, or view a table fullscreen.
 - Copy a table and paste it into Excel or Google Sheets.
 
 ### Check off tasks in your files
 
-Click a task checkbox in a local `.md` file. Markloupe saves `[ ]` / `[x]` straight back to the file, and changes only that line. Undo from the notification. If the file changed elsewhere, Markloupe refuses to write.
+Click a task checkbox in a local `.md` file. Markloupe saves `[ ]` / `[x]` straight back to the file, and changes only that line. Undo from the notification. If Markloupe finds that the file changed elsewhere before it writes, it does not write. A save from your editor at the very moment Markloupe writes is lost, and a browser cannot prevent this, so avoid checking a task while your editor is saving.
 
 ![Checking two tasks; the editor on the right shows the file change](docs/screenshots/tasks.gif)
 
 ### Live reload
 
-Save the file in your editor and the page updates. Your scroll position, folded sections and table state stay as they were.
+Save the file in your editor and the page updates. Your scroll position, folded sections and table state stay as they were. If you turn on live reload for web pages too, Markloupe asks the site at most once every 5 seconds. Pages on your own computer, such as `localhost`, follow the interval you set.
 
-Changed blocks get a colored bar, and a line marks where text was removed. Click **Changes: N** in the toolbar to jump to the next one. A mark goes away a few seconds after it scrolls into view while you are on the page, so saving from your editor keeps the marks until you come back. Turn this off in the popup → **Live reload**.
+Changed blocks get a colored bar, and a line marks where text was removed. Click **Changes: N** in the toolbar to jump to the next one. A mark goes away after it has stayed in view for 3 seconds while you are on the page, so saving from your editor keeps the marks until you come back. Turn this off in the popup → **Live reload**.
+
+Live reload shows UTF-8 content only, except for web pages whose server states another encoding. If the file becomes empty or is saved in another encoding, such as Big5, the page keeps the content it had and says so after about 3 seconds, or about 10 seconds on a website. Click **Reload** to let the browser show the current content. If the text then looks garbled, the browser guessed the wrong encoding: open the file in an editor with its original encoding, check the text, and save it as UTF-8.
 
 ![Typing in an editor; the reading page updates after each save](docs/screenshots/liveReload.gif)
 
@@ -174,7 +176,9 @@ Browser-wide, changeable at `chrome://extensions/shortcuts`:
 Open the Markloupe icon in the toolbar for all settings.
 
 - **Theme, colors, custom CSS, font size, line height and body font** apply to every open tab right away.
-- **Sidebar, its width, and text width** that you change on the reading page (toolbar, keys or dragging) apply to the current tab only, so you can compare documents side by side. For local files they're kept when you reload or open another file in the same tab; on websites they reset when you reload. The popup's **Layout defaults** set them for new tabs.
+- **Sidebar and text width** that you change on the reading page (toolbar or keys) apply to the current tab only, so you can compare documents side by side. For local files they're kept when you reload or open another file in the same tab; on websites they reset when you reload. The popup's **Layout defaults** set the text width and whether the sidebar is hidden in new tabs.
+- **Sidebar width**: dragging changes the current tab and becomes the default for new tabs; other open tabs stay as they are.
+- **The on/off switch, settings sync, recent documents and the Word export settings** take effect right away.
 - **Everything else** is the default for new tabs; open tabs pick it up after a reload.
 
 ## Privacy and security
@@ -193,7 +197,7 @@ Markloupe only runs on addresses that end in `.md`, `.markdown`, `.mkd` or `.mdx
 Turn on **Allow access to file URLs** on the extension's **Details** page, then reload the file. The welcome page (Markloupe icon → **?**) walks you through it.
 
 **Checking a box asks for folder access.**<br>
-The first time, pick a top-level folder such as `D:\Projects` or `~/Projects`. Every `.md` under it becomes writable. After a restart, Chrome asks again unless you chose **Allow on every visit**. Manage folders from the Markloupe icon → **Manage folders**. Files that aren't UTF-8 (such as Big5) display normally, but their checkboxes are read-only.
+The first time, pick a top-level folder such as `D:\Projects` or `~/Projects`. Every `.md` under it becomes writable. After a restart, Chrome asks again unless you chose **Allow on every visit**. Manage folders from the Markloupe icon → **Manage folders**. For files that aren't UTF-8 (such as Big5), the browser guesses the encoding, and their checkboxes are read-only.
 
 **Files on WSL or a network share: the Files tab says it isn't supported.**<br>
 Chrome doesn't let extensions read files whose address has a host name, such as `file://wsl.localhost/…` or `file://server/share/…`. The document displays normally, but the Files tab, auto-reload and saving checked tasks don't work there. To use them, keep the file on a local drive, for example under `D:\` or in your home folder.

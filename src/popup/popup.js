@@ -11,7 +11,7 @@
   const widthSel = form.querySelector('[name=textWidth]')
   const customInput = form.querySelector('[name=customWidth]')
 
-  /** action：{ label, fn }，在提示後面加一顆按鈕；滑鼠停在提示上時暫停倒數 */
+  /** action：{ label, fn }，在提示後面加一顆按鈕；滑鼠停在提示上或焦點在按鈕上時暫停倒數 */
   function say(text, ms = 1500, action = null) {
     status.replaceChildren(text)
     if (action) {
@@ -25,10 +25,13 @@
     clearTimeout(say.t)
     say.t = setTimeout(() => status.replaceChildren(), ms)
   }
-  status.addEventListener('mouseenter', () => clearTimeout(say.t))
-  status.addEventListener('mouseleave', () => {
+  const resumeStatus = () => {
+    clearTimeout(say.t)
     if (status.hasChildNodes()) say.t = setTimeout(() => status.replaceChildren(), say.ms)
-  })
+  }
+  for (const type of ['mouseenter', 'focusin']) status.addEventListener(type, () => clearTimeout(say.t))
+  status.addEventListener('mouseleave', () => status.contains(document.activeElement) || resumeStatus())
+  status.addEventListener('focusout', () => status.matches(':hover') || resumeStatus())
 
   // 目前分頁是 Markloupe 的閱讀頁時，「重新整理後套用」的提示附上重新整理按鈕
   // 設定頁開在分頁裡（匯入設定等）時沒有要重新整理的閱讀頁；閱讀頁的 content script 回應任何訊息
@@ -67,6 +70,21 @@
     $('#editor-url-row').hidden = s.editor !== 'custom'
     fillColors(s)
     fillFonts(s)
+  }
+
+  /** 改用設定中的介面語言，並重寫由程式產生的文字 */
+  async function applyLanguage(setting) {
+    await Markloupe.initI18n(setting)
+    Markloupe.localize()
+    labelColors()
+    renderRecent()
+    showTemplate()
+  }
+  /** 其他途徑（匯入、開啟同步）改了設定：重新填入表單並套用介面語言 */
+  async function reload() {
+    const s = await Markloupe.loadSettings()
+    fill({ ...s, syncEnabled: await Markloupe.isSyncEnabled() })
+    await applyLanguage(s.uiLang)
   }
 
   /* ---------- 匯出 Word 的字型：清單裡沒有的字型名稱視為自訂 ---------- */
@@ -409,6 +427,8 @@
 
   fill({ ...(await Markloupe.loadSettings()), syncEnabled: await Markloupe.isSyncEnabled() })
 
+  // 外觀設定（LIVE_KEYS）以外，不必重新整理閱讀頁就生效的設定
+  const IMMEDIATE_KEYS = ['enabled', 'syncEnabled', 'recentFiles', 'docxFontSize', 'docxPaper']
   form.addEventListener('change', async e => {
     const el = e.target
     if (el.dataset.cc) return saveColor(el)
@@ -435,24 +455,23 @@
     } else if (el.name === 'uiLang') {
       // 介面語言：popup 立即換成新語言；閱讀頁重新整理後套用
       await Markloupe.saveSettings({ uiLang: el.value })
-      await Markloupe.initI18n(el.value)
-      Markloupe.localize()
-      labelColors()
+      await applyLanguage(el.value)
     } else if (el.name === 'syncEnabled') {
       // 開啟時若雲端已有設定會套用到這台電腦，重新填入表單
       await Markloupe.setSyncEnabled(el.checked)
-      fill({ ...(await Markloupe.loadSettings()), syncEnabled: el.checked })
+      await reload()
     } else if (el.name === 'customCss') {
       await Markloupe.saveSettings({ customCss: el.value })
       if (Markloupe.cssBytes(el.value) > Markloupe.CUSTOM_CSS_MAX_BYTES) return say(t('customCssTooLarge'))
     } else if (el.name === 'customWidth') {
       const w = Math.min(4000, Math.max(480, Number(el.value) || 0))
       await Markloupe.saveSettings({ textWidth: w })
+      el.value = String(w)
     } else {
       if (el.type === 'number' && !el.checkValidity()) return say(t('statusOutOfRange'))
       await Markloupe.saveSettings({ [el.name]: readValue(el) })
     }
-    if (Markloupe.LIVE_KEYS.includes(el.name) || ['enabled', 'syncEnabled'].includes(el.name)) say(t('statusSaved'))
+    if (Markloupe.LIVE_KEYS.includes(el.name) || IMMEDIATE_KEYS.includes(el.name)) say(t('statusSaved'))
     else sayReload()
   })
 
@@ -560,7 +579,7 @@
     }
     if (!result || !Object.keys(result.patch).length) return say(t('importInvalid'), 4000)
     await Markloupe.saveSettings(result.patch)
-    fill({ ...(await Markloupe.loadSettings()), syncEnabled: await Markloupe.isSyncEnabled() })
+    await reload()
     say(t(result.skipped ? 'importPartial' : 'importDone', String(Object.keys(result.patch).length), String(result.skipped)), 4000)
   })
 
