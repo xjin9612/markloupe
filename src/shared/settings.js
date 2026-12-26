@@ -252,7 +252,8 @@ Markloupe.migrateLegacyStorage = async function () {
       return next
     })
   const pull = Markloupe.pullSync
-  Markloupe.pullSync = () => serial(pull)
+  // 輪到時再確認一次：排隊期間使用者可能關閉了同步
+  Markloupe.pullSync = () => serial(async () => (await Markloupe.isSyncEnabled()) && pull())
   const setSync = Markloupe.setSyncEnabled
   Markloupe.setSyncEnabled = on => serial(() => setSync(on))
 })()
