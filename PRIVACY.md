@@ -16,6 +16,7 @@ Markloupe is a browser extension that displays Markdown files. **It does not col
 | Folders you allowed for task check-off | The extension's own database (IndexedDB), as folder access handles from Chrome | So checking a box can write back to the file without asking again. Remove them from the popup → **Manage folders** |
 | Word template you chose: its file name and its style and theme definitions (fonts, sizes, colors, spacing), not the document text | The extension's own storage (`chrome.storage.local`) | To apply the template's styles when you export a Word document. Remove it in the popup → **Word export** |
 | Folder tree of each tab: the starting folder, which subfolders are open, and the names it has listed | The extension's own session storage (`chrome.storage.session`). It is removed when you close the tab or the browser | So the tree stays as it was when you open another file in the same tab |
+| While Chrome asks whether to allow a website: the site you are allowing (or "all websites") and the browser's number for the tab, not the page address | The extension's own session storage (`chrome.storage.session`). It is removed when you answer, the next time you open the popup, or when you close the browser | So Markloupe can reload that tab after you allow access |
 | Device ID: a random ID that says nothing about you or your computer | The extension's own storage (`chrome.storage.local`). With settings sync on, it is also saved to `chrome.storage.sync` along with your settings | To tell which computer wrote the synced settings, so an older change doesn't replace a newer setting on this computer |
 | Small interface states: which popup sections are open, the sidebar of the current tab, the theme of the loading screen | The browser's storage for the popup or for local `file://` pages only (`localStorage`, `sessionStorage`). Markloupe does not read or write the storage of websites | So the interface looks the same as you left it |
 
@@ -41,9 +42,9 @@ Markloupe never sends your data anywhere. It makes network requests on its own i
 
 ## Permissions
 
-Markloupe asks for two permissions when installed: `storage`, to keep the settings above, and `scripting`, to register its scripts for websites once you allow it. Its content scripts run only on addresses that end in a Markdown extension (`.md`, `.markdown`, `.mkd`, `.mdx`).
+Markloupe asks for three permissions when installed: `storage`, to keep the settings above; `scripting`, to register its scripts for websites once you allow it; and `activeTab`, which lets the popup see the address and content type of the tab you open it on, so it can offer to turn Markloupe on for that site only. The popup does not send that address. If you choose to allow access, it keeps the site and the tab's number until Chrome's question is answered (see the table above). Its content scripts run only on addresses that end in a Markdown extension (`.md`, `.markdown`, `.mkd`, `.mdx`).
 
-Reading `.md` files on websites is optional. When you turn on **Also open .md files on websites**, Chrome asks for access to all websites, because its prompt ignores the part of the address after the site name. Markloupe still runs only on the addresses above. You can turn the option off in the popup at any time, or limit it on the extension's **Details** page under **Site access**.
+Reading `.md` files on websites is optional. When you turn on **Also open .md files on websites**, Chrome asks for access to all websites, because its prompt ignores the part of the address after the site name. Markloupe still runs only on the addresses above. To allow a single site instead, open the popup on a `.md` file on that site. You can turn the option off, or remove a site, in the popup at any time.
 
 ## Changes
 

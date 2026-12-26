@@ -27,7 +27,7 @@ Markloupe works in Chrome and Edge on Windows, macOS and Linux.
 
 1. Open [Markloupe in the Chrome Web Store](https://chromewebstore.google.com/detail/cahlhjjfdphafmpeeocdchlhblcidcnj) and click **Add to Chrome**. In Edge, click **Get extension**, then **Allow extensions from other stores** if Edge asks.
 2. A welcome page opens. For files on your computer, follow it to turn on **Allow access to file URLs**.
-3. To read `.md` files on websites, turn on **Also open .md files on websites** on the welcome page or in the popup.
+3. To read `.md` files on websites, open one and click the Markloupe icon to allow just that site, or turn on **Also open .md files on websites** for all sites.
 
 Then drag any `.md` file into the browser, or open a `.md` link on the web. The store updates Markloupe automatically. See the [changelog](CHANGELOG.md) for what's new.
 
@@ -38,7 +38,7 @@ Then drag any `.md` file into the browser, or open a `.md` link on the web. The 
 2. Open `chrome://extensions` (Edge: `edge://extensions`) and turn on **Developer mode**.
 3. Click **Load unpacked** and select the unzipped `markloupe-vX.Y.Z` folder.
 4. A welcome page opens. For files on your computer, follow it to turn on **Allow access to file URLs**.
-5. To read `.md` files on websites, turn on **Also open .md files on websites** on the welcome page or in the popup.
+5. To read `.md` files on websites, open one and click the Markloupe icon to allow just that site, or turn on **Also open .md files on websites** for all sites.
 
 To upgrade, replace the folder with the new release. Then click the reload icon on the extensions page.
 
@@ -141,7 +141,7 @@ Add `lang` to the front matter (for example `lang: zh-TW`) to set the document l
 **Sharing**
 - Print or save as PDF, with sections expanded and only page numbers in the margins; optionally with a table of contents, or only the current section
 - Export as a Word document with your choice of fonts, size and paper; images and diagrams are embedded, and formulas become editable Word equations
-- Export as HTML with styles, diagrams and math fonts embedded and no scripts. **Single file** also embeds the images. An image on a website is embedded only if that site allows it, or if **Also open .md files on websites** is on. Images that can't be read keep their address, and Markloupe tells you how many
+- Export as HTML with styles, diagrams and math fonts embedded and no scripts. **Single file** also embeds the images. An image on a website is embedded only if that site allows it, or if you gave Markloupe access to it (see **Also open .md files on websites**). Images that can't be read keep their address, and Markloupe tells you how many
 - The **Copy** menu has two modes. **Copy content** copies the Markdown source with HTML formatting attached, so apps that accept formatted text keep the formatting. **Copy location** copies the path and line range, such as `D:\notes\report.md:142-168 (Causes)` on Windows or `/Users/you/notes/report.md:142-168 (Causes)` on macOS, so you can point an AI tool at the exact lines
 - **Copy** in the toolbar works on the whole document; the copy button next to a heading works on that section
 - Select text to copy its Markdown source or its location
@@ -183,15 +183,15 @@ Open the Markloupe icon in the toolbar for all settings.
 
 ## Privacy and security
 
-Markloupe collects no data and sends none of it anywhere; its only network requests reload a document you opened from a website and, when you export, download the images in the document to embed them. At install it asks only for `storage` (your settings) and `scripting` (to register its scripts for websites); access to websites is up to you. It runs no remote code: every library is packaged inside the extension. HTML inside documents is filtered, and a test suite of 60+ attack samples checks that none of them can run code. Details: [privacy policy](PRIVACY.md), [security design](docs/DEVELOPMENT.md#安全設計) (in Traditional Chinese). Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+Markloupe collects no data and sends none of it anywhere; its only network requests reload a document you opened from a website and, when you export, download the images in the document to embed them. At install it asks only for `storage` (your settings), `scripting` (to register its scripts for websites) and `activeTab` (so the popup can tell which site you are on); access to websites is up to you. It runs no remote code: every library is packaged inside the extension. HTML inside documents is filtered, and a test suite of 60+ attack samples checks that none of them can run code. Details: [privacy policy](PRIVACY.md), [security design](docs/DEVELOPMENT.md#安全設計) (in Traditional Chinese). Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 
 ## FAQ
 
 **A `.md` file on a website shows as plain text.**<br>
-Markloupe doesn't ask for access to websites when installed. Turn on **Also open .md files on websites** in the popup, then reload the page.
+Markloupe doesn't ask for access to websites when installed. Click the Markloupe icon on that page and allow the site. The page reloads in Markloupe. To allow every site at once, turn on **Also open .md files on websites**.
 
 **When I turn on the website option, Chrome says Markloupe can "read and change your data on all websites". Why?**<br>
-Markloupe only runs on addresses that end in `.md`, `.markdown`, `.mkd` or `.mdx`. Chrome's permission prompt ignores the part of the address after the site name, so it shows all websites. To limit it, open the extension's **Details** page and set **Site access** to *On specific sites*. Local files are not affected.
+Markloupe only runs on addresses that end in `.md`, `.markdown`, `.mkd` or `.mdx`. Chrome's permission prompt ignores the part of the address after the site name, so it shows all websites. To allow only the sites you choose, leave that option off and allow each site from the popup while you are on one of its `.md` files. The popup lists the sites you allowed, so you can remove them. Local files are not affected.
 
 **A local `.md` file shows as plain text.**<br>
 Turn on **Allow access to file URLs** on the extension's **Details** page, then reload the file. The welcome page (Markloupe icon → **?**) walks you through it.
