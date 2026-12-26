@@ -521,6 +521,35 @@ await run(async () => {
       await sw.evaluate(old => Markloupe.saveSettings(old), old)
     }
   })
+  await check('自動更新：CSP 含 sandbox 的網頁（raw.githubusercontent.com）也能更新', async () => {
+    let body = '# 網頁\n\n第 1 版\n'
+    const server = createServer((_req, res) => {
+      res.writeHead(200, {
+        'content-type': 'text/plain; charset=utf-8',
+        'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+        'access-control-allow-origin': '*',
+      })
+      res.end(body)
+    })
+    const port = await listen(server)
+    const old = await sw.evaluate(async () => {
+      const { autoRefresh, refreshInterval } = await Markloupe.loadSettings()
+      await Markloupe.saveSettings({ autoRefresh: 'all', refreshInterval: 300 })
+      return { autoRefresh, refreshInterval }
+    })
+    const pg = await ctx.newPage() // 不用 openDoc：這種頁面不執行 waitForSelector 的輪詢
+    try {
+      await pg.goto(`http://127.0.0.1:${port}/x.md`)
+      const shows = text => until(async () => (await pg.evaluate(() => document.querySelector('.markdown-body')?.textContent))?.includes(text), 8000)
+      await shows('第 1 版')
+      body = body.replace('1', '2')
+      await shows('第 2 版')
+    } finally {
+      await pg.close()
+      server.close()
+      await sw.evaluate(old => Markloupe.saveSettings(old), old)
+    }
+  })
   await check('自動更新還原很多摺疊的章節時，只通知一次', async () => {
     const file = join(work, 'many-folds.md')
     const src = `# 摺疊\n\n${Array.from({ length: 60 }, (_, i) => `## 節 ${i}\n\n內文 ${i}\n`).join('\n')}`
