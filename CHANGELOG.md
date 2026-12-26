@@ -25,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Closing the sidebar search returns keyboard focus to the search button
 - Screen readers read headings, including the descriptions of their images, without the names of the fold, link and copy buttons, announce tasks that cannot be checked as unavailable, and read out the result of actions on the folder page
 - The page behind an enlarged image no longer scrolls, and the image view has a name for screen readers
+- In narrow windows, table columns in Chinese, Japanese and Korean are no longer squeezed to one character per line. The table scrolls sideways instead
 - On touch screens, the pin and remove buttons in the recent documents list are always shown
 - Popup: the **Reload tab** message stays while its button has keyboard focus
 - The welcome page hides the setup steps once file access is on

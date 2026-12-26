@@ -183,6 +183,21 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
   const FILTER_MIN_ROWS = 5 // 列數達此數量才顯示篩選框
 
+  const CJK_CHAR = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}ー]/u
+  const CJK_SHORT = 6 // 不超過這個字數的不折行
+
+  /** 中日韓文字每個字之間都能換行，欄位太窄時會一字一行：標出短的與長的儲存格（content.css 的 .ml-cjk-*）。含圖片的一律算長的，圖片與文字之間才能換行 */
+  function markCjkCells(table) {
+    for (const row of table.rows) {
+      for (const cell of row.cells) {
+        const text = cell.textContent.trim()
+        if (!CJK_CHAR.test(text)) continue
+        const n = [...text.slice(0, 2 * CJK_SHORT + 2)].length // 罕用字在字串裡占兩個單位
+        if (n > 1) cell.classList.add(n <= CJK_SHORT && !cell.querySelector('img') ? 'ml-cjk-short' : 'ml-cjk-long')
+      }
+    }
+  }
+
   /**
    * 增強單一表格，回傳控制器 { getState, setState }，供自動更新後還原狀態
    * @param {string[]} [source] 原文的每一行：複製成 Markdown 時沿用原文的列，保留粗體、連結等格式
@@ -194,6 +209,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     const simple = ths.length > 0 && ths.every(c => c.colSpan === 1) && !table.querySelector('td[colspan], td[rowspan], th[rowspan]')
     const headerKey = ths.map(th => th.textContent.trim()).join('\u0001')
 
+    markCjkCells(table)
     const scroller = h('div', { class: 'ml-table-scroll' })
     const view = h('div', { class: 'ml-table-view' }, [scroller])
     const wrap = h('div', { class: 'ml-table' })
