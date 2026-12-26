@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 - New permission `activeTab`, without an install warning: it lets the popup see the address of the tab you open it on, to offer access to that site only
 - Popup: the website options are at the top, and the pinned list shows 5 documents until you expand it
+- Markloupe needs Chrome or Edge 132 or later. Older versions keep the Markloupe version they have. In Chrome 130 and 131, diagrams and formulas could not be drawn, and before Chrome 130 websites could tell that Markloupe was installed
 
 ## [1.13.0] - 2026-12-26
 
