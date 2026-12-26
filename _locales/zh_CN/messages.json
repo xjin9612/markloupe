@@ -957,6 +957,9 @@
   "imageClose": {
     "message": "关闭图片（Esc）"
   },
+  "imageViewer": {
+    "message": "图片"
+  },
   "imageOpen": {
     "message": "放大图片"
   },

@@ -38,6 +38,7 @@ await run(async () => {
   const toast = () => tp.locator('.ml-toast.show').textContent()
   await check('勾選寫回：可勾選範圍（程式碼區塊與 HTML 清單不可勾）', async () => {
     assert.equal(await tp.locator('input.ml-task-box:not([disabled])').count(), 5)
+    assert.equal(await tp.locator('input.ml-task-box[aria-disabled]').count(), 0)
     assert.equal(await box('HTML 寫的').isDisabled(), true)
     assert.equal(await tp.locator('pre input').count(), 0)
     assert.equal(await tp.locator('.ml-toc-tasks').first().textContent(), '1/6', '目錄的任務完成數')
@@ -965,7 +966,8 @@ await run(async () => {
         if (result === '已勾選' && autoRefresh === 'local') assert.equal(now, null, `${name}：自動更新讀到後可勾選`)
         if (result === '暫時讀不到這個檔案') assert.equal(now, 'taskUnreadable', name)
         if (result === '此檔案不是 UTF-8') assert.equal(now, 'taskNotUtf8', name)
-        await box.click()
+        assert.equal(await box.getAttribute('aria-disabled'), now === 'taskNotUtf8' ? 'true' : null, name)
+        await box.click({ force: true })
         const toast = await (await pg.waitForSelector('.ml-toast.show')).textContent()
         assert.ok(toast.startsWith(result), `${name}：${toast}`)
         assert.equal(files.read('race.md'), result === '已勾選' ? written : src, name)
@@ -1026,7 +1028,7 @@ await run(async () => {
     const pg = await openDoc(raceUrl)
     try {
       files.write('race.md', src)
-      await pg.locator('input.ml-task-box').click()
+      await pg.locator('input.ml-task-box').click({ force: true })
       await pg.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent === '已重新讀取檔案，請確認後再點一次')
       assert.equal(files.read('race.md'), src)
       await pg.locator('input.ml-task-box').click()
@@ -1125,7 +1127,7 @@ await run(async () => {
     const b = p2.locator('.task-list-item', { hasText: '第一項' }).locator('input')
     assert.equal(await b.getAttribute('data-ml-readonly'), 'taskReadonlyOff')
     const was = await b.isChecked()
-    await b.click()
+    await b.click({ force: true }) // Playwright 不點 aria-disabled 的元件，使用者點得到
     await p2.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent === '勾選寫回已關閉，可在 Markloupe 圖示的設定中開啟')
     assert.equal(await b.isChecked(), was, '勾選狀態不變')
     assert.equal(files.read('tasks.md'), before, '檔案不變')
@@ -1141,7 +1143,8 @@ await run(async () => {
     const p3 = await openDoc(pathToFileURL(big5).href)
     const b = p3.locator('input.ml-task-box')
     assert.equal(await b.getAttribute('data-ml-readonly'), 'taskNotUtf8')
-    await b.click()
+    assert.equal(await b.getAttribute('aria-disabled'), 'true')
+    await b.click({ force: true }) // Playwright 不點 aria-disabled 的元件，使用者點得到
     await p3.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent === '此檔案不是 UTF-8 編碼，無法寫回')
     assert.equal(await b.isChecked(), false)
     await p3.close()
@@ -1260,6 +1263,7 @@ await run(async () => {
     await g.goto(`chrome-extension://${sw.url().split('/')[2]}/src/grant/grant.html?back=1`)
     await g.waitForSelector('#empty:not([hidden])')
     assert.equal(await g.locator('#back-row').isVisible(), true)
+    assert.equal(await g.getAttribute('#status', 'role'), 'status', '操作結果由螢幕閱讀器念出')
     await g.screenshot({ path: join(shotDir, 'ml-grant.png') })
     await g.close()
   })

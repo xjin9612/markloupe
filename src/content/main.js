@@ -1176,6 +1176,9 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
           delete box.dataset.mlReadonly
           box.title = t('taskTitle')
         }
+        // 暫時讀不到的不算停用：點擊會重新讀取，讀得到就能勾選
+        if (reason && reason !== 'taskUnreadable') box.setAttribute('aria-disabled', 'true')
+        else box.removeAttribute('aria-disabled')
       }
     }
 

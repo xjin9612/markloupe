@@ -11,7 +11,7 @@
   const widthSel = form.querySelector('[name=textWidth]')
   const customInput = form.querySelector('[name=customWidth]')
 
-  /** action：{ label, fn }，在提示後面加一顆按鈕；滑鼠停在提示上時暫停倒數 */
+  /** action：{ label, fn }，在提示後面加一顆按鈕；滑鼠停在提示上或焦點在按鈕上時暫停倒數 */
   function say(text, ms = 1500, action = null) {
     status.replaceChildren(text)
     if (action) {
@@ -25,10 +25,13 @@
     clearTimeout(say.t)
     say.t = setTimeout(() => status.replaceChildren(), ms)
   }
-  status.addEventListener('mouseenter', () => clearTimeout(say.t))
-  status.addEventListener('mouseleave', () => {
+  const resumeStatus = () => {
+    clearTimeout(say.t)
     if (status.hasChildNodes()) say.t = setTimeout(() => status.replaceChildren(), say.ms)
-  })
+  }
+  for (const type of ['mouseenter', 'focusin']) status.addEventListener(type, () => clearTimeout(say.t))
+  status.addEventListener('mouseleave', () => status.contains(document.activeElement) || resumeStatus())
+  status.addEventListener('focusout', () => status.matches(':hover') || resumeStatus())
 
   // 目前分頁是 Markloupe 的閱讀頁時，「重新整理後套用」的提示附上重新整理按鈕
   // 設定頁開在分頁裡（匯入設定等）時沒有要重新整理的閱讀頁；閱讀頁的 content script 回應任何訊息
