@@ -21,7 +21,7 @@ Open any `.md` file, on your computer or on the web. Read it with an outline and
 
 ## Install
 
-Markloupe works in Chrome and Edge on Windows, macOS and Linux.
+Markloupe works in Chrome and Edge 132 or later on Windows, macOS and Linux.
 
 <a href="https://chromewebstore.google.com/detail/cahlhjjfdphafmpeeocdchlhblcidcnj"><img src="https://img.shields.io/badge/Chrome_Web_Store-Add_to_Chrome-4285F4?logo=googlechrome&logoColor=white" alt="Available in the Chrome Web Store" height="28"></a>
 
