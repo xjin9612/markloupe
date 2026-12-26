@@ -99,7 +99,10 @@ src/
     recent.js            最近分頁：釘選與最近開過的文件
     source.js            渲染結果對應回原文：區塊與章節的行號範圍、位置文字（複製位置、複製原文）
     changes.js           自動更新時逐行比對原文，標出改動的區塊、換算閱讀位置的行號
-    main.js              進入點：版面組裝、工具列、快捷鍵、分頁狀態、閱讀位置、自動更新、勾選寫回、列印
+    position.js          畫面位置與原文行號互相換算（閱讀畫面與原始文字畫面）
+    print.js             列印用的目錄、標出只印的那一節
+    toolbar.js           工具列按鈕與寬度、主題、字級選單
+    main.js              進入點：版面組裝、快捷鍵、分頁狀態、設定、自動更新、勾選寫回、匯出與列印的流程
     content.css          所有樣式（限定在 html.markloupe 底下）
   popup/                 設定面板；docx-template.js 讀取 Word 範本的樣式與佈景主題
 vendor/                  第三方程式庫（版本見 VERSIONS.md，授權見 licenses/）

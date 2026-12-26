@@ -3,25 +3,12 @@
 var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
 ;(() => {
-  const { h, t } = Markloupe
+  const { h, t, setTool } = Markloupe
   const CONTENT_TYPES = ['text/plain', 'text/markdown', 'text/x-markdown']
   const VIEW_KEY = 'markloupe:view' // 分頁狀態，存在 sessionStorage
   const NARROW = 900
   const CHANGE_SEEN_MS = 3000 // 改動的區塊進入畫面後保留標記的時間
   const NEAR_LINE = 40 // 標題頂端在基準線下方這個距離內，視為目前的標題（px）
-  const THEME_LABELS = { auto: ['auto', 'themeAuto'], light: ['sun', 'themeLight'], dark: ['moon', 'themeDark'] }
-
-  /**
-   * 工具列按鈕的內容：圖示＋文字（窄螢幕或放不下時文字只在畫面上隱藏，螢幕閱讀器仍念得到）
-   * 會展開選單的按鈕（aria-haspopup）在最後加一個向下的小箭頭
-   */
-  function setTool(btn, icon, label) {
-    btn.replaceChildren(
-      Markloupe.icon(icon),
-      label ? h('span', { class: 'ml-tool-label', text: label }) : '',
-      btn.hasAttribute('aria-haspopup') ? h('span', { class: 'ml-tool-caret' }, [Markloupe.icon('chevron-down')]) : '',
-    )
-  }
 
   /** 瀏覽器把純文字顯示成 <body><pre>…</pre></body>，只接管這種頁面 */
   function sourcePre() {
@@ -127,11 +114,11 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.article = h('article', { class: 'ml-body markdown-body' })
       this.toc = new Markloupe.Toc(this)
       this.progress = h('div', { class: 'ml-progress' })
-      this.toolbar = this.buildToolbar()
+      this.tools = this.buildToolbar()
       // 原始文字的 <pre> 移進主區塊，切換時工具列仍在，隨時可以回來；畫面上顯示的是帶行號的 rawView
       this.pre.classList.add('ml-source')
       this.rawView = h('div', { class: 'ml-source-view', on: { click: e => this.onRawClick(e) } })
-      this.main = h('main', { class: 'ml-main' }, [this.toolbar, this.article, this.pre, this.rawView])
+      this.main = h('main', { class: 'ml-main' }, [this.tools.el, this.article, this.pre, this.rawView])
       this.backdrop = h('div', { class: 'ml-backdrop', on: { click: () => this.setTocOpen(false) } })
       // 專注模式藏起工具列，只用滑鼠的人從這個按鈕離開
       const focusExit = h('button', { class: 'ml-tool ml-focus-exit', title: t('focusExitTitle'), on: { click: () => this.toggleFocus(false) } })
@@ -156,10 +143,10 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       chrome.runtime.sendMessage({ type: 'record-visit', title: document.title }).catch(() => {})
 
       // 工具列寬度與按鈕文字（語系、寬度與字級的數值）都會變：放不下時只顯示圖示
-      const fit = Markloupe.rafThrottle(() => this.fitToolbar())
-      new ResizeObserver(fit).observe(this.toolbar)
-      new MutationObserver(fit).observe(this.toolbar, { childList: true, subtree: true, characterData: true })
-      this.fitToolbar()
+      const fit = Markloupe.rafThrottle(() => this.tools.fit())
+      new ResizeObserver(fit).observe(this.tools.el)
+      new MutationObserver(fit).observe(this.tools.el, { childList: true, subtree: true, characterData: true })
+      this.tools.fit()
 
       this.saveScroll = Markloupe.debounce(() => this.persistScroll(), 400)
       addEventListener('scroll', Markloupe.rafThrottle(() => this.onScroll()), { passive: true })
@@ -219,112 +206,31 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
     /* ---------- 工具列 ---------- */
     buildToolbar() {
-      const btn = (cls, icon, label, title, fn) => {
-        const b = h('button', { class: `ml-tool ${cls}`, title, on: { click: fn } })
-        setTool(b, icon, label)
-        return b
-      }
-      this.tocBtn = btn('ml-tool-toc', 'menu', '', t('toolTocTitle'), () => this.toggleToc())
-      this.tocBtn.setAttribute('aria-label', t('toggleSidebar'))
-      // 寬度與主題：按下展開選項清單（目前的值打勾）；快捷鍵 w／d 仍依序切換
-      this.widthBtn = btn('ml-tool-width', 'width', '', t('toolWidthTitle'), () => this.toggleMenu(this.widthBtn, () => this.widthMenu()))
-      this.themeBtn = btn('ml-tool-theme', 'auto', '', t('toolThemeTitle'), () => this.toggleMenu(this.themeBtn, () => this.themeMenu()))
-      this.fontBtn = btn('ml-tool-font', 'text-size', '', t('toolFontSizeTitle'), () => this.toggleMenu(this.fontBtn, () => this.fontMenu()))
-      this.copyMdBtn = btn('ml-tool-copy', 'copy', t('toolCopyMd'), t('toolCopyMdTitle'), () => this.toggleMenu(this.copyMdBtn, () => this.copyMenu(this.copyMdBtn)))
-      this.exportBtn = btn('ml-tool-export', 'download', t('toolExport'), t('toolExportTitle'), () => this.toggleMenu(this.exportBtn, () => this.exportMenu()))
-      this.printBtn = btn('ml-tool-print', 'print', t('toolPrint'), t('toolPrintTitle'), () => this.toggleMenu(this.printBtn, () => this.printMenu()))
-      for (const b of [this.widthBtn, this.themeBtn, this.fontBtn, this.copyMdBtn, this.exportBtn, this.printBtn]) {
-        b.setAttribute('aria-haspopup', 'menu')
-        b.setAttribute('aria-expanded', 'false')
-      }
-      // 加上選單的小箭頭
-      setTool(this.copyMdBtn, 'copy', t('toolCopyMd'))
-      setTool(this.exportBtn, 'download', t('toolExport'))
-      setTool(this.printBtn, 'print', t('toolPrint'))
-      this.rawBtn = btn('ml-tool-raw', 'code', t('toolRaw'), t('toolRawTitle'), () => this.toggleRaw())
-      // 用編輯器開啟：設定中選了編輯器且為本機檔案才顯示
-      this.editBtn = btn('ml-tool-edit', 'edit', t('toolEdit'), t('toolEditTitle'), () => this.openInEditor())
-      this.editBtn.hidden = !(location.protocol === 'file:' && Markloupe.editorTemplate(this.settings))
-      this.topBtn = btn('ml-tool-top', 'arrow-up', t('toolTop'), t('toolTopTitle'), () => scrollTo({ top: 0 }))
-      this.topBtn.classList.toggle('ml-tool-away', scrollY < 600) // 開檔時就在頂端：一開始就隱藏，不必等第一次捲動
-      this.changesBtn = btn('ml-tool-changes', 'arrow-down', '', '', () => this.nextChange())
-      this.changesBtn.hidden = true
-      return h('div', { class: 'ml-toolbar', attrs: { role: 'toolbar' } }, [
-        this.tocBtn,
-        h('span', { class: 'ml-spacer' }),
-        h('span', { class: 'ml-reading-only' }, [
-          this.changesBtn,
-          (this.foldBtn = btn('ml-tool-fold', 'fold-all', t('toolFoldAll'), t('toolFoldAllTitle'), () => Markloupe.foldAll(this.article))),
-          (this.unfoldBtn = btn('ml-tool-unfold', 'unfold-all', t('toolUnfoldAll'), t('toolUnfoldAllTitle'), () => Markloupe.unfoldAll(this.article))),
-          this.widthBtn,
-          this.fontBtn,
-          this.copyMdBtn,
-          this.exportBtn,
-          this.printBtn,
-        ]),
-        this.themeBtn,
-        this.editBtn,
-        this.rawBtn,
-        this.topBtn,
-      ])
-    }
-
-    /** 放不下時依序把按鈕改成只顯示圖示，次要的先收 */
-    fitToolbar() {
-      const bar = this.toolbar
-      const order = [this.unfoldBtn, this.foldBtn, this.exportBtn, this.printBtn, this.copyMdBtn, this.editBtn, this.rawBtn, this.topBtn, this.fontBtn, this.widthBtn, this.themeBtn, this.changesBtn]
-      for (const b of order) b.classList.remove('ml-tool-icon')
-      for (const b of order) {
-        if (bar.scrollWidth <= bar.clientWidth + 1) break
-        b.classList.add('ml-tool-icon')
-      }
-    }
-
-    /** 按鈕再按一次＝關閉選單 */
-    toggleMenu(anchor, open) {
-      if (Markloupe.menuOpenFor(anchor)) Markloupe.closeMenu()
-      else open()
-    }
-
-    widthMenu() {
-      const cur = this.view.textWidth
-      const items = Markloupe.WIDTH_PRESETS.map(w => ({
-        label: w ? `${w} px` : t('widthFull'),
-        checked: w === cur,
-        fn: () => this.setWidth(w),
-      }))
-      // popup 設定的自訂寬度不在預設選項裡：列在最後並打勾
-      if (!Markloupe.WIDTH_PRESETS.includes(cur)) items.push({ label: t('widthCustomItem', cur), checked: true, fn: () => {} })
-      items.push({ label: t('focusMode'), fn: () => this.toggleFocus(true) })
-      Markloupe.openMenu({ anchor: this.widthBtn, items, radio: true, label: t('widthMenu') })
-    }
-
-    themeMenu() {
-      const items = Markloupe.THEME_ORDER.map(theme => {
-        const [icon, name] = THEME_LABELS[theme]
-        return { label: t(name), icon, checked: theme === this.settings.theme, fn: () => this.setTheme(theme) }
+      const focus = () => this.toggleFocus(true)
+      const tools = Markloupe.createToolbar({
+        toc: () => this.toggleToc(),
+        width: () => Markloupe.openWidthMenu(this.tools.width, this.view.textWidth, { setWidth: w => this.setWidth(w), focus }),
+        theme: () => Markloupe.openThemeMenu(this.tools.theme, this.settings.theme, theme => this.setTheme(theme)),
+        font: () =>
+          Markloupe.openFontMenu(this.tools.font, this.settings.fontSize, {
+            step: dir => this.stepFont(dir),
+            setSize: px => this.setFontSize(px),
+            focus: this.isNarrow() ? focus : undefined,
+          }),
+        copy: () => this.copyMenu(this.tools.copy),
+        export: () => this.exportMenu(),
+        print: () => this.printMenu(),
+        raw: () => this.toggleRaw(),
+        edit: () => this.openInEditor(),
+        top: () => scrollTo({ top: 0 }),
+        changes: () => this.nextChange(),
+        fold: () => Markloupe.foldAll(this.article),
+        unfold: () => Markloupe.unfoldAll(this.article),
       })
-      Markloupe.openMenu({ anchor: this.themeBtn, items, radio: true, label: t('themeMenu') })
-    }
-
-    /** 字體大小：放大、縮小、重設，以及預設尺寸（目前的值打勾） */
-    fontMenu() {
-      const cur = this.settings.fontSize
-      const def = Markloupe.DEFAULTS.fontSize
-      const items = [
-        { label: t('fontLarger'), icon: 'plus', fn: () => this.stepFont(1) },
-        { label: t('fontSmaller'), icon: 'minus', fn: () => this.stepFont(-1) },
-        { label: t('fontReset', `${def} px`), fn: () => this.setFontSize(def) },
-        ...Markloupe.FONT_PRESETS.map(px => ({
-          label: t('fontSizeItem', px, Markloupe.fontPercent(px)),
-          checked: px === cur,
-          fn: () => this.setFontSize(px),
-        })),
-      ]
-      if (!Markloupe.FONT_PRESETS.includes(cur)) items.push({ label: t('fontCustomItem', cur), checked: true, fn: () => {} })
-      // 窄螢幕藏起寬度按鈕，專注模式改從這裡進入
-      if (this.isNarrow()) items.push({ label: t('focusMode'), fn: () => this.toggleFocus(true) })
-      Markloupe.openMenu({ anchor: this.fontBtn, items, radio: true, label: t('fontMenu') })
+      // 用編輯器開啟：設定中選了編輯器且為本機檔案才顯示
+      tools.edit.hidden = !(location.protocol === 'file:' && Markloupe.editorTemplate(this.settings))
+      tools.top.classList.toggle('ml-tool-away', scrollY < 600) // 開檔時就在頂端：一開始就隱藏，不必等第一次捲動
+      return tools
     }
 
     /**
@@ -343,7 +249,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         case 'cycle-theme': {
           const next = Markloupe.nextOf(Markloupe.THEME_ORDER, this.settings.theme)
           this.setTheme(next)
-          if (announce) Markloupe.toast(t('toolTheme', t(THEME_LABELS[next][1])), [], 1500)
+          if (announce) Markloupe.toast(t('toolTheme', t(Markloupe.THEME_LABELS[next][1])), [], 1500)
           return
         }
         case 'font-larger':
@@ -480,7 +386,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
           class: 'ml-heading-copy',
           title: t('headingCopy'),
           attrs: { 'aria-label': t('headingCopy'), 'aria-haspopup': 'menu', 'aria-expanded': 'false' },
-          on: { click: e => (e.preventDefault(), this.toggleMenu(copyBtn, () => this.copyMenu(copyBtn, el))) },
+          on: { click: e => (e.preventDefault(), Markloupe.menuOpenFor(copyBtn) ? Markloupe.closeMenu() : this.copyMenu(copyBtn, el)) },
         }, [Markloupe.icon('copy')])
         el.querySelector('.ml-anchor').after(copyBtn)
       }
@@ -514,7 +420,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       document.documentElement.classList.remove('ml-noscroll')
       Markloupe.currentFullscreen()?.classList.remove('ml-table-full', 'ml-mermaid-full')
       const rawMode = document.documentElement.classList.contains('ml-raw')
-      const pos = rawMode ? this.rawPosition() : this.held?.pos ?? this.readingPosition()
+      const pos = rawMode ? Markloupe.rawPosition(this.rawView, this.viewTop()) : this.held?.pos ?? Markloupe.readingPosition(this.article, this.viewTop())
       const old = this.raw
       this.raw = src
       if (location.protocol === 'file:') this.rawError = null // 重新讀到的內容都是以 UTF-8 嚴格解碼
@@ -528,7 +434,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.tables.forEach((t, i) => t.setState({ ...tableStates[i], full: false }))
       const target = typeof pos === 'number' ? pos : { ...pos, line: Markloupe.mapLine(old, src, pos.line) }
       this.held = null
-      if (rawMode) this.scrollToRawPosition(target)
+      if (rawMode) Markloupe.scrollToRawPosition(this.rawView, target, this.viewTop())
       else this.holdPosition(target)
       this.tables.forEach((t, i) => tableStates[i]?.full && t.setState(tableStates[i]))
       if (mermaidFull) this.restoreMermaidFull(mermaidFull.dataset.mlMermaidCode, mermaidIndex)
@@ -628,11 +534,11 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     syncChangeCount() {
       const n = this.changeMarks.size
       const label = t('changesCount', String(n))
-      this.changesBtn.hidden = !n
-      this.changesBtn.title = t('changesCountTitle')
-      this.changesBtn.setAttribute('aria-label', `${label}. ${t('changesCountTitle')}`)
-      setTool(this.changesBtn, 'arrow-down', label)
-      this.fitToolbar()
+      this.tools.changes.hidden = !n
+      this.tools.changes.title = t('changesCountTitle')
+      this.tools.changes.setAttribute('aria-label', `${label}. ${t('changesCountTitle')}`)
+      setTool(this.tools.changes, 'arrow-down', label)
+      this.tools.fit()
     }
 
     /** 跳到目前位置之後的下一處改動，到底後從頭開始；摺疊中的先展開 */
@@ -693,11 +599,11 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
           // 無法寫入時下次等待畫面跟隨系統
         }
       }
-      if (this.themeBtn) {
-        const [icon, name] = THEME_LABELS[s.theme] || THEME_LABELS.auto
-        setTool(this.themeBtn, icon, t('toolTheme', t(name)))
+      if (this.tools) {
+        const [icon, name] = Markloupe.THEME_LABELS[s.theme] || Markloupe.THEME_LABELS.auto
+        setTool(this.tools.theme, icon, t('toolTheme', t(name)))
       }
-      if (this.fontBtn) setTool(this.fontBtn, 'text-size', t('toolFontSize', Markloupe.fontPercent(s.fontSize)))
+      if (this.tools) setTool(this.tools.font, 'text-size', t('toolFontSize', Markloupe.fontPercent(s.fontSize)))
       if (s.fontSize !== this.alignedFontSize) {
         this.alignedFontSize = s.fontSize
         // 程式碼區塊中英對齊（非同步，字型換好後瀏覽器會自動重排）；程式碼字級是 content.css 的內文 .85 倍
@@ -721,8 +627,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       root.classList.toggle('ml-code-wrap', this.settings.codeWrap)
       root.classList.toggle('ml-code-numbers', this.settings.codeLineNumbers)
       root.classList.toggle('ml-wide-blocks', this.settings.tableWidth !== 'text')
-      setTool(this.widthBtn, 'width', t('toolWidth', Markloupe.widthLabel(v.textWidth)))
-      this.tocBtn.classList.toggle('active', !v.tocHidden)
+      setTool(this.tools.width, 'width', t('toolWidth', Markloupe.widthLabel(v.textWidth)))
+      this.tools.toc.classList.toggle('active', !v.tocHidden)
     }
 
     setView(patch) {
@@ -801,24 +707,13 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       })
     }
 
-    /** 標題那一節的節點：標題與其後同一層的兄弟節點，到下一個同級或更高的標題為止 */
-    sectionNodes(heading) {
-      const level = +heading.dataset.mlLevel
-      const nodes = [heading]
-      for (let n = heading.nextElementSibling; n; n = n.nextElementSibling) {
-        if (/^H[1-6]$/.test(n.tagName) && +n.dataset.mlLevel <= level) break
-        nodes.push(n)
-      }
-      return nodes
-    }
-
     async copyContent(heading) {
       let text = this.raw
       let nodes = Array.from(this.article.childNodes)
       if (heading) {
         const range = Markloupe.sectionRange(this.article, heading, this.lines())
         text = this.lines().slice(range[0], range[1]).join('').trimEnd() + '\n'
-        nodes = this.sectionNodes(heading)
+        nodes = Markloupe.sectionNodes(heading)
       }
       // 有剪貼簿 API 時圖表換成圖片；一般 http 網頁只能同步複製，等不了轉圖，維持原樣
       const canWait = !!navigator.clipboard?.write && typeof ClipboardItem === 'function'
@@ -867,7 +762,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.selectBar.hidden = true
       const range = this.selRange
       if (!range) return
-      const r = document.documentElement.classList.contains('ml-raw') ? this.rawSelectionRange(range) : Markloupe.selectionRange(this.article, range, this.lines())
+      const r = document.documentElement.classList.contains('ml-raw') ? Markloupe.rawSelectionRange(this.rawView, range) : Markloupe.selectionRange(this.article, range, this.lines())
       if (!r) return Markloupe.toast(t('locationUnknown'))
       const text = kind === 'location' ? Markloupe.formatLocation(r) : this.lines().slice(r[0], r[1]).join('').trimEnd() + '\n'
       const ok = await Markloupe.copyText(text)
@@ -881,7 +776,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       const line = heading?.dataset.mlLine != null ? Number(heading.dataset.mlLine) + 1 : 1
       const url = Markloupe.editorUrl(this.settings, location.href, line)
       if (!url) return Markloupe.toast(t('editorInvalid'))
-      this.editBtn.dataset.mlHref = url // 供測試確認
+      this.tools.edit.dataset.mlHref = url // 供測試確認
       // 自訂協定由瀏覽器詢問是否開啟外部程式，不會離開目前頁面
       const a = h('a', { href: url })
       a.click()
@@ -889,7 +784,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
     exportMenu() {
       Markloupe.openMenu({
-        anchor: this.exportBtn,
+        anchor: this.tools.export,
         label: t('exportMenu'),
         items: [
           { label: t('exportEmbed'), icon: 'file', fn: () => this.exportHtml(true) },
@@ -919,7 +814,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
     async exportDocx() {
       if (!Markloupe.alive()) return this.onOrphaned()
-      this.exportBtn.disabled = true
+      this.tools.export.disabled = true
       try {
         // 和列印一樣改用淺色：Mermaid 圖表以淺色重繪後再轉成圖片
         await this.drawInLight('docx')
@@ -928,20 +823,20 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         Markloupe.toast(t('exportFailed', err.message))
       } finally {
         this.releaseLight('docx')
-        this.exportBtn.disabled = false
+        this.tools.export.disabled = false
       }
     }
 
     async exportHtml(embed) {
       if (!Markloupe.alive()) return this.onOrphaned()
-      this.exportBtn.disabled = true
+      this.tools.export.disabled = true
       try {
         await this.waitDrawn()
         this.exportToast('exportMissed', await Markloupe.exportHtml(this.article, { embed }))
       } catch (err) {
         Markloupe.toast(t('exportFailed', err.message))
       } finally {
-        this.exportBtn.disabled = false
+        this.tools.export.disabled = false
       }
     }
 
@@ -1015,9 +910,9 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     printMenu() {
       const heading = this.toc.items[this.toc.activeIndex]?.heading
       const name = heading?.dataset.mlText || ''
-      const hasToc = this.printTocItems().items.length > 0
+      const hasToc = Markloupe.printTocItems(this.article, this.toc).items.length > 0
       Markloupe.openMenu({
-        anchor: this.printBtn,
+        anchor: this.tools.print,
         label: t('printMenu'),
         items: [
           { label: t('printAll'), icon: 'print', fn: () => this.print() },
@@ -1039,7 +934,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
      */
     async print({ toc = false, section = null } = {}) {
       if (this.paused) return
-      this.printBtn.disabled = true
+      this.tools.print.disabled = true
       const undo = [this.pauseUpdates()]
       let canceled = false
       let cancel
@@ -1062,69 +957,15 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         await Promise.race([prepare(), cancelClick])
         hideNotice()
         if (canceled) return
-        if (toc) undo.push(this.addPrintToc())
-        if (section) undo.push(this.markPrintSection(section))
+        if (toc) undo.push(Markloupe.addPrintToc(this.article, this.toc))
+        if (section) undo.push(Markloupe.markPrintSection(this.article, section))
         window.print() // 對話框關閉後才返回
       } finally {
         hideNotice()
         for (const fn of undo.reverse()) fn()
         this.dialogClosed() // 不是每次都會送出 afterprint
         this.releaseLight('print')
-        this.printBtn.disabled = false
-      }
-    }
-
-    /** 列入列印目錄的標題；以唯一的最上層標題開頭時，那個標題（title）不列入 */
-    printTocItems() {
-      const items = this.toc.items.filter(it => it.level <= this.toc.depth)
-      const first = this.article.querySelector(':scope > :not(.ml-frontmatter)')
-      const title = items[0]?.heading === first && items.filter(it => it.level === items[0].level).length === 1 ? first : null
-      return { title, items: title ? items.slice(1) : items }
-    }
-
-    /** 列印用的目錄，層級與側邊欄相同，放在文件標題之後；回傳移除它的函式 */
-    addPrintToc() {
-      const { title, items } = this.printTocItems()
-      const minLevel = items.reduce((m, it) => Math.min(m, it.level), 6)
-      const nav = h('nav', { class: 'ml-print-toc', attrs: { 'aria-label': t('printTocTitle') } }, [
-        h('p', { class: 'ml-print-toc-title', text: t('printTocTitle') }),
-        h(
-          'ul',
-          {},
-          items.map(it => h('li', { class: `ml-print-toc-l${it.level - minLevel + 1}` }, [h('a', { href: `#${encodeURIComponent(it.heading.id)}`, text: it.heading.dataset.mlText })])),
-        ),
-      ])
-      if (title) title.after(nav)
-      else this.article.prepend(nav)
-      return () => nav.remove()
-    }
-
-    /**
-     * 只印標題的那一節：標記要印的節點與通往標題的外層容器，其他內容由列印樣式隱藏；回傳還原的函式。
-     * 文末的腳註只留這一節引用的
-     */
-    markPrintSection(heading) {
-      const keep = this.sectionNodes(heading).filter(n => !n.matches('.footnotes-sep, .footnotes'))
-      const path = []
-      const addPath = node => {
-        for (let e = node.parentElement; e && e !== this.article; e = e.parentElement) path.push(e)
-      }
-      addPath(heading)
-      const notes = Markloupe.footnotesOf(this.article, keep)
-      if (notes.length) {
-        keep.push(...notes, ...this.article.querySelectorAll(':scope > .footnotes-sep'))
-        addPath(notes[0])
-      }
-      // 沒印出來的項目不參與編號：寫明原本的編號
-      for (const n of notes) n.value = [...n.parentElement.children].indexOf(n) + 1
-      for (const n of keep) n.setAttribute('data-ml-print-keep', '')
-      for (const n of path) n.setAttribute('data-ml-print-path', '')
-      document.documentElement.classList.add('ml-print-section')
-      return () => {
-        for (const n of keep) n.removeAttribute('data-ml-print-keep')
-        for (const n of path) n.removeAttribute('data-ml-print-path')
-        for (const n of notes) n.removeAttribute('value')
-        document.documentElement.classList.remove('ml-print-section')
+        this.tools.print.disabled = false
       }
     }
 
@@ -1150,7 +991,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     /** focus：打開時把焦點移到目前章節；關閉時焦點在抽屜裡就還給目錄按鈕 */
     setTocOpen(open, focus = false) {
       document.documentElement.classList.toggle('ml-toc-open', open)
-      if (!open && this.toc.el.contains(document.activeElement)) this.tocBtn.focus({ preventScroll: true })
+      if (!open && this.toc.el.contains(document.activeElement)) this.tools.toc.focus({ preventScroll: true })
       this.syncTocInert()
       if (open && focus) this.toc.focusCurrent()
     }
@@ -1166,79 +1007,27 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       const root = document.documentElement
       const on = !root.classList.contains('ml-raw')
       // 切換後捲到畫面頂端的同一行；在頁首時留在頁首
-      const line = scrollY > 0 ? (on ? this.readingTopLine() : this.rawTopLine()) : null
+      const line = scrollY > 0 ? (on ? this.readingTopLine() : Markloupe.rawTopLine(this.rawView, this.viewTop())) : null
       if (on) this.setTocOpen(false)
       root.classList.toggle('ml-raw', on)
-      setTool(this.rawBtn, on ? 'arrow-left' : 'code', t(on ? 'toolBack' : 'toolRaw'))
-      this.rawBtn.classList.toggle('active', on)
+      setTool(this.tools.raw, on ? 'arrow-left' : 'code', t(on ? 'toolBack' : 'toolRaw'))
+      this.tools.raw.classList.toggle('active', on)
       this.syncRawView()
       if (line == null) scrollTo(0, 0)
-      else if (on) this.scrollToRawLine(line)
+      else if (on) Markloupe.scrollToRawLine(this.rawView, line, this.viewTop())
       else this.scrollToReadingLine(line)
     }
 
     /** 內容可見範圍的頂端：工具列下緣；專注模式藏起工具列時為 0 */
     viewTop() {
-      const r = this.toolbar.getBoundingClientRect()
+      const r = this.tools.el.getBoundingClientRect()
       return r.height ? r.bottom : 0
-    }
-
-    /**
-     * 閱讀位置：畫面頂端對應的原文行號 line（0 起算，小數為該行之內的比例），以及頂端到那一處的距離 gap（px）
-     * 取蓋住頂端的最內層區塊，依頂端在區塊內的比例推算；頂端落在沒有行號的區塊或空隙時，取下一個區塊的開頭，gap 為到它的距離
-     * @returns {{line: number, gap: number} | number} 在頁首，或頂端之後沒有帶行號的區塊時，為捲動的像素值
-     */
-    readingPosition() {
-      if (scrollY <= 0) return 0
-      const top = this.viewTop()
-      let hit = null
-      for (const el of this.article.querySelectorAll('[data-ml-line][data-ml-end]')) {
-        const r = el.getBoundingClientRect()
-        // 摺疊中的元素看不到，但仍有外框
-        if (!r.height || r.bottom <= top || el.closest('[data-ml-fold]')) continue
-        if (r.top > top) {
-          hit ??= { el, r }
-          break
-        }
-        hit = { el, r }
-      }
-      if (!hit) return scrollY
-      const start = +hit.el.dataset.mlLine
-      if (hit.r.top > top) return { line: start, gap: hit.r.top - top }
-      return { line: start + ((top - hit.r.top) / hit.r.height) * (+hit.el.dataset.mlEnd - start), gap: 0 }
     }
 
     /** 閱讀畫面頂端對應的原文行號，0 起算 */
     readingTopLine() {
-      const pos = this.readingPosition()
+      const pos = Markloupe.readingPosition(this.article, this.viewTop())
       return typeof pos === 'number' ? null : Math.floor(pos.line)
-    }
-
-    /**
-     * 涵蓋這一行、符合 usable 的最內層區塊；沒有時為之後的第一個區塊
-     * 腳註畫在文末，行號不照畫面順序，不能遇到較大的行號就停
-     */
-    blockAt(line, usable = () => true) {
-      let hit = null
-      let next = null
-      for (const el of this.article.querySelectorAll('[data-ml-line][data-ml-end]')) {
-        if (+el.dataset.mlLine > line) {
-          if (!hit && !next && usable(el)) next = el
-        } else if (+el.dataset.mlEnd > line && usable(el)) hit = el
-      }
-      return hit || next
-    }
-
-    /** 捲到 readingPosition 的位置，不展開摺疊的章節；那一處看不到時取之後第一個看得到的區塊 */
-    scrollToPosition(pos) {
-      if (typeof pos === 'number') return scrollTo(0, pos)
-      const { line, gap } = pos
-      const hit = this.blockAt(line, el => !el.closest('[data-ml-fold]') && el.getClientRects().length)
-      if (!hit) return scrollTo(0, document.documentElement.scrollHeight)
-      const start = +hit.dataset.mlLine
-      const frac = Math.max(0, (line - start) / (+hit.dataset.mlEnd - start))
-      const r = hit.getBoundingClientRect()
-      scrollTo(0, scrollY + r.top + frac * r.height - gap - this.viewTop())
     }
 
     /** 原始文字模式看不到內文，全螢幕的表格與圖表不佔版面：這兩種情況量不到閱讀位置 */
@@ -1248,14 +1037,14 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
     /** 捲到 pos；圖表與公式畫完會改變高度，期間使用者沒有捲動，就在畫完後再定位一次 */
     async holdPosition(pos) {
-      this.scrollToPosition(pos)
+      Markloupe.scrollToPosition(this.article, pos, this.viewTop())
       const held = { pos, y: scrollY, height: document.documentElement.scrollHeight }
       this.held = held
       await this.drawn
       await document.fonts.ready // 公式的字型
       if (this.held !== held) return
       this.held = null
-      if (this.canMeasure()) this.scrollToPosition(pos)
+      if (this.canMeasure()) Markloupe.scrollToPosition(this.article, pos, this.viewTop())
       this.onScroll()
     }
 
@@ -1267,46 +1056,14 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       else Object.assign(this.held, { height, y: scrollY })
     }
 
-    /** 原始文字畫面頂端的行號，0 起算：第一個有一半以上露出的行 */
-    rawTopLine() {
-      const rows = this.rawView.children
-      if (!rows.length) return null
-      const top = this.viewTop()
-      let lo = 0
-      let hi = rows.length - 1
-      while (lo < hi) {
-        const mid = (lo + hi) >> 1
-        const r = rows[mid].getBoundingClientRect()
-        if (r.top + r.height / 2 <= top) lo = mid + 1
-        else hi = mid
-      }
-      return lo
-    }
-
-    scrollToRawLine(line, gap = 0) {
-      const row = this.rawView.children[line]
-      if (row) scrollTo(0, scrollY + row.getBoundingClientRect().top - this.viewTop() - gap)
-    }
-
-    /** 原始文字畫面的位置：頂端的行號，與頂端到那一行上緣的距離（可為負值）；在頁首時為 0 */
-    rawPosition() {
-      const line = scrollY > 0 ? this.rawTopLine() : null
-      return line == null ? 0 : { line, gap: this.rawView.children[line].getBoundingClientRect().top - this.viewTop() }
-    }
-
-    scrollToRawPosition(pos) {
-      if (typeof pos === 'number') scrollTo(0, pos)
-      else this.scrollToRawLine(Math.min(Math.floor(pos.line), this.rawView.children.length - 1), pos.gap)
-    }
-
     /**
      * 捲到涵蓋這一行、畫面上看得到的最內層區塊；這一行在區塊之間（空白行）時捲到下一個區塊
      * 區塊在摺疊的章節裡就先展開；在收合的 <details> 裡時改用外層的區塊
      */
     scrollToReadingLine(line) {
-      const target = this.blockAt(line)
+      const target = Markloupe.blockAt(this.article, line)
       if (target) Markloupe.revealElement(this.article, target)
-      this.scrollToPosition({ line, gap: 0 })
+      Markloupe.scrollToPosition(this.article, { line, gap: 0 }, this.viewTop())
     }
 
     /** 原始文字模式才建立逐行的畫面（大檔有數萬行）；原文變了就重建 */
@@ -1336,24 +1093,13 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       Markloupe.toast((await Markloupe.copyText(text)) ? t('locationCopied', text) : t('mdCopyFailed'))
     }
 
-    rawSelectionRange(range) {
-      const lineOf = node => (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement)?.closest('.ml-src-line')
-      const { startContainer: sc, startOffset: so, endContainer: ec, endOffset: eo } = range
-      const a = sc === this.rawView ? this.rawView.children[so] : lineOf(sc)
-      let b = ec === this.rawView ? this.rawView.children[eo - 1] : lineOf(ec)
-      // 選到下一行的開頭時，那一行不算
-      if (b && b !== a && ec !== this.rawView && eo === 0) b = b.previousElementSibling
-      if (!a || !b) return null
-      return [+a.dataset.n - 1, +b.dataset.n]
-    }
-
     /* ---------- 捲動 ---------- */
     onScroll() {
       this.checkHeld()
       const max = document.documentElement.scrollHeight - innerHeight
       this.progress.style.transform = `scaleX(${max > 0 ? Math.min(1, scrollY / max) : 0})`
       // 保留位置、只切換可見（見 content.css）：用 hidden 移除會讓整排靠右的按鈕位移
-      this.topBtn.classList.toggle('ml-tool-away', scrollY < 600)
+      this.tools.top.classList.toggle('ml-tool-away', scrollY < 600)
       this.toc.update()
       if (this.settings.rememberScroll && this.saveScroll) this.saveScroll()
     }
@@ -1380,7 +1126,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       if (!Markloupe.alive()) return this.onOrphaned()
       if (this.held || !this.canMeasure()) return
       try {
-        await chrome.runtime.sendMessage({ type: 'save-position', pos: this.readingPosition() })
+        await chrome.runtime.sendMessage({ type: 'save-position', pos: Markloupe.readingPosition(this.article, this.viewTop()) })
       } catch {
         // 記住捲動位置是附加功能，失敗不影響閱讀
       }
@@ -1591,7 +1337,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       if (this.orphaned) return
       this.orphaned = true
       clearTimeout(this.refreshTimer)
-      this.toolbar.prepend(
+      this.tools.el.prepend(
         h('span', { class: 'ml-orphan' }, [
           t('orphanBefore'),
           h('button', { class: 'ml-tool', text: t('orphanReload'), on: { click: () => location.reload() } }),
