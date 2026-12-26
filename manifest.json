@@ -108,6 +108,9 @@
         "src/content/source.js",
         "src/content/changes.js",
         "src/content/toc.js",
+        "src/content/position.js",
+        "src/content/print.js",
+        "src/content/toolbar.js",
         "src/content/main.js"
       ],
       "css": [

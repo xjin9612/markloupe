@@ -106,7 +106,7 @@ Markloupe.SYNC_KEYS = [
 // storage.sync 單一項目上限 8192 bytes（含鍵名），自訂 CSS 另存一項
 Markloupe.SYNC_CSS_KEY = 'markloupe:customCss'
 Markloupe.CUSTOM_CSS_MAX_BYTES = 8000
-Markloupe.POS_KEY = 'markloupe:scroll' // 各文件的閱讀位置：網址 → { line, gap }（見 main.js 的 readingPosition）或像素值
+Markloupe.POS_KEY = 'markloupe:scroll' // 各文件的閱讀位置：網址 → { line, gap }（見 position.js 的 readingPosition）或像素值
 Markloupe.RECENT_KEY = 'markloupe:recent' // 最近開過的文件：[{ url, title, at }]，新的在前
 Markloupe.PINNED_KEY = 'markloupe:pinned' // 釘選的文件：[{ url, title }]
 Markloupe.DOCX_TEMPLATE_KEY = 'markloupe:docx-template' // 匯出 Word 套用的範本：{ name, styles, theme }（styles.xml 與 theme1.xml 的內容）

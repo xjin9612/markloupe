@@ -446,7 +446,7 @@ html.markloupe.ml-wide-blocks .markdown-body > :is(.ml-table, .ml-code) {
 @media (max-width: 480px) {
   html.markloupe .ml-tool, html.markloupe .ml-tool-icon { padding: 0 5px; }
 }
-/* 窄螢幕，或按鈕文字放不下（main.js 的 fitToolbar 加上 .ml-tool-icon）：只在畫面上隱藏文字，螢幕閱讀器仍以文字作為按鈕名稱 */
+/* 窄螢幕，或按鈕文字放不下（toolbar.js 的 fit 加上 .ml-tool-icon）：只在畫面上隱藏文字，螢幕閱讀器仍以文字作為按鈕名稱 */
 @media (max-width: 900px) {
   html.markloupe .ml-toolbar .ml-tool-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
