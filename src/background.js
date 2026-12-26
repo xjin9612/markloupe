@@ -251,6 +251,15 @@ const HANDLERS = {
     return { status: 'ok' }
   },
 
+  /** 清除全部閱讀位置；只接受擴充功能自己的頁面（設定面板）提出 */
+  async 'clear-positions'(_msg, sender) {
+    if (!sender.url?.startsWith(chrome.runtime.getURL(''))) return { status: 'error', error: 'not allowed' }
+    const done = positions.then(() => chrome.storage.local.remove(Markloupe.POS_KEY))
+    positions = done.catch(() => {})
+    await done
+    return { status: 'ok' }
+  },
+
   /** 閱讀頁開啟時記進最近開過的文件；無痕視窗與關閉這項設定時不記 */
   async 'record-visit'(msg, sender) {
     const url = (sender.url || '').split('#')[0]

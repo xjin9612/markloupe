@@ -349,7 +349,7 @@
   }
 
   /* ---------- 釘選與最近開過的文件 ---------- */
-  const RECENT_SHOWN = 5 // 平常列出幾份最近開過的文件，其餘按「更多」才列出
+  const RECENT_SHOWN = 5 // 平常列出幾份釘選與幾份最近開過的文件，其餘按「還有 N 份」才列出
   let recentAll = false
   function node(tag, props, kids = []) {
     const n = Object.assign(document.createElement(tag), props)
@@ -407,12 +407,13 @@
     const pinned = data[Markloupe.PINNED_KEY] || []
     const pinnedUrls = new Set(pinned.map(e => e.url))
     const recent = (data[Markloupe.RECENT_KEY] || []).filter(e => !pinnedUrls.has(e.url))
-    const shown = recentAll ? recent : recent.slice(0, RECENT_SHOWN)
-    $('#recent-list').replaceChildren(...pinned.map(e => recentRow(e, true)), ...shown.map(e => recentRow(e, false)))
+    const [pins, shown] = [pinned, recent].map(list => (recentAll ? list : list.slice(0, RECENT_SHOWN)))
+    $('#recent-list').replaceChildren(...pins.map(e => recentRow(e, true)), ...shown.map(e => recentRow(e, false)))
     $('#recent-empty').hidden = pinned.length + recent.length > 0
     const more = $('#recent-more')
-    more.hidden = shown.length === recent.length
-    more.textContent = t('recentMore', recent.length - shown.length)
+    const rest = pinned.length + recent.length - pins.length - shown.length
+    more.hidden = !rest
+    more.textContent = t('recentMore', rest)
     $('#recent-clear').disabled = !(data[Markloupe.RECENT_KEY] || []).length
   }
   $('#recent-more').addEventListener('click', () => {
@@ -420,6 +421,10 @@
     renderRecent()
   })
   $('#recent-clear').addEventListener('click', () => updateRecent({ action: 'clear' }))
+  $('#positions-clear').addEventListener('click', async () => {
+    const res = await chrome.runtime.sendMessage({ type: 'clear-positions' }).catch(() => null)
+    say(t(res?.status === 'ok' ? 'positionsCleared' : 'failed'))
+  })
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && (Markloupe.RECENT_KEY in changes || Markloupe.PINNED_KEY in changes)) renderRecent()
   })
