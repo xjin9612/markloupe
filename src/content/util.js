@@ -168,6 +168,12 @@ Markloupe.flash = function (btn, text, ms = 1000) {
 }
 
 Markloupe.UNCHANGED = Symbol('unchanged')
+/** fetchSource 讀到的本機檔案不是合法的 UTF-8；digest 相同就是同一份內容 */
+Markloupe.NotUtf8 = class {
+  constructor(digest) {
+    this.digest = digest
+  }
+}
 
 /**
  * WSL（file://wsl.localhost/…）與網路共用（file://主機/…）上的檔案：Chrome 不讓擴充功能讀取帶主機名稱的 file:// 網址，
@@ -176,18 +182,19 @@ Markloupe.UNCHANGED = Symbol('unchanged')
 Markloupe.networkFile = location.protocol === 'file:' && (location.host !== '' || location.pathname.startsWith('//'))
 
 /**
- * 讀取目前頁面的原始內容；失敗回傳 null
+ * 讀取目前頁面的原始內容；讀取失敗回傳 null，本機檔案不是合法 UTF-8 時回傳 Markloupe.NotUtf8
  * - file://：content script 無法直接讀（CORS），交給 background 讀 bytes 並以 UTF-8 嚴格解碼，
  *   同時修正 Chrome 對無 BOM 檔案猜錯編碼造成的中文亂碼
  * - http(s)：fetch（同源，不需額外權限）
- * @param {{ifChanged?: boolean}} [opts] ifChanged：本機檔案若與上次讀取時相同，回傳 Markloupe.UNCHANGED，
- *   不必把整份內容傳回頁面（自動更新每秒檢查一次，大檔時可省下大量傳輸與比對）
+ * @param {{ifChanged?: boolean}} [opts] ifChanged：本機檔案與上次讀取時相同，回傳 Markloupe.UNCHANGED，
+ *   不必把整份內容傳回頁面（自動更新每秒檢查一次，大檔時可省下大量傳輸與比對）；空內容與不是 UTF-8 的內容不會回傳 UNCHANGED
  */
 Markloupe.fetchSource = async function (opts = {}) {
   if (location.protocol === 'file:') {
     try {
       const res = await chrome.runtime.sendMessage({ type: 'read-self', ifChanged: !!opts.ifChanged })
       if (res?.unchanged) return Markloupe.UNCHANGED
+      if (res?.notUtf8) return new Markloupe.NotUtf8(res.notUtf8)
       return typeof res?.text === 'string' ? res.text : null
     } catch {
       return null
@@ -199,11 +206,19 @@ Markloupe.fetchSource = async function (opts = {}) {
     .catch(() => null)
 }
 
+/** 通知與短暫提示共用的容器：上下排列，視窗太矮時各自縮小並捲動，不會重疊 */
+function messageBox() {
+  let box = document.querySelector('.ml-messages')
+  if (!box) document.body.append((box = Markloupe.h('div', { class: 'ml-messages' })))
+  return box
+}
+
 /**
  * 頁面底部的短暫提示，可附操作按鈕；同時只顯示一則
  * @param {string} text
  * @param {Array<{label:string, fn:Function}>} [actions]
  * @param {number} [ms]
+ * @returns {{close: () => void, dropActions: () => void}} 收起這則提示、只拿掉按鈕（正在操作時不拿掉）；已換成別則時不作用
  */
 Markloupe.toast = function (text, actions = [], ms = 5000) {
   const toast = Markloupe.toast
@@ -220,7 +235,7 @@ Markloupe.toast = function (text, actions = [], ms = 5000) {
     el.addEventListener('focusin', pause)
     el.addEventListener('mouseleave', () => el.contains(document.activeElement) || resume())
     el.addEventListener('focusout', e => el.contains(e.relatedTarget) || el.matches(':hover') || resume())
-    document.body.append(el)
+    messageBox().append(el)
   }
   toast.ms = ms
   el.textContent = ''
@@ -242,6 +257,14 @@ Markloupe.toast = function (text, actions = [], ms = 5000) {
   el.classList.add('show')
   clearTimeout(toast.timer)
   toast.timer = setTimeout(() => el.classList.remove('show'), ms)
+  const id = (toast.current = {})
+  return {
+    close: () => void (toast.current === id && el.classList.remove('show')),
+    dropActions() {
+      if (toast.current !== id || el.matches(':hover') || el.contains(document.activeElement)) return
+      for (const button of el.querySelectorAll('button')) button.remove()
+    },
+  }
 }
 
 /**
@@ -255,7 +278,7 @@ Markloupe.notice = function (text, actions, { first = false } = {}) {
   let box = document.querySelector('.ml-notices')
   if (!box) {
     box = Markloupe.h('div', { class: 'ml-notices', attrs: { role: 'status' } })
-    document.body.append(box)
+    messageBox().prepend(box)
   }
   const close = () => el.remove()
   const buttons = actions.map(a => Markloupe.h('button', { class: 'ml-toast-btn', type: 'button', text: a.label, on: { click: () => a.fn(close) } }))

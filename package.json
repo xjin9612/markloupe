@@ -9,12 +9,14 @@
     "test:visual": "node test/visual.mjs",
     "test:crx": "node test/crx.mjs",
     "test:mirror": "node test/mirror.mjs",
+    "test:manual-encoding": "node test/manual-encoding.mjs",
     "audit:layout": "node scripts/layout-audit.mjs",
     "mirror": "node scripts/mirror.mjs",
     "vendor": "node scripts/vendor.mjs",
     "screenshots": "node scripts/screenshots.mjs",
     "gifs": "node scripts/demo-gifs.mjs",
-    "manual:bigfile": "node scripts/manual-bigfile.mjs"
+    "manual:bigfile": "node scripts/manual-bigfile.mjs",
+    "manual:encoding": "node scripts/manual-encoding.mjs"
   },
   "devDependencies": {
     "playwright": "1.65.1"

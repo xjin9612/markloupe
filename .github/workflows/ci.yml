@@ -93,6 +93,7 @@ jobs:
           npm test
           npm run test:crx
           npm run test:mirror
+          npm run test:manual-encoding
         env:
           SHOT_DIR: ${{ runner.temp }}/shots
 

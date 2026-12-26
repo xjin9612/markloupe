@@ -66,15 +66,20 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
   class App {
     /**
-     * @param {boolean} exact raw 是否為以 UTF-8 精確讀到的原文（只有這種情況才允許勾選寫回）
+     * @param {null|'taskNotUtf8'|'taskUnreadable'} rawError raw 不是以 UTF-8 精確讀到的原文時的原因（語系鍵），此時不能勾選寫回
+     * @param {string|null} [rawDigest] 開頁時讀到的檔案不是 UTF-8：那份內容的雜湊
      */
-    constructor(settings, pre, raw, exact) {
+    constructor(settings, pre, raw, rawError, rawDigest = null) {
       this.settings = settings
       this.pre = pre
       this.raw = raw
-      this.rawExact = exact
-      this.taskBusy = false
-      this.emptySince = 0 // 自動更新開始讀到空檔案的時間；0 表示沒有
+      this.rawError = rawError
+      // 畫面是瀏覽器解碼非 UTF-8 檔案的結果時，那份內容的雜湊（見 Markloupe.NotUtf8）；還不知道時是 null，rawError 為 null 時不使用
+      this.rawDigest = rawDigest
+      this.taskBusy = false // 勾選處理中（含衝突後的重讀）：期間只有它能更換內容，自動更新讀到的不採用
+      this.staleToast = null // 「畫面仍是舊內容」這類短暫提示（見 Markloupe.toast），畫面換成新內容時收起
+      this.stale = null // 自動更新讀到的內容不能顯示：原因與開始的時間，見 keepStale
+      this.staleNotice = null // 上述狀態的通知。使用者關閉後仍留著，到 endStale 之前同一個原因不再提示
       this.liveWrites = new Map() // 本分頁還沒寫完的全域外觀設定：鍵 → 寫入數
       this.liveEpoch = 0 // 套用設定通知的次數；讀取期間有變動，讀到的值就可能比通知舊
       this.md = Markloupe.createMarkdown()
@@ -87,7 +92,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.held = null // 圖表與公式畫完前要維持的閱讀位置，見 holdPosition
       this.drawn = Promise.resolve() // 這次渲染的圖表與公式都畫完
       this.paused = null // 列印等待期間不更新文件：恢復時完成的 Promise，見 pauseUpdates
-      this.fullRead = false // 下一次自動更新讀完整內容，不問背景程式有沒有變
+      // 下一次自動更新讀完整內容，不問背景程式有沒有變；讀取途中設為 true 時，那一次讀到的不採用
+      this.fullRead = !!rawError
       this.lightHolds = new Set() // 正在使用淺色的操作，見 holdLight
       this.linkGen = 0 // 每次渲染加一；檢查連結的結果回來時已重新渲染就丟棄
       this.darkQuery = matchMedia('(prefers-color-scheme: dark)')
@@ -496,7 +502,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
     /** 自動更新時重新渲染，保留閱讀位置、摺疊狀態與表格狀態 */
     update(src) {
-      this.emptySince = 0
+      this.endStale()
+      this.staleToast?.close()
       // 選單的項目可能指向即將被換掉的標題、表格或圖表
       Markloupe.closeMenu({ restoreFocus: true })
       const folded = Array.from(this.article.querySelectorAll(':scope > .ml-folded'), el => el.id)
@@ -510,7 +517,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       const pos = rawMode ? this.rawPosition() : this.held?.pos ?? this.readingPosition()
       const old = this.raw
       this.raw = src
-      this.rawExact = location.protocol === 'file:' // 自動更新與衝突後的重讀都是以 UTF-8 嚴格解碼
+      if (location.protocol === 'file:') this.rawError = null // 重新讀到的內容都是以 UTF-8 嚴格解碼
       this.pre.textContent = src
       this.render(src)
       // 表格還原排序前標記，標在列上的 class 才會跟著列移動
@@ -1000,7 +1007,6 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       return () => {
         this.paused = null
         this.fullRead = true
-        this.emptySince = 0
         done()
       }
     }
@@ -1396,8 +1402,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       if (location.protocol !== 'file:') return 'taskReadonlyRemote'
       if (Markloupe.networkFile) return 'taskReadonlyNetwork'
       if (!this.settings.taskWrite) return 'taskReadonlyOff'
-      if (!this.rawExact) return 'taskNotUtf8' // 不是 UTF-8：寫回可能損壞原檔的文字
-      return null
+      return this.rawError // 不是原文時，寫回可能損壞原檔的文字
     }
 
     /**
@@ -1412,9 +1417,39 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
           box.dataset.mlReadonly = reason
           box.title = t(reason)
         } else {
+          delete box.dataset.mlReadonly
           box.title = t('taskTitle')
         }
       }
+    }
+
+    /** 內容不必重繪，只更新能不能勾選 */
+    setRawError(error) {
+      if (this.rawError === error) return
+      this.rawError = error
+      if (!error) this.staleToast?.close()
+      this.enableTaskBoxes()
+    }
+
+    /**
+     * 開頁時沒讀到原文，現在讀到 src：與畫面只差換行字元時（瀏覽器把 \r\n 與 \r 換成 \n）不必重繪，改用原文並恢復可勾選
+     * @returns {boolean} 是否相同
+     */
+    adoptRaw(src) {
+      const lf = text => text.replace(/\r\n?/g, '\n')
+      if (!this.rawError || lf(src) !== lf(this.raw)) return false
+      this.setSource(src)
+      this.restartChanges()
+      this.setRawError(null)
+      return true
+    }
+
+    /** 換掉頁面持有的原文，不重繪 */
+    setSource(src) {
+      this.endStale()
+      this.raw = src
+      this.pre.textContent = src
+      this.syncRawView()
     }
 
     bindTaskClicks() {
@@ -1423,20 +1458,72 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         if (!box || box.disabled) return
         // 先維持原狀，等寫回成功才改變勾選狀態
         e.preventDefault()
-        if (box.dataset.mlReadonly) return Markloupe.toast(t(box.dataset.mlReadonly))
+        const reason = box.dataset.mlReadonly
+        if (reason && reason !== this.rawError) return Markloupe.toast(t(reason))
         this.toggleTask(Number(box.dataset.mlLine))
       })
     }
 
+    /**
+     * 重新讀取頁面所在的檔案；列印等待期間延到恢復後才讀，等待期間檔案可能又變了
+     * @returns {Promise<string|Markloupe.NotUtf8|null>} 同 Markloupe.fetchSource
+     */
+    async rereadSource() {
+      let src
+      do {
+        await this.paused
+        src = await Markloupe.fetchSource()
+        if (typeof src === 'string') src = await settledSource(src)
+      } while (this.paused)
+      this.fullRead = true // 這次讀到的不經過自動更新：背景程式已記住，畫面不一定採用
+      return src
+    }
+
+    /** 採用重新讀到的內容並提示；沒有內容可用（讀不到、不是 UTF-8，或編輯器寫入中途的空檔）時保留畫面 */
+    adoptSource(src, message) {
+      if (src && typeof src === 'string') {
+        this.update(src)
+        Markloupe.toast(message)
+      } else {
+        // 上方的通知已有「重新載入」時不重複
+        const actions = this.staleNotice?.open ? [] : [{ label: t('reloadPage'), fn: () => location.reload() }]
+        this.staleToast = Markloupe.toast(t('taskConflictKept'), actions, 8000)
+      }
+    }
+
+    /** 頁面持有的不是原文時再讀一次；回傳是否可以接著勾選，其他情況在這裡提示 */
+    async recoverRaw() {
+      const src = await this.rereadSource()
+      if (typeof src !== 'string') {
+        this.setRawError(src instanceof Markloupe.NotUtf8 ? 'taskNotUtf8' : 'taskUnreadable')
+        this.staleToast = Markloupe.toast(t(this.rawError))
+        return false
+      }
+      if (this.adoptRaw(src)) return true
+      this.adoptSource(src, t('taskReread'))
+      return false
+    }
+
     async toggleTask(line) {
       const box = this.article.querySelector(`input.ml-task-box[data-ml-line="${line}"]`)
-      if (!box || this.taskBusy) return
+      if (!box) return
       if (this.paused) return this.showPrintNotice()
+      if (this.taskBusy) return
       if (!Markloupe.alive()) return this.onOrphaned()
-      const from = box.dataset.mlState
-      const to = from === 'x' ? ' ' : 'x'
       this.taskBusy = true
       box.classList.add('ml-busy')
+      try {
+        if (!this.rawError || (await this.recoverRaw())) await this.writeTask(line, box)
+      } finally {
+        this.taskBusy = false
+        box.classList.remove('ml-busy')
+        this.fullRead = true // 背景程式處理勾選時讀過檔案，結果不經過自動更新
+      }
+    }
+
+    async writeTask(line, box) {
+      const from = box.dataset.mlState
+      const to = from === 'x' ? ' ' : 'x'
       let res
       try {
         res = await chrome.runtime.sendMessage({
@@ -1448,18 +1535,13 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         })
       } catch (err) {
         res = { status: 'error', error: err.message }
-      } finally {
-        this.taskBusy = false
-        box.classList.remove('ml-busy')
       }
 
       const openGrant = () => chrome.runtime.sendMessage({ type: 'open-grant' })
       switch (res?.status) {
         case 'ok': {
           // 頁面原文同步為寫入後的內容，自動更新就不會重新渲染
-          this.raw = res.text
-          this.pre.textContent = res.text
-          this.syncRawView()
+          this.setSource(res.text)
           // 自己寫回的勾選不算改動
           if (this.changeMarks.size) this.changeState.seen.lines.add(line)
           else this.restartChanges()
@@ -1478,23 +1560,9 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         case 'permission':
           Markloupe.toast(t('taskPermission', res.root), [{ label: t('goConfirm'), fn: openGrant }], 8000)
           break
-        case 'conflict': {
-          let src
-          do {
-            await this.paused // 寫回期間按了列印：恢復後才讀，等待期間檔案可能又變了
-            src = await Markloupe.fetchSource()
-            if (src) src = await settledSource(src)
-          } while (this.paused)
-          this.fullRead = true // 進行中的自動更新可能帶著較舊的內容回來：下一次讀完整內容
-          if (src) {
-            this.update(src)
-            Markloupe.toast(t('taskConflict'))
-          } else {
-            // 讀不到、不是 UTF-8，或是空的（可能是編輯器寫入中途）：保留畫面，由自動更新或使用者重新載入
-            Markloupe.toast(t('taskConflictKept'), [{ label: t('reloadPage'), fn: () => location.reload() }], 8000)
-          }
+        case 'conflict':
+          this.adoptSource(await this.rereadSource(), t('taskConflict'))
           break
-        }
         case 'not-utf8':
           Markloupe.toast(t('taskNotUtf8'))
           break
@@ -1533,40 +1601,83 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     }
 
     /* ---------- 自動更新 ---------- */
+    /**
+     * 檔案變成空的，或不是 UTF-8（reason 是提示的語系鍵）：畫面保留先前的內容，持續 2 秒才提示，因為存檔途中也會短暫如此。
+     * 兩次檢查之間的變化看不到，提示可能早一點出現；讀到能顯示的內容就收起
+     * @param {{reason: string, since: number}|null} last 上一輪檢查的狀態
+     */
+    keepStale(reason, last) {
+      this.stale = last?.reason === reason ? last : { reason, since: performance.now() }
+      if (performance.now() - this.stale.since < 2000 || this.staleNotice?.reason === reason) return
+      this.staleNotice?.close()
+      const close = Markloupe.notice(t(reason), [
+        { label: t('reloadPage'), fn: () => location.reload() },
+        { label: t('close'), fn: () => notice.close() },
+      ])
+      const notice = {
+        reason,
+        open: true,
+        close: () => {
+          notice.open = false
+          close()
+        },
+      }
+      this.staleNotice = notice
+      this.staleToast?.dropActions()
+    }
+
+    /** 畫面換成檔案的內容，或檔案就是畫面上的內容 */
+    endStale() {
+      this.stale = null
+      this.staleNotice?.close()
+      this.staleNotice = null
+    }
+
     startRefresh() {
       clearTimeout(this.refreshTimer)
       const mode = this.settings.autoRefresh
       if (mode === 'off' || (mode === 'local' && location.protocol !== 'file:') || Markloupe.networkFile) return
+      const check = async () => {
+        const lastStale = this.stale
+        this.stale = null
+        if (document.hidden || this.paused || this.taskBusy) return
+        const before = this.raw
+        const full = this.fullRead
+        this.fullRead = false
+        let src = await Markloupe.fetchSource({ ifChanged: !full })
+        const fresh = src !== Markloupe.UNCHANGED
+        if (!fresh) src = this.raw
+        else if (typeof src === 'string' && src !== this.raw && location.protocol === 'file:') src = await settledSource(src)
+        // 讀取期間分頁切到背景、按了列印或勾選任務：這一輪讀到的不採用。列印與勾選在讀取期間就結束的，會留下 fullRead
+        if (document.hidden || this.paused || this.taskBusy || this.raw !== before || this.fullRead) src = null
+        if (src === null) {
+          // 讀取失敗或不採用。背景程式已記住這次讀到的內容，之後只會回傳 UNCHANGED：下一次要讀完整內容
+          this.fullRead = true
+        } else if (src instanceof Markloupe.NotUtf8) {
+          if (this.rawError) {
+            this.setRawError('taskNotUtf8')
+            this.rawDigest ??= src.digest // 開頁時讀不到：第一次讀到的當作畫面上的內容
+          }
+          if (this.rawError && src.digest === this.rawDigest) this.endStale()
+          else this.keepStale('refreshNotUtf8', lastStale)
+        } else if (src === '' && this.raw !== '') {
+          this.keepStale('refreshEmpty', lastStale)
+        } else if (src !== this.raw && !this.adoptRaw(src)) {
+          this.update(src)
+        } else if (fresh) {
+          // 檔案的內容就是畫面上的
+          this.endStale()
+          this.setRawError(null)
+          this.staleToast?.close()
+        }
+      }
       const tick = async () => {
         if (!Markloupe.alive()) return this.onOrphaned()
-        if (!document.hidden && !this.paused) {
-          const full = this.fullRead
-          let src = await Markloupe.fetchSource({ ifChanged: !full })
-          // 背景程式記住空內容後只回傳 UNCHANGED：仍在等空內容持續時，視為又讀到空的
-          if (src === Markloupe.UNCHANGED) src = this.emptySince ? '' : this.raw
-          else if (typeof src === 'string' && src !== this.raw && location.protocol === 'file:') src = await settledSource(src)
-          if (this.paused) src = null // 等待回應的期間按了列印
-          else if (full && typeof src === 'string') this.fullRead = false
-          if (typeof src !== 'string') {
-            // 讀取失敗或暫停更新：維持目前畫面
-          } else if (src === '' && this.raw !== '') {
-            // 編輯器先清空再寫入：空內容持續 2 秒才套用，期間保留目前畫面
-            this.emptySince ||= Date.now()
-            if (Date.now() - this.emptySince >= 2000) {
-              this.emptySince = 0
-              this.update('')
-            }
-          } else {
-            this.emptySince = 0
-            // 渲染失敗（例如文件內容觸發例外）時保留目前畫面，之後照常檢查
-            if (src !== this.raw) {
-              try {
-                this.update(src)
-              } catch (err) {
-                console.error('[Markloupe]', err)
-              }
-            }
-          }
+        try {
+          await check()
+        } catch (err) {
+          // 這一輪出錯（例如文件內容觸發渲染的例外）：之後照常檢查
+          console.error('[Markloupe]', err)
         }
         this.refreshTimer = setTimeout(tick, Math.max(300, this.settings.refreshInterval))
       }
@@ -1575,14 +1686,14 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
   }
 
   /**
-   * 本機檔案寫入中途可能讀到寫到一半的內容：每隔 100ms 再讀，內容不再變動才採用。
-   * 最多再讀 5 次，之後採用最後讀到的內容；再讀失敗時採用目前的內容，背景程式已記住它，之後只會回傳 UNCHANGED
+   * 本機檔案寫入中途可能讀到寫到一半的內容：每隔 100ms 再讀，連續兩次相同才採用。
+   * 最多再讀 5 次，之後採用最後讀到的內容；途中讀取失敗或不是 UTF-8 時回傳該結果，不採用先前讀到的
    */
   async function settledSource(src) {
     for (let i = 0; i < 5; i++) {
       await new Promise(r => setTimeout(r, 100))
-      const again = await Markloupe.fetchSource({ ifChanged: true })
-      if (again === Markloupe.UNCHANGED || again === src || again == null) break
+      const again = await Markloupe.fetchSource()
+      if (typeof again !== 'string' || again === src) return again
       src = again
     }
     return src
@@ -1609,18 +1720,23 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       return
     }
     let raw = pre.textContent
-    let exact = false
+    let rawError = null
+    let rawDigest = null
     if (location.protocol === 'file:' && !Markloupe.networkFile) {
       // 以 UTF-8 重新讀取，修正瀏覽器猜錯編碼的情況
       const text = await Markloupe.fetchSource()
-      if (text != null) {
+      if (typeof text === 'string') {
         raw = text
-        exact = true
         pre.textContent = text
+      } else if (text instanceof Markloupe.NotUtf8) {
+        rawError = 'taskNotUtf8'
+        rawDigest = text.digest
+      } else {
+        rawError = 'taskUnreadable'
       }
     }
     await Markloupe.initI18n(settings.uiLang)
-    Markloupe.app = new App(settings, pre, raw, exact)
+    Markloupe.app = new App(settings, pre, raw, rawError, rawDigest)
     Markloupe.app.mount()
     // 排版完成：結束換頁轉場，從舊畫面直接換成新頁
     Markloupe.revealPage?.()

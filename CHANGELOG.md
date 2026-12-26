@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Checking tasks in the same file from two tabs at the same moment no longer loses one of the changes. The later tab reloads the new content and asks you to check the task again
 - After Chrome restarts, checking a task asks you to confirm access to the folder again. It used to say that the folder was not authorized
 - Before saving a task, Markloupe checks that the file in the allowed folder has the same content and modification time as the file you have open, so it no longer saves to a copy elsewhere that has a different modification time. If Markloupe finds, just before it replaces the file, that another program has saved it, it gives up and reloads the file you have open. If that file is empty or not UTF-8 by then, the page keeps the earlier content and says so, until the file matches the page again. After saving, it reports success only if the file you have open has the change; otherwise it names both files so you can check them. It never writes a second time to undo a change, which could overwrite what your editor just saved
+- When a file cannot be read while it is being opened, its tasks no longer stay locked with a message that the file is not UTF-8. Markloupe says that the file cannot be read right now, and lets you check tasks as soon as it can, at the next live reload or when you click a task
 - Exporting right after opening a document waits for diagrams and formulas to finish drawing. Any that take longer than 15 seconds are exported as their source
 - Word export includes SVG images, and tells you how many images could not be included instead of always reporting success
 - Exported HTML keeps the line numbers of code blocks, and table headers no longer look clickable
@@ -36,6 +37,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Live reload keeps you on the same paragraph when text is added or removed above it, in the reading view and in the raw source
 - Reopening a document returns to the paragraph you were reading even if the window width or the font size changed, and stays there after diagrams and formulas finish drawing
 - Live reload notices when a file is changed back right after you check a task, instead of leaving the task checked on the page
+- Live reload no longer clears the page when a file becomes empty, and no longer stays on the earlier content without saying why when a file is saved in an encoding other than UTF-8, such as Big5. In both cases the page keeps the content it had, and once the file has been that way for about 2 seconds, a message says so and offers to reload. The message goes away when the page shows the content of the file again. A file that was not UTF-8 when you opened it gets the message when its content changes
+- In very short windows, the brief message at the bottom no longer covers the buttons of the messages at the top
 - Printing while a Mermaid diagram is in fullscreen no longer covers the text with the diagram
 - Opening a document in a new tab always shows the waiting background in your theme. It sometimes showed the system colors until the document appeared, more often when several documents opened at once
 
