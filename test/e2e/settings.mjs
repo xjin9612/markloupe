@@ -185,6 +185,44 @@ await run(async () => {
       await pop.reload()
     }
   })
+  await check('popup：清除全部閱讀位置；只接受擴充功能自己的頁面提出', async () => {
+    const key = await sw.evaluate(() => Markloupe.POS_KEY)
+    const read = () => sw.evaluate(async key => (await chrome.storage.local.get(key))[key], key)
+    await sw.evaluate(key => chrome.storage.local.set({ [key]: { 'file:///a.md': { line: 3, gap: 0 } } }), key)
+    const refused = await sw.evaluate(() => HANDLERS['clear-positions']({}, { url: 'file:///a.md' }))
+    assert.equal(refused.status, 'error')
+    assert.ok(await read())
+    await pop.evaluate(() => document.querySelector('#positions-clear').closest('details').setAttribute('open', ''))
+    await pop.click('#positions-clear')
+    await pop.waitForFunction(() => document.querySelector('#status').textContent === '已清除閱讀位置')
+    assert.equal(await read(), undefined)
+  })
+  await check('popup：網站的開關不必捲動就看得到；釘選的平常列 5 份，按「還有 N 份」全部列出', async () => {
+    const saved = await sw.evaluate(async () => {
+      const keys = [Markloupe.RECENT_KEY, Markloupe.PINNED_KEY]
+      const old = await chrome.storage.local.get(keys)
+      const list = (name, n) => Array.from({ length: n }, (_, i) => ({ url: `file:///d/${name}${i}.md`, title: `${name}${i}` }))
+      await chrome.storage.local.set({ [Markloupe.RECENT_KEY]: list('r', 8), [Markloupe.PINNED_KEY]: list('p', 12) })
+      return old
+    })
+    const pp = await ctx.newPage()
+    try {
+      await pp.setViewportSize({ width: 328, height: 600 }) // popup 最高 600px
+      await gotoPopup(pp)
+      await pp.waitForSelector('.recent-item')
+      const titles = () => pp.$$eval('.recent-title', els => els.map(el => el.textContent[0]).join(''))
+      assert.equal(await titles(), 'ppppprrrrr')
+      assert.equal(await pp.textContent('#recent-more'), '還有 10 份')
+      const box = await pp.locator('#web-access').boundingBox()
+      assert.ok(box.y + box.height <= 600, `開關在 ${box.y}`)
+      await pp.click('#recent-more')
+      assert.equal(await titles(), 'p'.repeat(12) + 'r'.repeat(8))
+      assert.equal(await pp.locator('#recent-more').isVisible(), false)
+    } finally {
+      await pp.close()
+      await sw.evaluate(old => chrome.storage.local.set(old), saved)
+    }
+  })
   await check('popup：Word 字級、紙張與記錄最近文件立即生效，不提示重新整理', async () => {
     const status = () => pop.textContent('#status')
     try {

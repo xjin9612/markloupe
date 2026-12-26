@@ -7,9 +7,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 - Allow Markloupe on one website at a time: open a `.md` file on the site, click the Markloupe icon and allow that site. The page reloads in Markloupe, and the popup lists the sites you allowed so you can remove them. Allowing all websites is still an option
+- **Clear reading positions** (popup → **Reading**)
 
 ### Changed
 - New permission `activeTab`, without an install warning: it lets the popup see the address of the tab you open it on, to offer access to that site only
+- Popup: the website options are at the top, and the pinned list shows 5 documents until you expand it
 
 ## [1.13.0] - 2026-12-26
 
