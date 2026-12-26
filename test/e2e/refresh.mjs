@@ -218,7 +218,7 @@ await run(async () => {
     try {
       assert.equal(await inContentScript(pg, 'Markloupe.app.refreshDelay()'), 5000, '設定 300 ms 時，網頁仍是 5 秒')
       const local = await openDoc(`http://127.0.0.1:${port}/poll.md`)
-      const delays = await inContentScript(local, '[0, 1, 9].map(n => ((Markloupe.app.webFailures = n), Markloupe.app.refreshDelay()))')
+      const delays = await inContentScript(local, '[0, 1, 9].map(n => ((Markloupe.app.refreshFailures = n), Markloupe.app.refreshDelay()))')
       await local.close()
       assert.deepEqual(delays, [300, 600, 5000], '自己電腦上的網頁照設定的間隔，連不上時最長 5 秒')
       // 縮短下限與上限，不必等那麼久
@@ -237,6 +237,60 @@ await run(async () => {
       await pg.close()
       server.close()
       errors.splice(before, Infinity, ...errors.slice(before).filter(e => !e.includes('status of 500')))
+    }
+  })
+
+  await check('自動更新：持續讀不到檔案或連不上網站時提示，恢復後收起；關閉後同一次中斷不再提示', async () => {
+    const before = errors.length
+    const old = await sw.evaluate(async () => {
+      const { autoRefresh, refreshInterval } = await Markloupe.loadSettings()
+      await Markloupe.saveSettings({ autoRefresh: 'all', refreshInterval: 300 })
+      return { autoRefresh, refreshInterval }
+    })
+    const file = join(work, 'gone.md')
+    const src = '# 會不見的檔案\n'
+    writeFileSync(file, src)
+    let down = false
+    const server = createServer((_req, res) => {
+      res.writeHead(down ? 503 : 200, { 'content-type': 'text/markdown; charset=utf-8' })
+      res.end('# 會斷線的網站\n')
+    })
+    const port = await listen(server)
+    const cases = [
+      { url: pathToFileURL(file).href, text: '目前讀不到這個檔案', fail: () => rmSync(file), back: () => writeFileSync(file, src) },
+      { url: `http://127.0.0.1:${port}/down.md`, text: '目前連不上這個網站', fail: () => (down = true), back: () => (down = false) },
+    ]
+    try {
+      for (const { url, text, fail, back } of cases) {
+        const pg = await openDoc(url)
+        try {
+          await inContentScript(pg, 'Markloupe.FAIL_NOTICE_MS = 1500')
+          const notice = pg.locator('.ml-notice', { hasText: text })
+          // 短暫讀不到不提示
+          fail()
+          await pg.waitForTimeout(700)
+          back()
+          await pg.waitForTimeout(1500)
+          assert.equal(await notice.count(), 0, `${text}：短暫中斷`)
+          fail()
+          await notice.waitFor({ timeout: 8000 })
+          back()
+          await notice.waitFor({ state: 'detached', timeout: 8000 })
+          fail()
+          await notice.waitFor({ timeout: 8000 })
+          await notice.locator('button').click()
+          await pg.waitForTimeout(3000)
+          assert.equal(await notice.count(), 0, `${text}：關閉後不再提示`)
+          assert.equal(await pg.locator('.markdown-body h1').count(), 1, '畫面保留')
+          back()
+        } finally {
+          await pg.close()
+        }
+      }
+    } finally {
+      await sw.evaluate(old => Markloupe.saveSettings(old), old)
+      server.close()
+      errors.splice(before, Infinity, ...errors.slice(before).filter(e => !e.includes('status of 503')))
     }
   })
 
@@ -523,11 +577,14 @@ await run(async () => {
   })
   await check('自動更新：CSP 含 sandbox 的網頁（raw.githubusercontent.com）也能更新', async () => {
     let body = '# 網頁\n\n第 1 版\n'
+    let allow = true
+    let requests = 0
     const server = createServer((_req, res) => {
+      requests++
       res.writeHead(200, {
         'content-type': 'text/plain; charset=utf-8',
         'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
-        'access-control-allow-origin': '*',
+        ...(allow && { 'access-control-allow-origin': '*' }),
       })
       res.end(body)
     })
@@ -544,6 +601,17 @@ await run(async () => {
       await shows('第 1 版')
       body = body.replace('1', '2')
       await shows('第 2 版')
+      // 網站不允許讀取：試過就停止，不說成連不上
+      allow = false
+      await pg.reload()
+      await shows('第 2 版')
+      const start = requests
+      await until(() => requests >= start + 1, 8000)
+      await pg.waitForTimeout(1500)
+      const tried = requests
+      await pg.waitForTimeout(6000)
+      assert.equal(requests, tried, '不再向網站請求')
+      assert.equal(await pg.evaluate(() => document.querySelectorAll('.ml-notice').length), 0)
     } finally {
       await pg.close()
       server.close()

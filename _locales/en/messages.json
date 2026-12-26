@@ -342,6 +342,12 @@
   "refreshNotUtf8": {
     "message": "This file is not UTF-8 right now, so this page still shows the earlier content"
   },
+  "refreshFailedFile": {
+    "message": "Markloupe can’t read this file right now, so the page may be out of date. The file may have been moved or deleted."
+  },
+  "refreshFailedWeb": {
+    "message": "Markloupe can’t reach this site right now, so the page may be out of date."
+  },
   "orphanBefore": {
     "message": "Markloupe was updated — "
   },
