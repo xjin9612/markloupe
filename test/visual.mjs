@@ -26,8 +26,10 @@ mkdirSync(baseDir, { recursive: true })
 mkdirSync(outDir, { recursive: true })
 
 const doc = name => pathToFileURL(join(docRoot, name)).href
+// Windows 上每台電腦安裝的等寬字型不同（更紗黑體、Cascadia Code）：固定用系統內建的 Consolas
+const MONO = process.platform === 'win32' ? ':root { --ml-mono: Consolas, "Microsoft JhengHei", monospace !important; }' : ''
 // 截圖前統一：關閉轉場與游標閃爍、隱藏會隨發布改變的版本號
-const FREEZE = '*, *::before, *::after { transition: none !important; animation: none !important; caret-color: transparent !important; } #version { visibility: hidden; }'
+const FREEZE = `*, *::before, *::after { transition: none !important; animation: none !important; caret-color: transparent !important; } #version { visibility: hidden; } ${MONO}`
 
 const ctx = await chromium.launchPersistentContext(tempDir('ml-visual-'), {
   headless: true,
