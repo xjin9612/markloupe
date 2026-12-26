@@ -212,6 +212,17 @@ function decodeWeb(bytes, contentType) {
   return new Markloupe.NotUtf8(undefined, new TextDecoder(document.characterSet).decode(bytes))
 }
 
+/** 網站有回應，但不允許沒有自己來源的頁面讀取內容：這種頁面怎麼試都讀不到，與連不上不同 */
+Markloupe.readBlocked = async function () {
+  if (location.protocol === 'file:' || self.origin !== 'null') return false // 本機檔案的來源也是 null
+  try {
+    await fetch(location.href, { cache: 'no-store', credentials: 'omit', mode: 'no-cors', signal: AbortSignal.timeout(Markloupe.WEB_IDLE_MS) })
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** 讀取網頁上的文件；失敗或逾時回傳 null */
 async function fetchWeb(url) {
   const stalled = new AbortController()

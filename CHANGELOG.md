@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Skip to content** appears when you press Tab on a page, so keyboard users can move past the sidebar and toolbar
 - **Single-key shortcuts** (popup → **Reading**) turns off keys such as `t`, `r` and `d`, for example when another extension uses them
 - **Clear reading positions** (popup → **Reading**)
+- Live reload says when the file or the site has not been readable for a while, so you know that the page may be out of date
 
 ### Changed
 - New permission `activeTab`, without an install warning: it lets the popup see the address of the tab you open it on, to offer access to that site only
