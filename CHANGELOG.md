@@ -27,6 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The page behind an enlarged image no longer scrolls, and the image view has a name for screen readers
 - In narrow windows, table columns in Chinese, Japanese and Korean are no longer squeezed to one character per line. The table scrolls sideways instead
 - On touch screens, the pin and remove buttons in the recent documents list are always shown
+- A mark on a changed block goes away only after it has stayed in view for 3 seconds. Scrolling past it no longer counts as reading it, and neither does a mark behind the toolbar or in a folded section. Saving other parts of the file no longer keeps it from going away
 - Popup: the **Reload tab** message stays while its button has keyboard focus
 - The welcome page hides the setup steps once file access is on
 - When the document reloads, an open menu closes, so copying or printing a section never applies to a different one

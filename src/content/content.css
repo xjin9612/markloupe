@@ -1276,8 +1276,10 @@ html.markloupe .ml-tool-caret .ml-icon { width: 12px; height: 12px; }
   html.markloupe .markdown-body .ml-changed-del:not(tr) { box-shadow: 0 -2px 0 var(--accent); }
   html.markloupe .markdown-body .ml-changed-del.ml-changed:not(tr, li) { box-shadow: 0 -2px 0 var(--accent), var(--ml-changed-bar); }
   html.markloupe .markdown-body .ml-changed-del-end:not(tr) { box-shadow: 0 2px 0 var(--accent); }
+  html.markloupe .markdown-body .ml-changed-del.ml-changed-del-end:not(tr) { box-shadow: 0 -2px 0 var(--accent), 0 2px 0 var(--accent); }
   html.markloupe .markdown-body tr.ml-changed-del > * { box-shadow: inset 0 2px var(--accent); }
   html.markloupe .markdown-body tr.ml-changed-del-end > * { box-shadow: inset 0 -2px var(--accent); }
+  html.markloupe .markdown-body tr.ml-changed-del.ml-changed-del-end > * { box-shadow: inset 0 2px var(--accent), inset 0 -2px var(--accent); }
   /* 工具列「N 處改動」剛跳到的那一處 */
   html.markloupe .markdown-body .ml-changed-current { outline: 2px solid var(--accent); outline-offset: 2px; }
 }
