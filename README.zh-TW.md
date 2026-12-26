@@ -21,7 +21,7 @@
 
 ## 安裝
 
-Markloupe 支援 Windows、macOS、Linux 上的 Chrome 與 Edge。
+Markloupe 支援 Windows、macOS、Linux 上的 Chrome 與 Edge，版本需為 132 以上。
 
 <a href="https://chromewebstore.google.com/detail/cahlhjjfdphafmpeeocdchlhblcidcnj"><img src="https://img.shields.io/badge/Chrome_線上應用程式商店-加到_Chrome-4285F4?logo=googlechrome&logoColor=white" alt="在 Chrome 線上應用程式商店取得" height="28"></a>
 
