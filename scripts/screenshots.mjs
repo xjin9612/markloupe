@@ -6,11 +6,11 @@
 // 字型取決於執行的作業系統，建議在 Windows 上產生（Segoe UI、微軟正黑體），與多數使用者看到的一致
 import { createRequire } from 'node:module'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, readFileSync, readdirSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, readFileSync, readdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { localRoot } from './local-root.mjs'
+import { tempDir } from './temp-dir.mjs'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
 
@@ -181,7 +181,7 @@ for (const { lang, dir, demo, table: tableDoc, readme, text, promoText, captions
   const rawDir = join(root, 'docs/screenshots', dir)
   mkdirSync(outDir, { recursive: true })
   mkdirSync(rawDir, { recursive: true })
-  const ctx = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'ml-store-')), {
+  const ctx = await chromium.launchPersistentContext(tempDir('ml-store-'), {
     headless: true,
     channel: 'chromium',
     args: [`--disable-extensions-except=${docRoot}`, `--load-extension=${docRoot}`, '--disable-extensions-file-access-check', `--lang=${lang}`],

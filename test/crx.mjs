@@ -3,11 +3,11 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createPublicKey, generateKeyPairSync } from 'node:crypto'
-import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
 import { crxId, crxIdString, signCrx, verifyCrx, zipEntry } from '../scripts/crx.mjs'
+import { tempDir } from '../scripts/temp-dir.mjs'
 
 const results = []
 async function check(name, fn) {
@@ -19,7 +19,7 @@ async function check(name, fn) {
   }
 }
 
-const work = mkdtempSync(join(tmpdir(), 'ml-crx-'))
+const work = tempDir('ml-crx-')
 const ext = join(work, 'ext')
 mkdirSync(ext)
 const manifest = JSON.stringify({ manifest_version: 3, name: 'CRX 測試', version: '1.2.3' })

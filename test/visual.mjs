@@ -4,11 +4,12 @@
 // 字型隨作業系統不同，基準圖依平台分開存放（linux、win32、darwin），各自在該平台上建立
 // 差異圖輸出到 SHOT_DIR（預設為系統暫存目錄）下的 ml-visual/：紅色是不同的像素
 import { createRequire } from 'node:module'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { localRoot } from '../scripts/local-root.mjs'
+import { tempDir } from '../scripts/temp-dir.mjs'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
 
@@ -28,7 +29,7 @@ const doc = name => pathToFileURL(join(docRoot, name)).href
 // 截圖前統一：關閉轉場與游標閃爍、隱藏會隨發布改變的版本號
 const FREEZE = '*, *::before, *::after { transition: none !important; animation: none !important; caret-color: transparent !important; } #version { visibility: hidden; }'
 
-const ctx = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'ml-visual-')), {
+const ctx = await chromium.launchPersistentContext(tempDir('ml-visual-'), {
   headless: true,
   channel: 'chromium',
   args: [`--disable-extensions-except=${docRoot}`, `--load-extension=${docRoot}`, '--disable-extensions-file-access-check', '--lang=zh-TW'],

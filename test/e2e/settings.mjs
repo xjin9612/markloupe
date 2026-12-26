@@ -1,10 +1,9 @@
 // popup、設定的匯入匯出與同步、外觀設定、介面語言
-import { readFileSync, mkdtempSync, writeFileSync, readdirSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync, writeFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-import { check, chromium, ctx, errors, exportFrom, extDir, extId, gotoPopup, localMd, localUrl, openDoc, page, pageUntil, root, run, setMacLanguage, shotDir, sw, until, work } from './harness.mjs'
+import { check, chromium, ctx, errors, exportFrom, extDir, extId, gotoPopup, localMd, localUrl, openDoc, page, pageUntil, root, run, setMacLanguage, shotDir, sw, temp, until, work } from './harness.mjs'
 
 await run(async () => {
   await check('用編輯器開啟：預設不顯示；選 VS Code 後跳到目前章節的行號；自訂網址不能用網頁協定', async () => {
@@ -86,7 +85,7 @@ await run(async () => {
       await pop.fill('[name=customWidth]', '200')
       await pop.locator('[name=customWidth]').blur()
       await until(async () => (await sw.evaluate(() => Markloupe.loadSettings())).textWidth === 480)
-      assert.equal(await pop.inputValue('[name=customWidth]'), '480')
+      await pop.waitForFunction(() => document.querySelector('[name=customWidth]').value === '480') // 存檔後才更新欄位
     } finally {
       await sw.evaluate(() => Markloupe.saveSettings({ textWidth: 1200 }))
       await pop.reload()
@@ -533,7 +532,7 @@ await run(async () => {
   })
   await check('英文介面：工具列、popup 與引導頁顯示英文', async () => {
     setMacLanguage('en-US')
-    const enCtx = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'ml-prof-en-')), {
+    const enCtx = await chromium.launchPersistentContext(join(temp, 'profile-en'), {
       headless: true,
       channel: 'chromium',
       args: [`--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`, '--disable-extensions-file-access-check', '--lang=en-US'],

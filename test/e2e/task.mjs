@@ -3,7 +3,7 @@ import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, u
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-import { check, ctx, errors, grantFolder, inContentScript, localMd, notUtf8Notice, openDoc, port, revokeFolders, root, run, shotDir, skip, sw, until, work } from './harness.mjs'
+import { check, ctx, errors, grantFolder, inContentScript, localMd, notUtf8Notice, openDoc, port, resizeView, revokeFolders, root, run, shotDir, skip, sw, until, work } from './harness.mjs'
 
 await run(async () => {
   /* ---------- 任務勾選寫回 ---------- */
@@ -508,7 +508,7 @@ await run(async () => {
         const pg = await openDoc(pathToFileURL(join(taskDir, name)).href)
         try {
           await pg.evaluate(() => addEventListener('beforeprint', () => (window.mlPrinted = true)))
-          await pg.setViewportSize({ width: 420, height })
+          await resizeView(pg, 420, height)
           const warn = pg.locator('.ml-notice').filter({ hasNot: pg.locator('button:nth-of-type(1):last-child') })
           const wait = pg.locator('.ml-notice').filter({ has: pg.locator('button:nth-of-type(1):last-child') })
           if (warnFirst) await longNotice(pg, name)
@@ -577,7 +577,7 @@ await run(async () => {
       const label = `高 ${height}，${noticeFirst ? '先通知' : '先短暫提示'}`
       const pg = await openDoc()
       try {
-        await pg.setViewportSize({ width: 420, height })
+        await resizeView(pg, 420, height)
         const steps = [
           `Markloupe.notice('這個檔案目前不是 UTF-8 編碼，畫面保留先前的內容', [{ label: '重新載入', fn() {} }, { label: '關閉', fn: close => close() }])`,
           `Markloupe.toast('此檔案所在的資料夾尚未授權寫回'.repeat(4), [{ label: '授權資料夾', fn() {} }], 60000)`,
@@ -592,14 +592,17 @@ await run(async () => {
           const r = await rect(area)
           await pg.mouse.move(r.x + r.width / 2, r.y + r.height / 2)
           await pg.mouse.wheel(0, 2000)
-          await pg.waitForTimeout(300)
-          const at = await button.evaluate(el => {
-            const r = el.getBoundingClientRect()
-            const [x, y] = [r.x + r.width / 2, r.y + r.height / 2]
-            return document.elementFromPoint(x, y) === el ? [x, y] : null
-          })
-          assert.ok(at, `${label}：${await button.textContent()}`)
-          await pg.mouse.click(...at)
+          // 滾輪可能是平滑捲動，等到捲完
+          let at
+          const reachable = async () =>
+            (at = await button.evaluate(el => {
+              const r = el.getBoundingClientRect()
+              const [x, y] = [r.x + r.width / 2, r.y + r.height / 2]
+              return document.elementFromPoint(x, y) === el ? [x, y] : null
+            }))
+          await until(reachable, 3000).catch(async () => assert.fail(`${label}：按不到「${await button.textContent()}」`))
+          await pg.waitForTimeout(200)
+          await pg.mouse.click(...(await reachable()))
         }
         const full = await pg.locator('.ml-notice').evaluate(el => el.getBoundingClientRect().height)
         await press('.ml-toast', pg.locator('.ml-toast button'))
@@ -625,7 +628,7 @@ await run(async () => {
         // 兩則都出現之後視窗才縮小
         if (height === 300) {
           assert.equal(shown, true, label)
-          await pg.setViewportSize({ width: 420, height: 200 })
+          await resizeView(pg, 420, 200)
           await until(async () => !(await toastState())[0], 2000)
         }
         await pg.locator('.ml-notice button').click()
