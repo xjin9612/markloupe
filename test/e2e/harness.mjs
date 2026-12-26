@@ -3,12 +3,13 @@
 import { createRequire } from 'node:module'
 import { execFileSync } from 'node:child_process'
 import { createServer } from 'node:http'
-import { readFileSync, mkdtempSync, writeFileSync, copyFileSync, mkdirSync, cpSync } from 'node:fs'
+import { readFileSync, writeFileSync, copyFileSync, mkdirSync, cpSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 import { localRoot } from '../../scripts/local-root.mjs'
+import { e2eDir } from '../../scripts/temp-dir.mjs'
 
 // 以 require 解析，方便使用全域安裝的 playwright
 export const { chromium } = createRequire(import.meta.url)('playwright')
@@ -18,8 +19,11 @@ export const root = process.env.E2E_ROOT || localRoot(join(dirname(fileURLToPath
 export const fixture = join(root, 'test/fixtures/sample.md')
 export const shotDir = process.env.SHOT_DIR || tmpdir()
 
+// 這個測試檔的檔案都放在這裡。e2e.mjs 建立後以 E2E_TEMP 傳入，由它刪除：逾時被強制結束時，這裡的 exit 事件不會發生
+export const temp = process.env.E2E_TEMP || e2eDir()
 // 本機檔案複製到暫存目錄，測試自動更新時才不會改到 fixture
-export const work = mkdtempSync(join(tmpdir(), 'ml-e2e-'))
+export const work = join(temp, 'files')
+mkdirSync(work)
 export const localMd = join(work, 'sample.md')
 copyFileSync(fixture, localMd)
 export const localUrl = pathToFileURL(localMd).href
@@ -101,7 +105,7 @@ const otherServer = createServer((_req, res) => {
 export const otherPort = await listen(otherServer)
 
 // 網站權限是選用權限，測試無法按下 Chrome 的權限對話框：載入一份改成安裝時就授予的副本，其餘檔案與 repo 相同
-export const extDir = mkdtempSync(join(tmpdir(), 'ml-ext-'))
+export const extDir = join(temp, 'ext')
 for (const d of ['src', 'vendor', '_locales', 'icons']) cpSync(join(root, d), join(extDir, d), { recursive: true })
 export const realManifest = JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8'))
 writeFileSync(
@@ -129,8 +133,8 @@ export function setMacLanguage(lang) {
 setMacLanguage('zh-TW')
 
 // 授權資料夾的寫入權限要在 Chrome 的對話框確認，測試按不到：以設定檔預先允許，見 grantFolder
-const profile = mkdtempSync(join(tmpdir(), 'ml-prof-'))
-mkdirSync(join(profile, 'Default'))
+const profile = join(temp, 'profile')
+mkdirSync(join(profile, 'Default'), { recursive: true })
 writeFileSync(
   join(profile, 'Default/Preferences'),
   JSON.stringify({ profile: { default_content_setting_values: { file_system_write_guard: 1, file_system_read_guard: 1 } } }),
@@ -150,18 +154,35 @@ export const ctx = await chromium.launchPersistentContext(profile, {
 })
 
 const results = []
+/** 每項做完就印出：中途卡住時才看得出停在哪裡 */
+function report(line) {
+  results.push(line)
+  console.log(line)
+}
 /** 這個環境做不到的檢查：列出原因，不算通過也不算失敗 */
 export function skip(name, reason) {
-  results.push(`－ ${name}（略過：${reason}）`)
+  report(`－ ${name}（略過：${reason}）`)
 }
 
 export async function check(name, fn) {
   try {
     await fn()
-    results.push(`✔ ${name}`)
+    report(`✔ ${name}`)
   } catch (e) {
-    results.push(`✘ ${name}\n    ${e.message.split('\n').slice(0, 8).join('\n    ')}`)
+    report(`✘ ${name}\n    ${e.message.split('\n').slice(0, 8).join('\n    ')}`)
   }
+}
+
+/**
+ * 縮小畫面，並讓實際視窗維持足夠的高度。要在矮畫面裡用滾輪時使用：
+ * 實際視窗扣掉瀏覽器工具列後比畫面矮時，滾輪落在超出的部分會捲到後面的頁面（macOS 上 setViewportSize 之後就是這樣）
+ */
+export async function resizeView(page, width, height) {
+  await page.setViewportSize({ width, height })
+  const cdp = await ctx.newCDPSession(page)
+  const { windowId } = await cdp.send('Browser.getWindowForTarget')
+  await cdp.send('Browser.setWindowBounds', { windowId, bounds: { height: height + 200 } })
+  await cdp.detach()
 }
 
 export const errors = []
@@ -267,11 +288,12 @@ export async function grantFolder(dir) {
     const data = { items: [], files: [dir], dragOperationsMask: 1 }
     for (const type of ['dragEnter', 'dragOver', 'drop']) await cdp.send('Input.dispatchDragEvent', { type, x: 100, y: 100, data })
     const state = await pg.evaluate(async () => {
-      const handle = await window.mlDropped
+      const handle = await Promise.race([window.mlDropped, new Promise(done => setTimeout(done, 10000))])
+      if (!handle) return '沒有取得資料夾，可能是瀏覽器不允許存取的位置'
       await Markloupe.Roots.add(handle)
       return handle.requestPermission({ mode: 'readwrite' })
     })
-    assert.equal(state, 'granted', '授權資料夾的寫入權限')
+    assert.equal(state, 'granted', `授權資料夾 ${dir}`)
   } finally {
     await pg.close()
   }
@@ -300,7 +322,6 @@ export async function run(tests) {
       assert.deepEqual(left, [], left.join(' | '))
     })
   } finally {
-    console.log(results.join('\n'))
     await ctx.close()
     server.close()
     otherServer.close()

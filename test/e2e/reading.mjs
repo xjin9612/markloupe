@@ -354,8 +354,19 @@ await run(async () => {
         await np.keyboard.press('t')
         await np.keyboard.press(mode)
         assert.equal(await inert(), true, `按 ${mode} 後側邊欄收起`)
-        for (const key of ['Tab', 'Shift+Tab', 'Tab']) await np.keyboard.press(key)
-        assert.equal(await np.evaluate(() => document.activeElement !== document.body && !document.activeElement.closest('.ml-toc')), true, `按 ${mode} 後 Tab 移到看得見的按鈕`)
+        // 側邊欄沒有把 Tab 攔下來。Shift+Tab 會不會把焦點移出頁面各平台不同，只看第一次 Tab 的焦點
+        await np.evaluate(() => {
+          window.mlOnTab = e => e.key === 'Tab' && (window.mlTab = e)
+          addEventListener('keydown', window.mlOnTab)
+        })
+        const tabs = []
+        for (const key of ['Tab', 'Shift+Tab', 'Tab']) {
+          await np.keyboard.press(key)
+          tabs.push(await np.evaluate(() => [window.mlTab.defaultPrevented, document.activeElement.tagName, !!document.activeElement.closest('.ml-toc')]))
+        }
+        await np.evaluate(() => removeEventListener('keydown', window.mlOnTab))
+        assert.deepEqual(tabs.map(([prevented, , inToc]) => prevented || inToc), [false, false, false], `按 ${mode} 後：${JSON.stringify(tabs)}`)
+        assert.notEqual(tabs[0][1], 'BODY', `按 ${mode} 後 Tab 移到看得見的按鈕：${JSON.stringify(tabs)}`)
         await np.evaluate(() => document.activeElement.blur())
         await np.keyboard.press(mode)
       }
@@ -509,8 +520,8 @@ await run(async () => {
     try {
       const xs = () => tp.$$eval('.ml-toolbar .ml-tool', els => els.filter(el => !el.classList.contains('ml-tool-top')).map(el => Math.round(el.getBoundingClientRect().left)))
       // 同一份文件會還原上次的捲動位置（其他檢查可能捲過），先回到頂端
-      await tp.evaluate(() => scrollTo(0, 0))
-      await tp.waitForFunction(() => getComputedStyle(document.querySelector('.ml-tool-top')).visibility === 'hidden')
+      // 還原可能在這之後才完成，所以邊等邊捲
+      await tp.waitForFunction(() => (scrollTo(0, 0), getComputedStyle(document.querySelector('.ml-tool-top')).visibility === 'hidden'))
       const before = await xs()
       await tp.evaluate(() => scrollTo(0, 1200))
       await tp.waitForFunction(() => getComputedStyle(document.querySelector('.ml-tool-top')).visibility === 'visible')
@@ -810,6 +821,7 @@ await run(async () => {
       ])
       assert.equal(await op.textContent('.markdown-body p code'), '[[不是連結]]')
       assert.ok((await op.textContent('.markdown-body')).includes('與 [[跳脫]] 保持原文'))
+      await op.waitForFunction(() => document.querySelector('.markdown-body img').complete)
       assert.deepEqual(await op.$eval('.markdown-body img', img => [img.getAttribute('src'), img.getAttribute('width'), img.naturalWidth]), ['pic.png', '120', 1])
       const callouts = () =>
         op.$$eval('.markdown-body .markdown-alert', els =>

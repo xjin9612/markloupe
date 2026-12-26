@@ -9,11 +9,11 @@
 //   D 工具列換行或溢出
 //   E 內容溢出容器：文字超出不能捲動的容器（提示框、引用、清單…）
 import { createRequire } from 'node:module'
-import { mkdtempSync, readdirSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { localRoot } from './local-root.mjs'
+import { tempDir } from './temp-dir.mjs'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
 const root = localRoot(join(dirname(fileURLToPath(import.meta.url)), '..'))
@@ -82,7 +82,7 @@ function add(kind, detail, where) {
 }
 
 for (const lang of LANGS) {
-  const ctx = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'ml-layout-')), {
+  const ctx = await chromium.launchPersistentContext(tempDir('ml-layout-'), {
     headless: true,
     channel: 'chromium',
     args: [`--disable-extensions-except=${root}`, `--load-extension=${root}`, '--disable-extensions-file-access-check', `--lang=${lang}`],

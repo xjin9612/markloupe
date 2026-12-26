@@ -45,6 +45,8 @@ npx playwright install chromium
 
 Windows 上的 `npm test` 跳過「檔名中的 HTML 不會被執行」。這項要建立檔名含 `<`、`>` 的檔案，Windows 不允許這種檔名。CI 在 Linux 上執行這一項。
 
+Windows 的測試檔案放在使用者資料夾的 `ml-e2e-…`，結束時刪除：Chrome 不讓擴充功能存取 `AppData`，系統的暫存資料夾就在裡面。
+
 ### macOS
 
 ```bash
@@ -116,6 +118,7 @@ scripts/
   layout-audit.mjs       版面檢查（npm run audit:layout）
   mirror.mjs             把擴充功能同步到 Windows 端資料夾（npm run mirror）
   local-root.mjs         repo 在網路路徑上時，改用暫存副本給瀏覽器開啟（測試與截圖共用）
+  temp-dir.mjs           測試與腳本用的暫存資料夾，結束時刪除
   manual-bigfile.mjs     產生手動測試用的大檔（npm run manual:bigfile）
   manual-encoding.mjs    手動測試時把文件存成 Big5 或 UTF-8（npm run manual:encoding）
 docs/
@@ -239,7 +242,7 @@ node test/e2e.mjs table print              # 只跑指定的檔案
 node test/e2e.mjs --jobs=3                 # 同時跑 3 個檔案
 ```
 
-每個檔案各自啟動一個全新設定檔的瀏覽器，彼此不影響。`--jobs` 超過 CPU 負荷時，依賴時間的檢查會失敗；確認結果以依序執行為準。
+每個檔案各自啟動一個全新設定檔的瀏覽器，彼此不影響；單一檔案超過 5 分鐘就中止，並印出已完成的項目。`--jobs` 超過 CPU 負荷時，依賴時間的檢查會失敗；確認結果以依序執行為準。
 
 以 Chromium 載入擴充功能，開啟本機與 http 的測試文件。pull request 時由 CI 在 Linux、macOS、Windows 上執行；push 到 `main` 與發版時只在 Linux 上執行（main 只能經由 PR 合併，合併前要與 main 同步）。截圖輸出到 `SHOT_DIR`，預設為系統暫存目錄。涵蓋：
 
