@@ -103,5 +103,9 @@ textarea { resize: vertical; }
 @media (hover: none) { .recent-item .icon-btn { visibility: visible; } }
 .recent-item .icon-btn[aria-pressed=true] { color: var(--accent); }
 .recent-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.site-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 120px; overflow-y: auto; }
+.site-list li { display: flex; align-items: center; gap: 2px; }
+.site-list span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#site-access-text { min-width: 0; overflow-wrap: anywhere; }
 .link-btn { justify-self: start; padding: 0; border: 0; color: var(--accent); background: none; }
 .link-btn:hover { text-decoration: underline; }
