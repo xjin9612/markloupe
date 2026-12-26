@@ -9,6 +9,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
   const NARROW = 900
   const NEAR_LINE = 40 // 標題頂端在基準線下方這個距離內，視為目前的標題（px）
 
+  const toLf = text => text.replace(/\r\n?/g, '\n')
+
   /** 瀏覽器把純文字顯示成 <body><pre>…</pre></body>（空檔沒有 <pre>），只接管這種頁面 */
   function sourcePre() {
     if (!CONTENT_TYPES.includes(document.contentType)) return null
@@ -1180,8 +1182,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
      * @returns {boolean} 是否相同
      */
     adoptRaw(src) {
-      const lf = text => text.replace(/\r\n?/g, '\n')
-      if (!this.rawError || lf(src) !== lf(this.raw)) return false
+      if (!this.rawError || toLf(src) !== toLf(this.raw)) return false
       this.setSource(src)
       this.restartChanges()
       this.setRawError(null)
@@ -1428,7 +1429,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
             this.setRawError('taskNotUtf8')
             this.rawDigest ??= src.digest // 開頁時讀不到：第一次讀到的當作畫面上的內容
           }
-          if (this.rawError && src.digest === this.rawDigest) this.endStale()
+          const same = this.rawError ? src.digest === this.rawDigest : src.shown !== undefined && toLf(src.shown) === toLf(this.raw)
+          if (same) this.endStale()
           else this.keepStale('refreshNotUtf8', lastStale)
         } else if (src === '' && this.raw !== '') {
           this.keepStale('refreshEmpty', lastStale)

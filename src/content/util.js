@@ -168,10 +168,14 @@ Markloupe.flash = function (btn, text, ms = 1000) {
 }
 
 Markloupe.UNCHANGED = Symbol('unchanged')
-/** fetchSource 讀到的本機檔案不是合法的 UTF-8；digest 相同就是同一份內容 */
+/**
+ * fetchSource 讀到的內容不是合法的 UTF-8，也不是網站標明的編碼。
+ * digest：本機檔案的雜湊，相同就是同一份內容；shown：網頁以瀏覽器開頁時採用的編碼解出的文字
+ */
 Markloupe.NotUtf8 = class {
-  constructor(digest) {
+  constructor(digest, shown) {
     this.digest = digest
+    this.shown = shown
   }
 }
 
@@ -184,6 +188,23 @@ Markloupe.networkFile = location.protocol === 'file:' && (location.host !== '' |
 // 向網站讀取文件的期限：多久沒有收到資料就放棄，以及整份的上限。沒有期限的話，網站一直不回應時自動更新就停住
 Markloupe.WEB_IDLE_MS = 15000
 Markloupe.WEB_TOTAL_MS = 120000
+
+/** 網頁的內容先當成 UTF-8，不合法時採用網站標明的編碼 */
+function decodeWeb(bytes, contentType) {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    // 不是 UTF-8
+  }
+  const charset = /charset\s*=\s*"?([^\s;"]+)/i.exec(contentType)?.[1]
+  try {
+    const decoder = new TextDecoder(charset, { fatal: true })
+    if (decoder.encoding !== 'utf-8') return decoder.decode(bytes)
+  } catch {
+    // 內容不完整，或瀏覽器不認得的編碼名稱
+  }
+  return new Markloupe.NotUtf8(undefined, new TextDecoder(document.characterSet).decode(bytes))
+}
 
 /** 讀取網頁上的文件；失敗或逾時回傳 null */
 async function fetchWeb(url) {
@@ -201,11 +222,10 @@ async function fetchWeb(url) {
       stalled.abort()
       return null
     }
-    const decoder = new TextDecoder()
     const reader = res.body?.getReader()
-    let text = ''
-    for (let part; reader && !(part = await reader.read()).done; wait()) text += decoder.decode(part.value, { stream: true })
-    return text + decoder.decode()
+    const parts = []
+    for (let part; reader && !(part = await reader.read()).done; wait()) parts.push(part.value)
+    return decodeWeb(await new Blob(parts).arrayBuffer(), res.headers.get('content-type'))
   } catch {
     return null
   } finally {
@@ -214,7 +234,7 @@ async function fetchWeb(url) {
 }
 
 /**
- * 讀取目前頁面的原始內容；讀取失敗回傳 null，本機檔案不是合法 UTF-8 時回傳 Markloupe.NotUtf8
+ * 讀取目前頁面的原始內容；讀取失敗回傳 null，解不出文字時回傳 Markloupe.NotUtf8
  * - file://：content script 無法直接讀（CORS），交給 background 讀 bytes 並以 UTF-8 嚴格解碼，
  *   同時修正 Chrome 對無 BOM 檔案猜錯編碼造成的中文亂碼
  * - http(s)：fetch（同源，不需額外權限）
