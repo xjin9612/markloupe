@@ -342,6 +342,12 @@
   "refreshNotUtf8": {
     "message": "這個檔案目前不是 UTF-8 編碼，畫面保留先前的內容"
   },
+  "refreshFailedFile": {
+    "message": "目前讀不到這個檔案，畫面可能不是最新的內容。檔案可能已移動或刪除"
+  },
+  "refreshFailedWeb": {
+    "message": "目前連不上這個網站，畫面可能不是最新的內容"
+  },
   "orphanBefore": {
     "message": "擴充功能已更新，"
   },

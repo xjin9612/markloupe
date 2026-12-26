@@ -57,6 +57,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
   // 網頁上的自動更新每次都向網站請求（自己電腦上的不受下限限制）：間隔的下限，與連續失敗時加倍的上限
   Markloupe.WEB_REFRESH_MS = 5000
   Markloupe.WEB_REFRESH_MAX_MS = 60000
+  const FAIL_COUNT = 3
+  Markloupe.FAIL_NOTICE_MS = 10000
 
   class App {
     /**
@@ -73,7 +75,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.rawDigest = rawDigest
       this.tasksWritten = null // 點過的任務都寫完，或開始重讀檔案（沒寫成）時完成的 Promise：列印要等到那時
       this.taskQueue = [] // 處理勾選時又點了別的任務：依序等候的行號
-      this.webFailures = 0 // 網頁上的自動更新連續失敗的次數
+      this.refreshFailures = 0 // 自動更新連續讀取失敗的次數，見 countFailure
+      this.everRead = false // 自動更新讀到過內容
       this.taskBusy = false // 勾選處理中（含衝突後的重讀）：期間只有它能更換內容，自動更新讀到的不採用
       this.staleToast = null // 「畫面仍是舊內容」這類短暫提示（見 Markloupe.toast），畫面換成新內容時收起
       this.stale = null // 自動更新讀到的內容不能顯示：原因與開始的時間，見 keepStale
@@ -1409,18 +1412,36 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.staleNotice = null
     }
 
+    /**
+     * 連續讀不到檔案或網站：畫面停在舊內容，持續一段時間後提示，讀到就收起。
+     * 部分編輯器存檔時先刪除再建立，網站也可能短暫連不上，所以次數與時間都要達到
+     */
+    countFailure(failed) {
+      if (!failed) {
+        this.refreshFailures = 0
+        this.failNotice?.()
+        this.failNotice = null
+        return
+      }
+      if (!this.refreshFailures++) this.failSince = performance.now()
+      if (this.failNotice || this.refreshFailures < FAIL_COUNT || performance.now() - this.failSince < Markloupe.FAIL_NOTICE_MS) return
+      const close = Markloupe.notice(t(location.protocol === 'file:' ? 'refreshFailedFile' : 'refreshFailedWeb'), [{ label: t('close'), fn: () => close() }])
+      this.failNotice = close // 使用者關閉後留著：同一次中斷不再提示
+    }
+
     refreshDelay() {
       const interval = Math.max(300, this.settings.refreshInterval)
       if (location.protocol === 'file:') return interval
       // 自己電腦上的預覽伺服器照設定的間隔；重新啟動期間連不上，恢復後最多等 WEB_REFRESH_MS
-      if (LOOPBACK.test(location.hostname)) return Math.min(interval * 2 ** this.webFailures, Math.max(Markloupe.WEB_REFRESH_MS, interval))
-      return Math.min(Math.max(Markloupe.WEB_REFRESH_MS, interval) * 2 ** this.webFailures, Markloupe.WEB_REFRESH_MAX_MS)
+      if (LOOPBACK.test(location.hostname)) return Math.min(interval * 2 ** this.refreshFailures, Math.max(Markloupe.WEB_REFRESH_MS, interval))
+      return Math.min(Math.max(Markloupe.WEB_REFRESH_MS, interval) * 2 ** this.refreshFailures, Markloupe.WEB_REFRESH_MAX_MS)
     }
 
     startRefresh() {
       clearTimeout(this.refreshTimer)
       const mode = this.settings.autoRefresh
       if (mode === 'off' || (mode === 'local' && location.protocol !== 'file:') || Markloupe.networkFile) return
+      /** 回傳 true：這一頁不可能讀到，不必再檢查 */
       const check = async () => {
         const lastStale = this.stale
         this.stale = null
@@ -1429,7 +1450,9 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         const full = this.fullRead
         this.fullRead = false
         let src = await Markloupe.fetchSource({ ifChanged: !full })
-        this.webFailures = src === null ? this.webFailures + 1 : 0
+        if (src === null && !this.everRead && (await Markloupe.readBlocked())) return true
+        this.everRead ||= src !== null
+        this.countFailure(src === null)
         const fresh = src !== Markloupe.UNCHANGED
         if (!fresh) src = this.raw
         else if (typeof src === 'string' && src !== this.raw && location.protocol === 'file:') src = await settledSource(src)
@@ -1460,7 +1483,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       const tick = async () => {
         if (!Markloupe.alive()) return this.onOrphaned()
         try {
-          await check()
+          if (await check()) return
         } catch (err) {
           // 這一輪出錯（例如文件內容觸發渲染的例外）：之後照常檢查
           console.error('[Markloupe]', err)
