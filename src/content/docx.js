@@ -280,7 +280,10 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         const n = Number(img.getAttribute('width'))
         const attrW = Number.isFinite(n) && n > 0 ? n : 0
         const w = attrW || got.w
-        if (!add(img, got, w, attrW ? (got.h * attrW) / got.w : got.h)) missed.add(src)
+        if (!add(img, got, w, attrW ? (got.h * attrW) / got.w : got.h)) {
+          missed.add(src)
+          reads.set(src, {}) // 放不進檔案的不留在記憶體
+        }
       }
       for (const svg of root.querySelectorAll('.ml-mermaid .ml-mermaid-view svg')) {
         const got = await Markloupe.mermaidPng(svg).catch(() => null)
@@ -732,8 +735,12 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     }
     if (mime === 'image/svg+xml') return svgImage(bytes)
     const bmp = await createImageBitmap(new Blob([bytes], { type: mime }))
-    if (WORD_IMAGE[mime]) return { ext: WORD_IMAGE[mime], bytes, w: bmp.width, h: bmp.height }
-    return toPng(bmp, bmp.width, bmp.height)
+    try {
+      if (WORD_IMAGE[mime]) return { ext: WORD_IMAGE[mime], bytes, w: bmp.width, h: bmp.height }
+      return await toPng(bmp, bmp.width, bmp.height)
+    } finally {
+      bmp.close()
+    }
   }
 
   const BLOCK_TAGS = new Set([

@@ -10,10 +10,12 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
   const CHANGE_SEEN_MS = 3000 // 改動的區塊進入畫面後保留標記的時間
   const NEAR_LINE = 40 // 標題頂端在基準線下方這個距離內，視為目前的標題（px）
 
-  /** 瀏覽器把純文字顯示成 <body><pre>…</pre></body>，只接管這種頁面 */
+  /** 瀏覽器把純文字顯示成 <body><pre>…</pre></body>（空檔沒有 <pre>），只接管這種頁面 */
   function sourcePre() {
     if (!CONTENT_TYPES.includes(document.contentType)) return null
-    return (document.body && document.querySelector('body > pre')) || null
+    const pre = document.querySelector('body > pre')
+    // 0 個位元組的檔案，Chrome 不建立 <pre>：補上空的，之後寫入內容時才會自動更新
+    return pre || (document.body && !document.body.firstChild ? document.body.appendChild(document.createElement('pre')) : null)
   }
 
   /** 沒有 H1 時以檔名當標題；路徑含不合法的 % 編碼時退回原字串 */
@@ -50,6 +52,10 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
   }
 
   Markloupe.DRAW_WAIT_MS = 15000 // 匯出與列印前等待圖表與公式的上限
+  const LOOPBACK = /^(?:(?:.+\.)?localhost|127(?:\.\d+){3}|\[::1\])$/ // location.hostname 一律是小寫
+  // 網頁上的自動更新每次都向網站請求（自己電腦上的不受下限限制）：間隔的下限，與連續失敗時加倍的上限
+  Markloupe.WEB_REFRESH_MS = 5000
+  Markloupe.WEB_REFRESH_MAX_MS = 60000
 
   class App {
     /**
@@ -65,6 +71,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.rawDigest = rawDigest
       this.tasksWritten = null // 點過的任務都寫完，或開始重讀檔案（沒寫成）時完成的 Promise：列印要等到那時
       this.taskQueue = [] // 處理勾選時又點了別的任務：依序等候的行號
+      this.webFailures = 0 // 網頁上的自動更新連續失敗的次數
       this.taskBusy = false // 勾選處理中（含衝突後的重讀）：期間只有它能更換內容，自動更新讀到的不採用
       this.staleToast = null // 「畫面仍是舊內容」這類短暫提示（見 Markloupe.toast），畫面換成新內容時收起
       this.stale = null // 自動更新讀到的內容不能顯示：原因與開始的時間，見 keepStale
@@ -1399,6 +1406,14 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.staleNotice = null
     }
 
+    refreshDelay() {
+      const interval = Math.max(300, this.settings.refreshInterval)
+      if (location.protocol === 'file:') return interval
+      // 自己電腦上的預覽伺服器照設定的間隔；重新啟動期間連不上，恢復後最多等 WEB_REFRESH_MS
+      if (LOOPBACK.test(location.hostname)) return Math.min(interval * 2 ** this.webFailures, Math.max(Markloupe.WEB_REFRESH_MS, interval))
+      return Math.min(Math.max(Markloupe.WEB_REFRESH_MS, interval) * 2 ** this.webFailures, Markloupe.WEB_REFRESH_MAX_MS)
+    }
+
     startRefresh() {
       clearTimeout(this.refreshTimer)
       const mode = this.settings.autoRefresh
@@ -1411,6 +1426,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         const full = this.fullRead
         this.fullRead = false
         let src = await Markloupe.fetchSource({ ifChanged: !full })
+        this.webFailures = src === null ? this.webFailures + 1 : 0
         const fresh = src !== Markloupe.UNCHANGED
         if (!fresh) src = this.raw
         else if (typeof src === 'string' && src !== this.raw && location.protocol === 'file:') src = await settledSource(src)
@@ -1445,9 +1461,9 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
           // 這一輪出錯（例如文件內容觸發渲染的例外）：之後照常檢查
           console.error('[Markloupe]', err)
         }
-        this.refreshTimer = setTimeout(tick, Math.max(300, this.settings.refreshInterval))
+        this.refreshTimer = setTimeout(tick, this.refreshDelay())
       }
-      this.refreshTimer = setTimeout(tick, this.settings.refreshInterval)
+      this.refreshTimer = setTimeout(tick, this.refreshDelay())
     }
   }
 

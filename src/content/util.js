@@ -181,6 +181,38 @@ Markloupe.NotUtf8 = class {
  */
 Markloupe.networkFile = location.protocol === 'file:' && (location.host !== '' || location.pathname.startsWith('//'))
 
+// 向網站讀取文件的期限：多久沒有收到資料就放棄，以及整份的上限。沒有期限的話，網站一直不回應時自動更新就停住
+Markloupe.WEB_IDLE_MS = 15000
+Markloupe.WEB_TOTAL_MS = 120000
+
+/** 讀取網頁上的文件；失敗或逾時回傳 null */
+async function fetchWeb(url) {
+  const stalled = new AbortController()
+  let timer
+  const wait = () => {
+    clearTimeout(timer)
+    timer = setTimeout(() => stalled.abort(), Markloupe.WEB_IDLE_MS)
+  }
+  wait()
+  try {
+    const signal = AbortSignal.any([stalled.signal, AbortSignal.timeout(Markloupe.WEB_TOTAL_MS)])
+    const res = await fetch(url, { cache: 'no-store', credentials: 'include', signal })
+    if (!res.ok) {
+      stalled.abort()
+      return null
+    }
+    const decoder = new TextDecoder()
+    const reader = res.body?.getReader()
+    let text = ''
+    for (let part; reader && !(part = await reader.read()).done; wait()) text += decoder.decode(part.value, { stream: true })
+    return text + decoder.decode()
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 /**
  * 讀取目前頁面的原始內容；讀取失敗回傳 null，本機檔案不是合法 UTF-8 時回傳 Markloupe.NotUtf8
  * - file://：content script 無法直接讀（CORS），交給 background 讀 bytes 並以 UTF-8 嚴格解碼，
@@ -201,16 +233,29 @@ Markloupe.fetchSource = async function (opts = {}) {
     }
   }
   const url = location.href.split('#')[0]
-  return fetch(url, { cache: 'no-store', credentials: 'include' })
-    .then(r => (r.ok ? r.text() : null))
-    .catch(() => null)
+  return fetchWeb(url)
 }
 
 /** 通知與短暫提示共用的容器：上下排列，視窗太矮時各自縮小並捲動，不會重疊 */
 function messageBox() {
   let box = document.querySelector('.ml-messages')
-  if (!box) document.body.append((box = Markloupe.h('div', { class: 'ml-messages' })))
+  if (!box) {
+    document.body.append((box = Markloupe.h('div', { class: 'ml-messages' })))
+    new ResizeObserver(deferToast).observe(box) // 視窗縮小後可能就放不下
+  }
   return box
+}
+
+/**
+ * 有固定在最前面的通知（取消列印）時，短暫提示要讓出高度：放不下整則就先收起，按鈕才不會被裁掉；
+ * 通知關閉後再顯示，重新計時
+ */
+function deferToast() {
+  const el = document.querySelector('.ml-toast.show')
+  if (!el || !document.querySelector('.ml-notice-first') || el.scrollHeight <= el.clientHeight + 1) return
+  clearTimeout(Markloupe.toast.timer)
+  el.classList.remove('show')
+  Markloupe.toast.deferred = true
 }
 
 /**
@@ -238,6 +283,7 @@ Markloupe.toast = function (text, actions = [], ms = 5000) {
     messageBox().append(el)
   }
   toast.ms = ms
+  toast.deferred = false
   el.textContent = ''
   el.append(Markloupe.h('span', { text }))
   for (const a of actions) {
@@ -254,12 +300,21 @@ Markloupe.toast = function (text, actions = [], ms = 5000) {
       }),
     )
   }
-  el.classList.add('show')
-  clearTimeout(toast.timer)
-  toast.timer = setTimeout(() => el.classList.remove('show'), ms)
+  toast.show = () => {
+    toast.deferred = false
+    el.classList.add('show')
+    clearTimeout(toast.timer)
+    toast.timer = setTimeout(() => el.classList.remove('show'), toast.ms)
+  }
+  toast.show()
+  deferToast()
   const id = (toast.current = {})
   return {
-    close: () => void (toast.current === id && el.classList.remove('show')),
+    close() {
+      if (toast.current !== id) return
+      toast.deferred = false
+      el.classList.remove('show')
+    },
     dropActions() {
       if (toast.current !== id || el.matches(':hover') || el.contains(document.activeElement)) return
       for (const button of el.querySelectorAll('button')) button.remove()
@@ -280,12 +335,16 @@ Markloupe.notice = function (text, actions, { first = false } = {}) {
     box = Markloupe.h('div', { class: 'ml-notices', attrs: { role: 'status' } })
     messageBox().prepend(box)
   }
-  const close = () => el.remove()
+  const close = () => {
+    el.remove()
+    if (first && Markloupe.toast.deferred) Markloupe.toast.show()
+  }
   const buttons = actions.map(a => Markloupe.h('button', { class: 'ml-toast-btn', type: 'button', text: a.label, on: { click: () => a.fn(close) } }))
-  const el = Markloupe.h('div', { class: 'ml-notice' }, [Markloupe.h('span', { text }), ...buttons])
+  const el = Markloupe.h('div', { class: first ? 'ml-notice ml-notice-first' : 'ml-notice' }, [Markloupe.h('span', { text }), ...buttons])
   if (first) {
     box.prepend(el)
     box.scrollTop = 0
+    deferToast()
   } else {
     box.append(el)
   }

@@ -36,7 +36,7 @@ writeFileSync(join(imgDir, 'pic.png'), PNG)
 writeFileSync(join(imgDir, 'fake.png'), '這不是圖片')
 
 // Chrome 拒絕連到部分 port（ERR_UNSAFE_PORT，最大的是 10080），系統隨機配的可能落在其中：自行挑選較大的
-async function listen(server) {
+export async function listen(server) {
   let failed
   for (let i = 0; i < 20; i++) {
     server.listen(20000 + Math.floor(Math.random() * 40000))

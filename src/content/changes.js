@@ -82,11 +82,21 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
   const stripEol = line => line.replace(/\r?\n$|\r$/, '')
 
-  /** 比對兩版原文（不計換行字元）；改動超過一半時視為整份換掉，回傳 null */
+  let recent = null
+  /** 兩版原文的各行（不計換行字元）與行號對照。一次自動更新裡，標出改動與換算閱讀位置比對的是同一對：結果留到這次更新結束 */
+  function diffRaw(oldRaw, newRaw) {
+    if (recent?.oldRaw !== oldRaw || recent.newRaw !== newRaw) {
+      const a = Markloupe.splitLines(oldRaw).map(stripEol)
+      const b = Markloupe.splitLines(newRaw).map(stripEol)
+      recent = { oldRaw, newRaw, a, b, map: Markloupe.diffLines(a, b) }
+      queueMicrotask(() => (recent = null))
+    }
+    return recent
+  }
+
+  /** 比對兩版原文；改動超過一半時視為整份換掉，回傳 null */
   function compare(oldRaw, newRaw) {
-    const a = Markloupe.splitLines(oldRaw).map(stripEol)
-    const b = Markloupe.splitLines(newRaw).map(stripEol)
-    const map = Markloupe.diffLines(a, b)
+    const { a, b, map } = diffRaw(oldRaw, newRaw)
     if (!map) return null
     const kept = new Uint8Array(b.length)
     let same = 0
@@ -106,11 +116,9 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
    * @param {string} newRaw
    */
   Markloupe.mapLine = function (oldRaw, newRaw, line) {
-    const a = Markloupe.splitLines(oldRaw).map(stripEol)
-    const b = Markloupe.splitLines(newRaw).map(stripEol)
+    const { a, b, map } = diffRaw(oldRaw, newRaw)
     const i = Math.min(Math.floor(line), a.length - 1)
     const frac = line - i
-    const map = Markloupe.diffLines(a, b)
     if (!map) return mapByText(a, b, i) + frac
     if (map[i] >= 0) return map[i] + frac
     let prev = i
