@@ -1074,8 +1074,17 @@
   "optWebAccess": {
     "message": "Also open .md files on websites"
   },
+  "optSiteAccess": {
+    "message": "Open .md files on $1"
+  },
+  "siteRemove": {
+    "message": "Remove access to $1"
+  },
   "optWebAccessNote": {
-    "message": "Chrome will ask to read and change your data on all websites. Markloupe still runs only on addresses that end in .md, .markdown, .mkd or .mdx. Reload tabs that are already open."
+    "message": "Chrome will ask to read and change your data on all websites. Markloupe still runs only on addresses that end in .md, .markdown, .mkd or .mdx. Reload tabs that are already open. To allow a single site instead, open a .md file on it and click the Markloupe icon."
+  },
+  "optWebAccessHint": {
+    "message": "Chrome asks before it gives access. Markloupe runs only on addresses that end in .md, .markdown, .mkd or .mdx."
   },
   "optSync": {
     "message": "Sync settings to my other computers"

@@ -618,7 +618,21 @@
   })
   showTemplate()
 
-  Markloupe.bindWebAccess($('#web-access'))
+  /* ---------- 網站授權 ---------- */
+  // 從工具列開啟時，activeTab 讓 popup 讀得到目前分頁的網址；設定頁開在分頁裡時沒有對應的網頁
+  async function markdownTab() {
+    if (await chrome.tabs.getCurrent()) return null
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
+    if (!Markloupe.siteOrigin(tab?.url) || !Markloupe.isMarkdownUrl(tab.url)) return null
+    // 網址是 .md、內容是網頁的（例如 GitHub 的檔案頁）授權了也不會套用
+    const type = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => document.contentType }).then(r => r[0].result, () => null)
+    return type === 'text/html' ? null : tab
+  }
+  markdownTab().catch(() => null).then(tab => {
+    chrome.storage.session.remove(Markloupe.GRANT_RELOAD_KEY) // 上次沒有回答權限對話框時留下的
+    Markloupe.bindWebAccess($('#web-access'), tab)
+    Markloupe.bindSites({ row: $('#site-access-row'), box: $('#site-access'), text: $('#site-access-text'), list: $('#sites') }, tab)
+  })
 
   // 本機檔案存取權限提示
   chrome.extension.isAllowedFileSchemeAccess(allowed => {

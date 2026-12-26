@@ -22,6 +22,14 @@
     <button type="button" id="open-details" data-i18n="openSettings"></button>
   </p>
 
+  <!-- 網頁上的 .md：目前的分頁是這種網頁時，可以只授權那個網站 -->
+  <section id="web">
+    <label class="check" id="site-access-row" hidden><input type="checkbox" id="site-access"> <span id="site-access-text"></span></label>
+    <label class="check"><input type="checkbox" id="web-access"> <span data-i18n="optWebAccess"></span></label>
+    <p class="hint" data-i18n="optWebAccessHint"></p>
+    <ul id="sites" class="site-list" hidden></ul>
+  </section>
+
   <!-- 釘選與最近開過的文件：點了在新分頁開啟 -->
   <section id="recent">
     <h2 data-i18n="secRecent"></h2>
@@ -150,8 +158,6 @@
   </section>
 
   <section>
-    <label class="check"><input type="checkbox" id="web-access"> <span data-i18n="optWebAccess"></span></label>
-    <p class="hint" data-i18n="optWebAccessNote"></p>
     <label class="check"><input type="checkbox" name="syncEnabled"> <span data-i18n="optSync"></span></label>
     <p class="hint" data-i18n="optSyncNote"></p>
     <div class="settings-file">

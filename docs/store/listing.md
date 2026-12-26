@@ -76,7 +76,7 @@ PRIVATE AND AUDITABLE
 
 GOOD TO KNOW
 • For local files, turn on "Allow access to file URLs" on the extension's Details page. A welcome page walks you through it after installing.
-• To read .md files on websites, turn on "Also open .md files on websites" in the popup. The browser then asks for access to all websites, because its permission prompt ignores the part of the address after the site name. Markloupe only runs on addresses that end in .md, .markdown, .mkd or .mdx.
+• To read .md files on websites, open the Markloupe popup on the file and allow just that site, or turn on "Also open .md files on websites" for all of them. For all sites, the browser asks for access to all websites, because its permission prompt ignores the part of the address after the site name. Markloupe only runs on addresses that end in .md, .markdown, .mkd or .mdx.
 
 Source code, changelog and issues: https://github.com/xjin9612/markloupe
 ```
@@ -130,7 +130,7 @@ Markdown 支援
 
 使用須知
 • 要開啟本機檔案，請在擴充功能的「詳細資料」頁面開啟「允許存取檔案網址」。安裝後的歡迎頁會帶你完成設定。
-• 要閱讀網頁上的 .md，請在設定中開啟「也在網頁上的 .md 檔案啟用」。瀏覽器會詢問是否允許存取所有網站，因為它的權限提示忽略網址中網站名稱之後的部分。Markloupe 只在網址以 .md、.markdown、.mkd 或 .mdx 結尾時執行。
+• 要閱讀網頁上的 .md，請在那個檔案上開啟設定面板，只授權那個網站；或開啟「也在網頁上的 .md 檔案啟用」，一次授權所有網站。授權所有網站時，瀏覽器會詢問是否允許存取所有網站，因為它的權限提示忽略網址中網站名稱之後的部分。Markloupe 只在網址以 .md、.markdown、.mkd 或 .mdx 結尾時執行。
 
 原始碼、更新紀錄與問題回報：https://github.com/xjin9612/markloupe
 ```
@@ -229,16 +229,22 @@ Display Markdown files (.md, .markdown, .mkd, .mdx) opened in the browser as for
 **storage**
 
 ```text
-Saves, in chrome.storage.local: the user's reading settings (theme, font size, text width, language, editor and similar options); the reading position of recently opened Markdown files; the address and title of recently opened and pinned documents, listed in the sidebar and popup; the styles of a Word template the user chose for export; and a random device ID used only by settings sync. chrome.storage.session keeps the state of each tab's folder tree until the tab is closed. If the user keeps settings sync on, the settings and the device ID are also saved to chrome.storage.sync, which the browser syncs through the user's own account; reading positions, recent documents, the Word template and folder access are never synced. Markloupe never transmits any data itself.
+Saves, in chrome.storage.local: the user's reading settings (theme, font size, text width, language, editor and similar options); the reading position of recently opened Markdown files; the address and title of recently opened and pinned documents, listed in the sidebar and popup; the styles of a Word template the user chose for export; and a random device ID used only by settings sync. chrome.storage.session keeps the state of each tab's folder tree until the tab is closed, and, while Chrome asks whether to allow a website, the site and the tab ID so the tab can be reloaded afterwards. If the user keeps settings sync on, the settings and the device ID are also saved to chrome.storage.sync, which the browser syncs through the user's own account; reading positions, recent documents, the Word template and folder access are never synced. Markloupe never transmits any data itself.
 ```
 
 **scripting**
 
 ```text
-Registers Markloupe's own packaged content scripts for Markdown URLs on websites (paths ending in .md, .markdown, .mkd, .mdx), only after the user turns on "Also open .md files on websites" and grants the optional host permission. The scripts are the same files the manifest already runs on local Markdown files; no code is fetched or generated. They are unregistered when the permission is removed.
+Registers Markloupe's own packaged content scripts for Markdown URLs on websites (paths ending in .md, .markdown, .mkd, .mdx), only after the user allows the current site or turns on "Also open .md files on websites", and grants the optional host permission. The scripts are the same files the manifest already runs on local Markdown files; no code is fetched or generated. They are unregistered when the permission is removed.
 ```
 
-Chrome 後台只列出 `storage` 與 `scripting` 兩格。網站權限是選用權限，後台不要求說明。
+**activeTab**
+
+```text
+When the user opens the Markloupe popup on a Markdown file on a website, the popup reads that tab's address and content type, so it can offer to turn Markloupe on for that site only instead of all websites, and reload the tab once the user has granted access. The address is not transmitted. Only the site's match pattern and the tab ID are kept in chrome.storage.session until the user answers Chrome's prompt.
+```
+
+Chrome 後台只列出 `storage`、`scripting` 與 `activeTab` 三格。網站權限是選用權限，後台不要求說明。
 
 **主機權限（content_scripts 的 `file:///*.md` 等網址，與 optional_host_permissions 的 `*://*/*`）**：Chrome 後台沒有這一格；Edge 或日後的審查要求說明時使用。
 

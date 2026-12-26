@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-import { check, chromium, ctx, errors, exportFrom, extDir, extId, gotoPopup, localMd, localUrl, openDoc, page, pageUntil, root, run, setMacLanguage, shotDir, sw, temp, until, work } from './harness.mjs'
+import { check, chromium, ctx, errors, exportFrom, extDir, extId, gotoPopup, localMd, localUrl, openDoc, page, pageUntil, port, root, run, setMacLanguage, shotDir, sw, temp, until, work } from './harness.mjs'
 
 await run(async () => {
   await check('用編輯器開啟：預設不顯示；選 VS Code 後跳到目前章節的行號；自訂網址不能用網頁協定', async () => {
@@ -91,6 +91,86 @@ await run(async () => {
       await pp.close().catch(() => {})
       await rp.close()
       await sw.evaluate(() => Markloupe.saveSettings({ textWidth: 1200 }))
+    }
+  })
+  await check('popup：可以只授權目前的網站，列出並移除已授權的網站；授權所有網站時都不顯示', async () => {
+    // Chrome 的權限對話框無法自動化：以假的權限狀態檢查 popup 的行為
+    const open = async (url, contentType, origins) => {
+      const pp = await ctx.newPage()
+      await pp.addInitScript(
+        ({ url, contentType, origins }) => {
+          const state = (window.mlOrigins = new Set(origins))
+          const covers = o => state.has('*://*/*') || state.has(o)
+          const listeners = []
+          const event = { addListener: fn => listeners.push(fn) }
+          Object.defineProperties(chrome.permissions, { onAdded: { value: event }, onRemoved: { value: event } })
+          Object.assign(chrome.permissions, {
+            getAll: async () => ({ permissions: [], origins: ['file:///*', ...state] }),
+            contains: async p => p.origins.every(covers),
+            request: async p => (p.origins.forEach(o => state.add(o)), listeners.forEach(fn => fn(p)), true),
+            remove: async p => (p.origins.forEach(o => state.delete(o)), listeners.forEach(fn => fn(p)), true),
+          })
+          chrome.tabs.getCurrent = async () => undefined
+          chrome.tabs.query = async () => [{ id: 1, url }]
+          chrome.scripting.executeScript = async () => [{ result: contentType }]
+        },
+        { url, contentType, origins },
+      )
+      await gotoPopup(pp)
+      await pp.waitForFunction(() => document.querySelector('#web-access').checked === window.mlOrigins.has('*://*/*'))
+      await pp.waitForTimeout(200)
+      return pp
+    }
+    const view = pp =>
+      pp.evaluate(() => ({
+        row: document.querySelector('#site-access-row').hidden ? null : [document.querySelector('#site-access-text').textContent, document.querySelector('#site-access').checked],
+        sites: [...document.querySelectorAll('#sites:not([hidden]) li span')].map(el => el.textContent),
+        origins: [...window.mlOrigins],
+      }))
+    const site = 'https://docs.example.com/*'
+    let pp = await open('https://docs.example.com:8443/a/b.md?x=1', 'text/plain', ['https://other.test/*'])
+    try {
+      assert.deepEqual(await view(pp), { row: ['在 docs.example.com 啟用', false], sites: ['other.test'], origins: ['https://other.test/*'] })
+      await pp.check('#site-access')
+      await pp.waitForFunction(() => document.querySelector('#site-access').checked && window.mlOrigins.size === 2)
+      assert.deepEqual((await sw.evaluate(async () => (await chrome.storage.session.get(Markloupe.GRANT_RELOAD_KEY))[Markloupe.GRANT_RELOAD_KEY])), { tabId: 1, origins: [site] })
+      await pp.click('#sites button[aria-label="移除 other.test 的權限"]')
+      await pp.waitForFunction(() => document.querySelector('#sites').hidden)
+      assert.deepEqual((await view(pp)).origins, [site])
+      await pp.check('#web-access')
+      await pp.waitForFunction(() => document.querySelector('#site-access-row').hidden)
+      await pp.uncheck('#web-access')
+      await pp.waitForFunction(() => !document.querySelector('#site-access-row').hidden)
+      await pp.uncheck('#site-access')
+      await pp.waitForFunction(() => !window.mlOrigins.size)
+    } finally {
+      await pp.close()
+    }
+    // 授權了也不會套用的分頁：不提供
+    for (const [url, type] of [['https://example.com/README.md', 'text/html'], ['https://example.com/index.html', 'text/html'], ['file:///d/a.md', 'text/plain'], ['chrome://extensions/', 'text/html']]) {
+      pp = await open(url, type, ['https://other.test/*'])
+      assert.deepEqual(await view(pp), { row: null, sites: ['other.test'], origins: ['https://other.test/*'] }, url)
+      await pp.close()
+    }
+  })
+  await check('授權目前的網站後重新整理那個分頁；別的網站的授權不影響', async () => {
+    const rp = await openDoc(`http://127.0.0.1:${port}/docs/granted.md`) // 測試的擴充功能查得到網頁分頁的網址
+    try {
+      await rp.evaluate(() => (window.mlBeforeReload = true))
+      const kept = await sw.evaluate(async url => {
+        const [{ id }] = await chrome.tabs.query({ url })
+        const key = Markloupe.GRANT_RELOAD_KEY
+        await chrome.storage.session.set({ [key]: { tabId: id, origins: ['https://a.test/*'] } })
+        await reloadGranted(['https://b.test/*'])
+        return !!(await chrome.storage.session.get(key))[key]
+      }, rp.url())
+      assert.ok(kept)
+      assert.equal(await rp.evaluate(() => window.mlBeforeReload), true)
+      await Promise.all([rp.waitForEvent('load'), sw.evaluate(() => reloadGranted(['https://a.test/*']))])
+      assert.equal(await rp.evaluate(() => window.mlBeforeReload), undefined)
+      assert.deepEqual(await sw.evaluate(() => chrome.storage.session.get(Markloupe.GRANT_RELOAD_KEY)), {})
+    } finally {
+      await rp.close()
     }
   })
   await check('popup：自訂寬度超出範圍時，欄位改為實際儲存的值', async () => {

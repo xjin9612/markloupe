@@ -1074,8 +1074,17 @@
   "optWebAccess": {
     "message": "也在网页上的 .md 文件启用"
   },
+  "optSiteAccess": {
+    "message": "在 $1 启用"
+  },
+  "siteRemove": {
+    "message": "移除 $1 的权限"
+  },
   "optWebAccessNote": {
-    "message": "Chrome 会询问是否允许读取和更改所有网站上的数据。Markloupe 仍只在网址以 .md、.markdown、.mkd 或 .mdx 结尾时运行。已打开的标签页需要刷新。"
+    "message": "Chrome 会询问是否允许读取和更改所有网站上的数据。Markloupe 仍只在网址以 .md、.markdown、.mkd 或 .mdx 结尾时运行。已打开的标签页需要刷新。只想授权单个网站时，打开那个网站的 .md 后点击 Markloupe 图标。"
+  },
+  "optWebAccessHint": {
+    "message": "授权前 Chrome 会先询问。Markloupe 只在网址以 .md、.markdown、.mkd 或 .mdx 结尾时运行。"
   },
   "optSync": {
     "message": "同步设置到我的其他电脑"

@@ -1074,8 +1074,17 @@
   "optWebAccess": {
     "message": "也在網頁上的 .md 檔案啟用"
   },
+  "optSiteAccess": {
+    "message": "在 $1 啟用"
+  },
+  "siteRemove": {
+    "message": "移除 $1 的權限"
+  },
   "optWebAccessNote": {
-    "message": "Chrome 會詢問是否允許讀取及變更所有網站上的資料。Markloupe 仍只在網址以 .md、.markdown、.mkd 或 .mdx 結尾時執行。已開啟的分頁要重新整理。"
+    "message": "Chrome 會詢問是否允許讀取及變更所有網站上的資料。Markloupe 仍只在網址以 .md、.markdown、.mkd 或 .mdx 結尾時執行。已開啟的分頁要重新整理。只想授權單一網站時，開啟那個網站的 .md 後點 Markloupe 圖示。"
+  },
+  "optWebAccessHint": {
+    "message": "授權前 Chrome 會先詢問。Markloupe 只在網址以 .md、.markdown、.mkd 或 .mdx 結尾時執行。"
   },
   "optSync": {
     "message": "同步設定到我的其他電腦"
