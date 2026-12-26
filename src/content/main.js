@@ -7,7 +7,6 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
   const CONTENT_TYPES = ['text/plain', 'text/markdown', 'text/x-markdown']
   const VIEW_KEY = 'markloupe:view' // 分頁狀態，存在 sessionStorage
   const NARROW = 900
-  const CHANGE_SEEN_MS = 3000 // 改動的區塊進入畫面後保留標記的時間
   const NEAR_LINE = 40 // 標題頂端在基準線下方這個距離內，視為目前的標題（px）
 
   /** 瀏覽器把純文字顯示成 <body><pre>…</pre></body>（空檔沒有 <pre>），只接管這種頁面 */
@@ -83,8 +82,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.refreshTimer = null
       this.changeState = { base: raw, seen: Markloupe.noChanges() } // 見 Markloupe.trackChanges
       this.changeMarks = new Map() // 標出改動的元素 → 它代表的改動（目前原文的行號）
-      this.changeSeen = null
-      this.changeVisible = new Set() // 在畫面中、還沒開始計時的改動標記
+      this.changeWatch = new Markloupe.ChangeWatch({ top: () => this.viewTop(), onSeen: els => this.changesSeen(els) })
       this.held = null // 圖表與公式畫完前要維持的閱讀位置，見 holdPosition
       this.drawn = Promise.resolve() // 這次渲染的圖表與公式都畫完
       this.paused = null // 列印等待期間不更新文件：恢復時完成的 Promise，見 pauseUpdates
@@ -173,7 +171,6 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         this.unmarkTables = Markloupe.markPrintTables(this.article)
         this.holdLight('dialog')
       })
-      for (const type of ['focus', 'pointermove', 'wheel', 'keydown']) addEventListener(type, () => this.armChanges(true), { passive: true })
       addEventListener('afterprint', () => this.dialogClosed())
 
       // 只有外觀設定即時同步；其餘設定是新分頁的預設值
@@ -495,43 +492,26 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
     /* ---------- 標出改動 ---------- */
     showChanges(old, src) {
-      this.changeSeen?.disconnect()
       const changes = this.settings.refreshHighlight ? Markloupe.trackChanges(this.changeState, old, src) : Markloupe.noChanges()
       const marks = Markloupe.markChanges(this.article, changes, this.lines())
+      Markloupe.carryTimes(old, src, this.changeMarks, marks)
       this.changeMarks = marks
       if (!marks.size) this.restartChanges()
-      this.changeVisible = new Set()
-      this.changeSeen = new IntersectionObserver(entries => {
-        for (const e of entries) this.changeVisible[e.isIntersecting ? 'add' : 'delete'](e.target)
-        this.armChanges()
-      })
-      for (const el of marks.keys()) this.changeSeen.observe(el)
+      this.changeWatch.watch(marks)
       this.syncChangeCount()
     }
 
-    /**
-     * 畫面中的標記開始計時，CHANGE_SEEN_MS 後移除，視為已看過。
-     * 只在使用者看著這頁時計時（視窗有焦點，或剛在頁面上移動滑鼠、捲動、按鍵）：
-     * 在編輯器存檔時焦點還在編輯器，標記要留到回到閱讀頁
-     */
-    armChanges(active = document.hasFocus()) {
-      if (!active || !this.changeVisible.size) return
-      for (const el of this.changeVisible) {
-        this.changeSeen.unobserve(el)
-        setTimeout(() => this.fadeChange(el), CHANGE_SEEN_MS)
+    /** 看過的改動：移除標記，之後的更新不再標示 */
+    changesSeen(els) {
+      for (const el of els) {
+        const m = this.changeMarks.get(el)
+        this.changeMarks.delete(el)
+        for (const l of m.lines) this.changeState.seen.lines.add(l)
+        for (const d of m.dels) this.changeState.seen.dels.add(d)
+        el.classList.remove(...Markloupe.CHANGE_CLASSES)
+        if (!el.classList.length) el.removeAttribute('class')
       }
-      this.changeVisible.clear()
-    }
-
-    fadeChange(el) {
-      const m = this.changeMarks.get(el)
-      if (!m) return
-      this.changeMarks.delete(el)
-      for (const l of m.lines) this.changeState.seen.lines.add(l)
-      for (const d of m.dels) this.changeState.seen.dels.add(d)
       if (!this.changeMarks.size) this.restartChanges()
-      el.classList.remove(...Markloupe.CHANGE_CLASSES)
-      if (!el.classList.length) el.removeAttribute('class')
       this.syncChangeCount()
     }
 
@@ -572,6 +552,11 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       const target = els[i]
       Markloupe.revealElement(this.article, target)
       target.scrollIntoView({ block: 'center', behavior: 'instant' })
+      const r = target.getBoundingClientRect()
+      if (r.height > innerHeight / 2 && !Markloupe.markInView(this.viewTop())(target)) {
+        // 區塊很高，刪除線在畫面外：改捲到刪除線
+        scrollBy({ top: (target.classList.contains('ml-changed-del') ? r.top : r.bottom) - innerHeight / 2, behavior: 'instant' })
+      }
       this.lastChange = { el: target, scroll: scrollY }
       // 短暫加框，同一畫面有好幾處時看得出跳到哪一處
       for (const el of this.article.querySelectorAll('.ml-changed-current')) el.classList.remove('ml-changed-current')
