@@ -217,7 +217,9 @@ async function fetchWeb(url) {
   wait()
   try {
     const signal = AbortSignal.any([stalled.signal, AbortSignal.timeout(Markloupe.WEB_TOTAL_MS)])
-    const res = await fetch(url, { cache: 'no-store', credentials: 'include', signal })
+    // CSP 含 sandbox 的頁面（例如 raw.githubusercontent.com）沒有自己的來源，請求算跨站：帶 cookie 就讀不到
+    const credentials = self.origin === 'null' ? 'omit' : 'include'
+    const res = await fetch(url, { cache: 'no-store', credentials, signal })
     if (!res.ok) {
       stalled.abort()
       return null
