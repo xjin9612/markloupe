@@ -301,7 +301,7 @@
     "message": "文件已在其他地方修改，已重新加载，请再点一次"
   },
   "taskConflictKept": {
-    "message": "文件已在其他地方修改，没有写入。页面仍是修改前的内容"
+    "message": "文件已在其他地方修改，这次勾选未能保留。页面仍是修改前的内容"
   },
   "reloadPage": {
     "message": "重新加载"
@@ -330,11 +330,23 @@
   "taskNotUtf8": {
     "message": "此文件不是 UTF-8 编码，无法写回"
   },
+  "taskUnreadable": {
+    "message": "暂时读不到这个文件，无法写回，请稍后再试"
+  },
+  "taskReread": {
+    "message": "已重新读取文件，请确认后再点一次"
+  },
   "taskError": {
     "message": "写回失败：$1"
   },
   "unknownError": {
     "message": "未知错误"
+  },
+  "refreshEmpty": {
+    "message": "这个文件当前是空的，页面保留之前的内容"
+  },
+  "refreshNotUtf8": {
+    "message": "这个文件当前不是 UTF-8 编码，页面保留之前的内容"
   },
   "orphanBefore": {
     "message": "扩展程序已更新，"

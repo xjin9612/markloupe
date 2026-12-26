@@ -94,9 +94,10 @@ const LAST_READ_LIMIT = 20
 // 快取以分頁區分：同一個檔案開在兩個分頁時，各自都要拿到變更
 const readKey = (sender, url) => `${sender.tab?.id}:${sender.frameId}:${url}`
 
-function rememberRead(key, bytes) {
+/** @param {Promise<string>|null} [notUtf8] bytes 不是合法的 UTF-8 時，它的 SHA-256。傳 Promise：不等雜湊算完就記下，快取才依讀取完成的順序更新 */
+function rememberRead(key, bytes, notUtf8 = null) {
   lastRead.delete(key)
-  lastRead.set(key, bytes)
+  lastRead.set(key, { bytes, notUtf8 })
   if (lastRead.size > LAST_READ_LIMIT) lastRead.delete(lastRead.keys().next().value)
 }
 
@@ -105,6 +106,8 @@ function sameBytes(a, b) {
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
   return true
 }
+/** 開頭是不是 UTF-8 的 BOM */
+const hasBom = bytes => bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf
 
 /*
  * 檔案分頁的狀態與清單快取：依分頁存在 storage.session（只有擴充功能讀得到，關閉瀏覽器即清除）。
@@ -171,16 +174,26 @@ const HANDLERS = {
     } catch {
       return { text: null }
     }
-    // 自動更新：內容與上次相同就不回傳，省下大檔的傳輸與頁面端比對
-    const same = sameBytes(lastRead.get(cacheKey), bytes)
-    rememberRead(cacheKey, bytes)
-    if (msg.ifChanged && same) return { unchanged: true }
-    try {
-      return { text: new TextDecoder('utf-8', { fatal: true }).decode(bytes) }
-    } catch {
-      // 不是合法 UTF-8：交給瀏覽器原本的解碼結果
-      return { text: null }
+    // 自動更新：文字與上次相同就不回傳，省下大檔的傳輸與頁面端比對。
+    // 頁面拿不到文字的內容照常回覆。解碼後是空字串的（空檔，或只有 BOM）：頁面要知道檔案還是空的。
+    // 不是 UTF-8 的：附上雜湊，頁面才分得出是不是畫面上的那一份；與上次相同時沿用那次的雜湊，不重新解碼
+    const last = lastRead.get(cacheKey)
+    const same = sameBytes(last?.bytes, bytes)
+    const blank = !bytes.length || (bytes.length === 3 && hasBom(bytes))
+    const unchanged = msg.ifChanged && same && !blank
+    let notUtf8 = same ? last.notUtf8 : null
+    let text = null
+    if (!notUtf8 && !unchanged) {
+      try {
+        text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+      } catch {
+        notUtf8 = Markloupe.sha256Bytes(bytes)
+      }
     }
+    rememberRead(cacheKey, bytes, notUtf8)
+    // 不是 UTF-8：頁面沿用瀏覽器原本的解碼結果
+    if (notUtf8) return { text: null, notUtf8: await notUtf8 }
+    return unchanged ? { unchanged: true } : { text }
   },
 
   /** 開啟授權頁；完成後可切回原分頁 */
@@ -631,7 +644,6 @@ async function writeTask(msg, sender) {
   // 內容與修改時間都相同的副本：無法確定是哪一個檔案，不寫入
   if (same.length > 1) return { status: 'ambiguous' }
   const [found, { file: before, bytes }] = same[0]
-  const hasBom = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf
   let text
   try {
     text = new TextDecoder('utf-8', { fatal: true }).decode(bytes) // 預設會去掉 BOM，與頁面讀到的一致
@@ -650,7 +662,7 @@ async function writeTask(msg, sender) {
 
   lines[msg.line] = m[1] + msg.to + m[3] + line.slice(m[0].length)
   const updated = lines.join('')
-  const written = new TextEncoder().encode((hasBom ? '\uFEFF' : '') + updated)
+  const written = new TextEncoder().encode((hasBom(bytes) ? '\uFEFF' : '') + updated)
   // 讀檔之後又被改過（例如編輯器剛存檔）：不以舊內容覆寫
   const unchanged = async () => {
     const now = await found.file.getFile()

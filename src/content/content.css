@@ -1014,52 +1014,64 @@ html.markloupe .markdown-body input.ml-task-box[data-ml-readonly] { cursor: not-
 html.markloupe .markdown-body input.ml-task-box.ml-busy { opacity: .4; cursor: progress; }
 
 /* ---------- 提示 ---------- */
-html.markloupe .ml-toast {
+/* 上方是通知（util.js 的 notice），底部是短暫提示（toast）。容器蓋在文件上，只有訊息本身接收滑鼠操作 */
+html.markloupe .ml-messages {
   position: fixed;
-  left: 50%;
-  bottom: 24px;
+  inset: 48px 0 24px;
   z-index: 60;
   display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+html.markloupe .ml-toast {
+  position: absolute; /* 隱藏時不佔通知的空間；位置與顯示時相同 */
+  inset: auto 0 0;
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
+  box-sizing: border-box;
+  width: fit-content;
   max-width: min(90vw, 640px);
+  max-height: 50%;
+  margin: auto auto 0;
   padding: 10px 14px;
+  overflow-y: auto;
   border-radius: 8px;
   background: var(--fg);
   color: var(--bg);
   font: 13px/1.4 var(--ml-font);
   box-shadow: var(--shadow);
-  transform: translate(-50%, 20px);
+  transform: translateY(20px);
   opacity: 0;
   visibility: hidden; /* 隱藏時裡面的按鈕不會被 Tab 鍵移到 */
-  pointer-events: none;
   transition: opacity var(--ml-dur) var(--ml-ease), transform var(--ml-dur) var(--ml-ease), visibility 0s var(--ml-dur);
 }
 html.markloupe .ml-toast.show {
+  position: static;
   opacity: 1;
   visibility: visible;
-  transform: translate(-50%, 0);
+  transform: none;
   pointer-events: auto;
   transition: opacity var(--ml-dur) var(--ml-ease), transform var(--ml-dur) var(--ml-ease);
 }
 /* 長路徑可在任意字元換行；放不下時按鈕排到下一列 */
-html.markloupe .ml-toast { flex-wrap: wrap; box-sizing: border-box; }
 html.markloupe :is(.ml-toast, .ml-notice) > span { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
-/* 需要處理或等待的通知（util.js 的 notice）：在工具列下方逐則排列，與底部的短暫提示分開；視窗放不下時捲動 */
 html.markloupe .ml-notices {
-  position: fixed;
-  inset: 48px 0 auto;
-  z-index: 60;
   display: flex;
+  flex: 0 1 auto;
   flex-direction: column;
   align-items: center;
   gap: 8px;
   box-sizing: border-box;
   width: fit-content;
-  max-width: 656px;
-  max-height: calc(100% - 48px);
+  max-width: min(100%, 656px);
+  min-height: 0;
   margin-inline: auto;
   overflow-y: auto;
+  pointer-events: auto;
 }
 html.markloupe .ml-notices:not(:empty) { padding: 0 8px 16px; } /* 捲動的容器會裁掉陰影 */
 html.markloupe .ml-notice {
@@ -1088,7 +1100,7 @@ html.markloupe .ml-toast-btn {
   cursor: pointer;
   white-space: nowrap;
 }
-@media print { html.markloupe :is(.ml-toast, .ml-notices) { display: none !important; } }
+@media print { html.markloupe .ml-messages { display: none !important; } }
 
 /* Mermaid 圖表 */
 html.markloupe .markdown-body .ml-mermaid .ml-mermaid-view {

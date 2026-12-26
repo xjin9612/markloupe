@@ -3,7 +3,7 @@
 import { createRequire } from 'node:module'
 import { execFileSync } from 'node:child_process'
 import { createServer } from 'node:http'
-import { readFileSync, mkdtempSync, writeFileSync, copyFileSync, mkdirSync, readdirSync, cpSync } from 'node:fs'
+import { readFileSync, mkdtempSync, writeFileSync, copyFileSync, mkdirSync, readdirSync, cpSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -191,6 +191,22 @@ async function pageUntil(p, fn, ms = 30000) {
   await until(() => p.evaluate(fn).catch(() => false), ms).catch(() => {
     throw new Error(`逾時 ${ms}ms：${fn}`)
   })
+}
+/** 在這一頁的 content script 環境執行運算式：content script 讀到的 document.hidden 只有在那裡改得到 */
+async function inContentScript(pg, expression) {
+  const cdp = await ctx.newCDPSession(pg)
+  try {
+    const worlds = []
+    cdp.on('Runtime.executionContextCreated', e => worlds.push(e.context))
+    await cdp.send('Runtime.enable')
+    const world = worlds.find(w => w.origin.startsWith('chrome-extension://'))
+    assert.ok(world, '找不到 content script 的執行環境')
+    const res = await cdp.send('Runtime.evaluate', { contextId: world.id, expression, returnByValue: true })
+    assert.ok(!res.exceptionDetails, res.exceptionDetails?.exception?.description)
+    return res.result.value
+  } finally {
+    await cdp.detach()
+  }
 }
 const visible = (page, sel) => page.locator(sel).first().isVisible()
 
@@ -678,6 +694,378 @@ try {
     } finally {
       await sw.evaluate(() => self.mlRestoreFetch())
     }
+  })
+
+  const big5Doc = Buffer.concat([Buffer.from('# T\n\n'), Buffer.from([0xa4, 0xa4, 0x0a])]) // A4 A4 是 Big5 的「中」，不是合法的 UTF-8
+  const big5Other = Buffer.concat([Buffer.from('# U\n\n'), Buffer.from([0xa4, 0x40, 0x0a])]) // 另一份 Big5 內容（A4 40 是「一」）
+  const notUtf8Text = '這個檔案目前不是 UTF-8 編碼，畫面保留先前的內容'
+  const emptyText = '這個檔案目前是空的，畫面保留先前的內容'
+  /**
+   * 這一頁內容是 text 的通知。shown：目前有幾則；appeared：出現過幾次，很快又收起的也算；
+   * after(since, what)：等到通知出現，since 是檔案變成那種狀態之前的時間，通知要從那之後滿 2 秒才出現
+   */
+  const watchNotice = async (pg, text) => {
+    const seen = await pg.evaluateHandle(text => {
+      const seen = { count: 0 }
+      new MutationObserver(list => {
+        for (const m of list) for (const n of m.addedNodes) if (n.classList?.contains('ml-notice') && n.textContent.includes(text)) seen.count++
+      }).observe(document.documentElement, { childList: true, subtree: true })
+      return seen
+    }, text)
+    const notice = pg.locator('.ml-notice', { hasText: text })
+    return {
+      notice,
+      shown: () => notice.count(),
+      appeared: () => seen.evaluate(seen => seen.count),
+      async after(since, what) {
+        await until(async () => (await notice.count()) === 1, 10000)
+        assert.ok(Date.now() - since >= 2000, `${what}：持續 2 秒才提示，實際 ${Date.now() - since}ms`)
+      },
+    }
+  }
+  const notUtf8Notice = pg => watchNotice(pg, notUtf8Text)
+  /**
+   * 以 300ms 的自動更新開啟暫存文件 name，內容是 first（預設 version(1)）。
+   * bootFails：開頁時那一次讀取失敗；afterBoot：開頁時讀到 first，之後的讀取都在檔案換成 afterBoot 之後。
+   * 記下背景程式每次回覆這一頁的結果：依讀取的順序推進，不靠固定的等待時間
+   */
+  const watchReads = async (name, fn, { first, bootFails = false, afterBoot } = {}) => {
+    const file = join(work, name)
+    const url = pathToFileURL(file).href
+    const version = n => `# 空檔\n\n第 ${n} 版\n`
+    writeFileSync(file, first ?? version(1))
+    const interval = await sw.evaluate(async () => (await Markloupe.loadSettings()).refreshInterval)
+    await sw.evaluate(() => Markloupe.saveSettings({ refreshInterval: 300 }))
+    let pg
+    try {
+      if (bootFails || afterBoot) {
+        await sw.evaluate(
+          ([url, fails]) => {
+            const real = self.fetch
+            let proceed
+            const changed = new Promise(done => (proceed = done))
+            self.mlBootRead = false
+            self.mlBootDone = () => {
+              self.fetch = real
+              self.mlBootDone = null
+              proceed()
+            }
+            self.fetch = async (input, init) => {
+              if (String(input) !== url) return real(input, init)
+              if (self.mlBootRead) {
+                await changed
+              } else {
+                self.mlBootRead = true
+                if (fails) throw new TypeError('Failed to fetch')
+              }
+              return real(input, init)
+            }
+          },
+          [url, bootFails],
+        )
+      }
+      pg = await openDoc(url)
+      if (bootFails || afterBoot) {
+        assert.ok(await sw.evaluate(() => self.mlBootRead), '開頁時的讀取')
+        if (afterBoot) writeFileSync(file, afterBoot)
+        await sw.evaluate(() => self.mlBootDone())
+      }
+      await sw.evaluate(name => {
+        self.mlReads = []
+        self.mlHold = self.mlRelease = null
+        self.mlReadSelf = HANDLERS['read-self']
+        self.mlDecode = TextDecoder.prototype.decode
+        self.mlDecodes = 0
+        TextDecoder.prototype.decode = function (...args) {
+          if (this.fatal) self.mlDecodes++
+          return self.mlDecode.apply(this, args)
+        }
+        HANDLERS['read-self'] = async (msg, sender) => {
+          const decodes = self.mlDecodes
+          const res = await self.mlReadSelf(msg, sender)
+          if (!sender.url.endsWith(name)) return res
+          // not-utf8：解碼後才知道不是 UTF-8；not-utf8-same：與上次相同，沒有重新解碼
+          const notUtf8 = self.mlDecodes > decodes ? 'not-utf8' : 'not-utf8-same'
+          const kind = res.unchanged ? 'same' : res.notUtf8 ? notUtf8 : res.text == null ? 'failed' : res.text === '' ? 'empty' : 'text'
+          self.mlReads.push(kind)
+          if (self.mlHold === kind && !self.mlHoldSkip--) {
+            self.mlHold = null
+            await new Promise(done => (self.mlRelease = done))
+          }
+          return res
+        }
+      }, name)
+      const reads = from => sw.evaluate(from => self.mlReads.slice(from), from)
+      /**
+       * 存檔後等到頁面依序讀到 kinds；kinds 為數字時是再讀幾次。data 為 null 時刪除檔案
+       * @returns {Promise<number>} 存檔前已經讀了幾次
+       */
+      const save = async (data, kinds) => {
+        const from = (await reads(0)).length
+        if (data === null) rmSync(file, { maxRetries: 5, retryDelay: 50 })
+        else writeFileSync(file, data)
+        await until(async () => {
+          const got = await reads(from)
+          if (typeof kinds === 'number') return got.length >= kinds
+          let i = 0
+          for (const r of got) if (r === kinds[i]) i++
+          return i === kinds.length
+        }, 10000)
+        return from
+      }
+      /** 存檔後，背景程式第二次讀到 kind（約 100ms 後的確認）時先不回覆頁面；回傳放行的函式 */
+      const saveAndHold = async (data, kind) => {
+        await sw.evaluate(kind => void ((self.mlRelease = null), (self.mlHoldSkip = 1), (self.mlHold = kind)), kind)
+        writeFileSync(file, data)
+        await until(() => sw.evaluate(() => !!self.mlRelease), 10000)
+        return () => sw.evaluate(() => self.mlRelease())
+      }
+      const body = () => pg.evaluate(() => document.querySelector('.markdown-body').textContent.trim())
+      const shows = n => until(async () => (await body()).includes(`第 ${n} 版`), 10000)
+      await fn({ pg, file, version, reads, save, saveAndHold, body, shows })
+    } finally {
+      await sw.evaluate(interval => {
+        self.mlRelease?.()
+        self.mlBootDone?.()
+        if (self.mlReadSelf) {
+          HANDLERS['read-self'] = self.mlReadSelf
+          TextDecoder.prototype.decode = self.mlDecode
+        }
+        self.mlReadSelf = null
+        return Markloupe.saveSettings({ refreshInterval: interval })
+      }, interval)
+      await pg?.close()
+    }
+  }
+
+  await check('自動更新：檔案變成空的時保留畫面，持續 2 秒才提示；讀到新的內容就更新並收起', () =>
+    watchReads('empty.md', async ({ pg, file, version, reads, save, body, shows }) => {
+      const empty = await watchNotice(pg, emptyText)
+      await pg.evaluate(() => {
+        window.mlBlank = false
+        new MutationObserver(() => {
+          if (!document.querySelector('.markdown-body').textContent.trim()) window.mlBlank = true
+        }).observe(document.querySelector('.markdown-body'), { childList: true, subtree: true, characterData: true })
+      })
+
+      // 編輯器先清空再寫入：不提示
+      await save('', ['empty', 'empty'])
+      await save(version(2), ['text'])
+      await shows(2)
+      await pg.waitForTimeout(2300)
+      assert.equal(await empty.appeared(), 0, '很快就寫入內容')
+
+      // 持續 2 秒：提示一次
+      let since = Date.now()
+      await save('', ['empty'])
+      await empty.after(since, '清空')
+      assert.equal(await empty.notice.textContent(), `${emptyText}重新載入關閉`)
+      await save('', 9)
+      assert.ok((await body()).includes('第 2 版'), '空了很久仍保留畫面')
+      assert.equal(await empty.appeared(), 1)
+
+      // 換成另一種不能顯示的內容：通知跟著換，畫面不變，檔案沒有被改動
+      const notUtf8 = await notUtf8Notice(pg)
+      since = Date.now()
+      const from = await save(big5Doc, ['not-utf8', 'not-utf8-same', 'not-utf8-same'])
+      await notUtf8.after(since, '清空後存成 Big5')
+      assert.equal((await reads(from)).filter(r => r === 'not-utf8').length, 1, '內容沒變的 Big5 只解碼一次')
+      assert.equal(await empty.shown(), 0, '不留著上一種通知')
+      assert.ok((await body()).includes('第 2 版'), '存成 Big5 後保留畫面')
+      assert.deepEqual(readFileSync(file), big5Doc, '檔案沒有被改動')
+
+      await save(version(3), ['text'])
+      await shows(3)
+      assert.equal((await empty.shown()) + (await notUtf8.shown()), 0, '讀到文字後收起')
+      await save('A', ['text', 'same']) // 只有 1 個位元組的內容，沒變時也回覆與上次相同
+      await until(async () => (await body()) === 'A', 5000)
+
+      // 只有 BOM 的檔案解碼後是空字串：與空檔相同
+      since = Date.now()
+      await save(Buffer.from([0xef, 0xbb, 0xbf]), ['empty'])
+      await empty.after(since, '只有 BOM')
+      assert.equal(await body(), 'A')
+      assert.equal(await pg.evaluate(() => window.mlBlank), false, '畫面從來沒有變成空白')
+    }),
+  )
+
+  await check('自動更新：讀取還沒回來時處理過勾選，那一次讀到的內容不採用', () =>
+    watchReads(
+      'late-read.md',
+      async ({ pg, file, version, save, saveAndHold, body }) => {
+        const first = readFileSync(file)
+        const release = await saveAndHold(version(2), 'text')
+        await pg.locator('input.ml-task-box').click()
+        await pg.locator('.ml-toast.show', { hasText: '尚未授權' }).waitFor()
+        writeFileSync(file, first)
+        await pg.evaluate(() => {
+          window.mlLate = false
+          new MutationObserver(() => (window.mlLate ||= document.querySelector('.markdown-body').textContent.includes('第 2 版'))).observe(document.querySelector('.markdown-body'), { childList: true, subtree: true })
+        })
+        await release()
+        await save(first, 3)
+        assert.equal(await pg.evaluate(() => window.mlLate), false, '沒有顯示晚到的內容')
+        assert.ok((await body()).includes('第 1 版'))
+      },
+      { first: '# 空檔\n\n第 1 版\n\n- [ ] 任務\n' },
+    ),
+  )
+
+  await check('自動更新：某一輪出錯之後照常檢查', () =>
+    watchReads('refresh-error.md', async ({ pg, version, save, shows }) => {
+      const before = errors.length
+      // 下一次更新畫面時出錯一次
+      await inContentScript(
+        pg,
+        `(() => {
+          const app = Markloupe.app
+          const real = app.update
+          app.update = function (src) {
+            app.update = real
+            throw new Error('測試用：這一輪出錯')
+          }
+        })()`,
+      )
+      await save(version(2), ['text'])
+      await until(() => errors.slice(before).some(e => e.includes('測試用：這一輪出錯')), 10000)
+      errors.splice(before, Infinity, ...errors.slice(before).filter(e => !e.includes('測試用：這一輪出錯')))
+      await save(version(3), ['text'])
+      await shows(3)
+    }),
+  )
+
+  await check('自動更新：檔案持續 2 秒不是 UTF-8 時提示畫面是先前的內容；畫面換成檔案的內容或按關閉後收起，按重新載入顯示檔案的內容', () =>
+    watchReads('not-utf8-notice.md', async ({ pg, version, save, body, shows }) => {
+      const n = await notUtf8Notice(pg)
+
+      // 存檔途中短暫不是 UTF-8：不提示
+      await save(big5Doc, ['not-utf8'])
+      await pg.waitForTimeout(500)
+      await save(version(2), ['text'])
+      await shows(2)
+      await pg.waitForTimeout(2300)
+      assert.equal(await n.appeared(), 0, '不到 2 秒就讀到文字')
+
+      // 持續 2 秒：提示一次，畫面維持原狀；換成另一份非 UTF-8 的內容仍是同一則
+      let since = Date.now()
+      await save(big5Doc, ['not-utf8'])
+      await n.after(since, '存成 Big5')
+      assert.equal(await n.notice.textContent(), `${notUtf8Text}重新載入關閉`)
+      await save(big5Other, ['not-utf8'])
+      await save(big5Other, 9)
+      assert.equal(await n.shown(), 1)
+      // 編輯器先清空再寫入：讀到空檔（第二次是約 100ms 後的確認）不算畫面換了內容，提示留著
+      await save('', ['empty', 'empty'])
+      await save(big5Doc, ['not-utf8'])
+      await save(big5Doc, 9)
+      assert.equal(await n.shown(), 1)
+      assert.equal(await n.appeared(), 1, '同一段期間只提示一次')
+      assert.ok((await body()).includes('第 2 版'), '畫面維持原狀')
+
+      // 檔案存回畫面上的內容就收起；之後再變成非 UTF-8，重新持續 2 秒才提示
+      await save(version(2), ['text'])
+      await until(async () => (await n.shown()) === 0, 5000)
+      since = Date.now()
+      await save(big5Doc, ['not-utf8'])
+      await n.after(since, '存回畫面上的內容之後')
+      // 讀到新的文字：顯示新內容並收起
+      await save(version(3), ['text'])
+      await shows(3)
+      assert.equal(await n.shown(), 0, '讀到文字後收起')
+
+      // 按關閉：同一段期間不再提示；讀到文字之後再變成非 UTF-8 才提示
+      since = Date.now()
+      await save(big5Doc, ['not-utf8'])
+      await n.after(since, '再次存成 Big5')
+      await n.notice.getByRole('button', { name: '關閉' }).click()
+      assert.equal(await n.shown(), 0)
+      await save(big5Other, ['not-utf8'])
+      await save(big5Other, 9)
+      await save('', ['empty', 'empty'])
+      await save(big5Doc, ['not-utf8'])
+      await save(big5Doc, 9)
+      assert.equal(await n.appeared(), 3, '按關閉之後，同一段期間不再提示')
+      await save(version(4), ['text'])
+      await shows(4)
+      since = Date.now()
+      await save(big5Doc, ['not-utf8'])
+      await n.after(since, '關閉後的下一段期間')
+
+      // 重新載入：由瀏覽器顯示檔案的內容，畫面就是檔案的內容，不再提示
+      await n.notice.getByRole('button', { name: '重新載入' }).click()
+      await until(() => pg.evaluate(() => document.querySelector('#ml-root .markdown-body h1')?.dataset.mlText === 'T').catch(() => false), 10000)
+      const reloaded = await notUtf8Notice(pg)
+      await save(big5Doc, 9)
+      assert.equal(await reloaded.appeared(), 0, '重新載入之後')
+    }),
+  )
+
+  await check('自動更新：開頁時就不是 UTF-8 的文件，內容變了才提示，改回原本的內容就收起；背景程式忘記上次的內容、開頁時讀不到都不誤報', async () => {
+    await watchReads(
+      'not-utf8-open.md',
+      async ({ pg, version, save, shows }) => {
+        const h1 = () => pg.evaluate(() => document.querySelector('#ml-root .markdown-body h1')?.dataset.mlText).catch(() => null)
+        const n = await notUtf8Notice(pg)
+        // 內容沒變。背景程式被瀏覽器終止後，不記得上次讀到的內容
+        await save(big5Doc, 9)
+        await sw.evaluate(() => lastRead.clear())
+        await save(big5Doc, 9)
+        assert.equal(await n.appeared(), 0, '內容沒變')
+
+        let since = Date.now()
+        await save(big5Other, ['not-utf8'])
+        await n.after(since, '內容變了')
+        assert.equal(await h1(), 'T', '畫面維持原狀')
+        // 改回開頁時的內容：畫面就是檔案的內容
+        await save(big5Doc, ['not-utf8'])
+        await until(async () => (await n.shown()) === 0, 5000)
+        await save(big5Doc, 9)
+        assert.equal(await n.appeared(), 1, '改回原本的內容之後')
+
+        // 重新載入後，以當時的內容為準
+        since = Date.now()
+        await save(big5Other, ['not-utf8'])
+        await n.after(since, '內容再次變動')
+        await n.notice.getByRole('button', { name: '重新載入' }).click()
+        await until(async () => (await h1()) === 'U', 10000)
+        const reloaded = await notUtf8Notice(pg)
+        await save(big5Other, 9)
+        assert.equal(await reloaded.appeared(), 0, '重新載入之後')
+
+        // 存成 UTF-8 就照常更新；之後存回載入時的那份內容，畫面是 UTF-8 的那一版，一樣提示
+        await save(version(2), ['text'])
+        await shows(2)
+        since = Date.now()
+        await save(big5Other, ['not-utf8'])
+        await reloaded.after(since, '存成 UTF-8 之後')
+      },
+      { first: big5Doc },
+    )
+    // 開頁之後、第一次檢查之前檔案就變了（例如開在背景分頁）：畫面是開頁時的內容
+    await watchReads(
+      'not-utf8-early.md',
+      async ({ pg }) => {
+        const n = await notUtf8Notice(pg)
+        await until(async () => (await n.shown()) === 1, 10000)
+        assert.equal(await pg.evaluate(() => document.querySelector('#ml-root .markdown-body h1').dataset.mlText), 'T')
+      },
+      { first: big5Doc, afterBoot: big5Other },
+    )
+    // 開頁時讀不到：第一次讀到的內容當作畫面上的內容
+    const big5Task = Buffer.concat([Buffer.from('# T\n\n- [ ] '), Buffer.from([0xa4, 0xa4, 0x0a])])
+    await watchReads(
+      'not-utf8-unread.md',
+      async ({ pg, save }) => {
+        const n = await notUtf8Notice(pg)
+        await save(big5Task, 9)
+        assert.equal(await pg.locator('input.ml-task-box').getAttribute('data-ml-readonly'), 'taskNotUtf8')
+        assert.equal(await n.appeared(), 0, '開頁時讀不到，之後內容沒變')
+        const since = Date.now()
+        await save(big5Other, ['not-utf8'])
+        await n.after(since, '開頁時讀不到，之後內容變了')
+      },
+      { first: big5Task, bootFails: true },
+    )
   })
 
   /* ---------- 原始文字 ---------- */
@@ -5886,11 +6274,55 @@ try {
       await sw.evaluate(() => Markloupe.saveSettings({ uiLang: 'zh_TW' }))
     }
   })
+  await check('通知：短視窗裡與底部的短暫提示不重疊，兩邊的按鈕都按得到（兩種出現順序）', async () => {
+    for (const [height, noticeFirst] of [
+      [200, true],
+      [200, false],
+      [300, true],
+    ]) {
+      const label = `高 ${height}，${noticeFirst ? '先通知' : '先短暫提示'}`
+      const pg = await openDoc()
+      try {
+        await pg.setViewportSize({ width: 420, height })
+        const steps = [
+          `Markloupe.notice('這個檔案目前不是 UTF-8 編碼，畫面保留先前的內容', [{ label: '重新載入', fn() {} }, { label: '關閉', fn: close => close() }])`,
+          `Markloupe.toast('此檔案所在的資料夾尚未授權寫回'.repeat(4), [{ label: '授權資料夾', fn() {} }], 60000)`,
+        ]
+        for (const step of noticeFirst ? steps : steps.reverse()) await inContentScript(pg, step)
+        await pg.waitForTimeout(300)
+        const rect = sel => pg.locator(sel).evaluate(el => el.getBoundingClientRect().toJSON())
+        const [notices, toast] = [await rect('.ml-notices'), await rect('.ml-toast')]
+        assert.ok(notices.bottom <= toast.top && notices.top >= 0 && toast.bottom <= height, `${label}：${JSON.stringify([notices, toast])}`)
+        // 以滾輪捲到底後，依畫面座標確認按得到：Playwright 的 click 會自己捲動
+        const press = async (area, button) => {
+          const r = await rect(area)
+          await pg.mouse.move(r.x + r.width / 2, r.y + r.height / 2)
+          await pg.mouse.wheel(0, 2000)
+          await pg.waitForTimeout(300)
+          const at = await button.evaluate(el => {
+            const r = el.getBoundingClientRect()
+            const [x, y] = [r.x + r.width / 2, r.y + r.height / 2]
+            return document.elementFromPoint(x, y) === el ? [x, y] : null
+          })
+          assert.ok(at, `${label}：${await button.textContent()}`)
+          await pg.mouse.click(...at)
+        }
+        const full = await pg.locator('.ml-notice').evaluate(el => el.getBoundingClientRect().height)
+        await press('.ml-toast', pg.locator('.ml-toast button'))
+        // 短暫提示收起後，空間還給通知
+        await until(async () => (await rect('.ml-notices')).height >= full, 2000)
+        await press('.ml-notices', pg.locator('.ml-notice button').last())
+        assert.equal(await pg.locator('.ml-notice').count(), 0, label)
+      } finally {
+        await pg.close()
+      }
+    }
+  })
   await check('勾選寫回：衝突時依實際讀到的內容更新與提示；讀到 Big5 或空檔時保留畫面，不說已重新載入', async () => {
     const src = '# 衝突\n\n- [ ] 任務\n\n原本的內文\n'
     const big5 = [...Buffer.from('# T\n\n- [ ] '), 0xa4, 0xa4, 0x0a]
     const utf8 = [...Buffer.from(src + '\n新的段落\n')]
-    const kept = '檔案已在其他地方修改，沒有寫入。畫面仍是修改前的內容'
+    const kept = '檔案已在其他地方修改，這次勾選未能保留。畫面仍是修改前的內容'
     const reloaded = '檔案已在其他地方修改，已重新載入'
     for (const [name, step, bytes, autoRefresh, message] of [
       ['換掉原檔之前存成 Big5', 'write', big5, 'off', kept],
@@ -5935,8 +6367,19 @@ try {
         assert.ok(!(await text()).includes('\ufffd'), `${name}：沒有亂碼`)
         if (bytes !== utf8) assert.ok((await text()).includes('原本的內文'), name)
         if (!bytes.length && autoRefresh === 'local') {
-          // 空檔持續 2 秒後，由自動更新換成空的
-          await pg.waitForFunction(() => !document.querySelector('.markdown-body').textContent.includes('原本的內文'), null, { timeout: 5000 })
+          // 自動更新的通知出現後，「重新載入」只留通知上的那一個；通知開著時再點一次也不重複
+          await pg.mouse.move(0, 0)
+          await pg.locator('.ml-notice', { hasText: '目前是空的' }).waitFor()
+          const state = () => pg.evaluate(() => [document.querySelector('.ml-toast.show span')?.textContent, document.querySelectorAll('.ml-toast button').length])
+          assert.deepEqual(await state(), [kept, 0], name)
+          await pg.evaluate(() => (document.querySelector('.ml-toast span').textContent = ''))
+          await pg.locator('input.ml-task-box').click()
+          await until(async () => (await state())[0] === kept, 5000)
+          assert.deepEqual(await state(), [kept, 0], `${name}：再點一次`)
+          // 關閉通知之後，提示要有「重新載入」
+          await pg.locator('.ml-notice button').last().click()
+          await pg.locator('input.ml-task-box').click()
+          await until(async () => (await state())[1] === 1, 5000)
         }
         if (bytes === big5) {
           await pg.locator('input.ml-task-box').click()
@@ -5959,6 +6402,318 @@ try {
         await pg.close()
         await sw.evaluate(() => Markloupe.saveSettings({ autoRefresh: 'off' }))
       }
+    }
+  })
+  await check('勾選寫回：衝突後還在重新讀取時又點了別的任務，畫面、磁碟與列印的勾選狀態一致', async () => {
+    const src = '# 連點\n\n- [ ] 甲\n- [ ] 乙\n'
+    for (const autoRefresh of ['off', 'local']) {
+      for (const second of [0, 1]) {
+        const label = `自動更新 ${autoRefresh}，第二次點第 ${second + 1} 項`
+        await opfs.write('race.md', src)
+        await sw.evaluate(autoRefresh => Markloupe.saveSettings({ autoRefresh }), autoRefresh)
+        const pg = await openDoc(raceUrl)
+        const state = () => pg.evaluate(() => [...document.querySelectorAll('.ml-task-box')].map(b => b.checked))
+        const disk = async () => [...(await opfs.read('race.md')).text.matchAll(/- \[(.)\]/g)].map(m => m[1] === 'x')
+        // 第一次寫入途中，同一份原文被重新存檔，造成衝突；衝突後第一次讀取一回來就停住後面的讀取
+        await sw.evaluate(src => {
+          const proto = FileSystemWritableFileStream.prototype
+          const { write } = proto
+          proto.write = async function (data) {
+            proto.write = write
+            await write.call(this, data)
+            const fh = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('work')).getFileHandle('race.md')
+            await new Promise(r => setTimeout(r, 20))
+            const w = await fh.createWritable()
+            await w.write(src)
+            await w.close()
+          }
+          self.realToggle = HANDLERS['toggle-task']
+          self.realReadSelf = HANDLERS['read-self']
+          self.rereads = 0
+          let release
+          const released = new Promise(r => (release = r))
+          self.releaseReads = release
+          let conflicted = false
+          HANDLERS['toggle-task'] = async (...args) => {
+            const res = await self.realToggle(...args)
+            if (res.status === 'conflict') conflicted = true
+            return res
+          }
+          HANDLERS['read-self'] = async (...args) => {
+            if (conflicted && ++self.rereads > 1) await released
+            return self.realReadSelf(...args)
+          }
+        }, src)
+        try {
+          await pg.evaluate(() => addEventListener('beforeprint', () => (window.mlSnap = [...document.querySelectorAll('.ml-task-box')].map(b => b.checked))))
+          await pg.locator('.ml-task-box').first().click()
+          for (let i = 0; i < 100 && (await sw.evaluate(() => self.rereads)) < 1; i++) await pg.waitForTimeout(20)
+          await pg.locator('.ml-task-box').nth(second).click()
+          await pg.waitForTimeout(300)
+          await sw.evaluate(() => self.releaseReads())
+          await pg.waitForTimeout(500)
+          assert.deepEqual(await state(), await disk(), `${label}：畫面與磁碟相同`)
+          // 顯示的提示要對得上狀態：說已存檔就真的有勾選，說要再點就能再點
+          const toast = await pg.locator('.ml-toast.show').textContent()
+          assert.equal(toast.startsWith('已勾選並存檔'), (await disk()).includes(true), `${label}：${toast}`)
+          await pg.waitForTimeout(1100)
+          assert.deepEqual(await state(), await disk(), `${label}：之後也相同`)
+          if (!(await disk())[second]) {
+            await pg.locator('.ml-task-box').nth(second).click()
+            await pg.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent.startsWith('已勾選'))
+          }
+          assert.deepEqual(await disk(), second ? [false, true] : [true, false], label)
+          await pg.click('.ml-tool-print')
+          await pg.click('.ml-menu-item:has-text("列印全部")')
+          await pg.waitForFunction(() => window.mlSnap)
+          assert.deepEqual(await pg.evaluate(() => window.mlSnap), await disk(), `${label}：列印`)
+        } finally {
+          await sw.evaluate(() => {
+            self.releaseReads()
+            HANDLERS['toggle-task'] = self.realToggle
+            HANDLERS['read-self'] = self.realReadSelf
+            return Markloupe.saveSettings({ autoRefresh: 'off' })
+          })
+          await pg.close()
+        }
+      }
+    }
+  })
+  await check('勾選寫回：衝突後重新讀取時檔案才存到一半，之後是 Big5、空檔或讀取失敗的不採用那一半', async () => {
+    const src = '# 分段\n\n- [ ] 任務\n\n原本的內文\n'
+    const half = [...Buffer.from('# Half\n\n- [ ] ')]
+    for (const [name, next, message] of [
+      ['Big5', [...half, 0xa4, 0xa4, 0x0a], '檔案已在其他地方修改，這次勾選未能保留'],
+      ['空檔', [], '檔案已在其他地方修改，這次勾選未能保留'],
+      ['讀取失敗', null, '檔案已在其他地方修改，這次勾選未能保留'],
+      ['完整的內容', [...Buffer.from('# Half\n\n- [ ] 新的任務\n')], '檔案已在其他地方修改，已重新載入'],
+    ]) {
+      await opfs.write('race.md', src)
+      const pg = await openDoc(raceUrl)
+      await opfs.write('race.md', src + '\n別處的修改\n')
+      // 點擊時背景程式先讀一次比對；之後頁面重新讀取，第一次讀到一半的內容
+      await sw.evaluate(
+        ([url, half, next]) => {
+          self.realFetch = self.fetch
+          let reads = 0
+          self.fetch = async (input, init) => {
+            if (String(input) !== url || ++reads < 2) return self.realFetch(input, init)
+            const bytes = reads === 2 ? half : next
+            if (!bytes) throw new TypeError('Failed to fetch')
+            return new Response(new Uint8Array(bytes))
+          }
+        },
+        [raceUrl, half, next],
+      )
+      try {
+        await pg.locator('input.ml-task-box').click()
+        const toast = await (await pg.waitForSelector('.ml-toast.show')).textContent()
+        assert.ok(toast.startsWith(message), `${name}：${toast}`)
+        const text = await pg.locator('.markdown-body').textContent()
+        assert.equal(text.includes('原本的內文'), name !== '完整的內容', `${name}：保留完整的畫面`)
+        assert.equal(text.includes('新的任務'), name === '完整的內容', name)
+      } finally {
+        await sw.evaluate(() => void (self.fetch = self.realFetch))
+        await pg.close()
+      }
+    }
+  })
+  await check('勾選寫回：衝突後保留畫面的提示，檔案存回畫面上的內容時收起', async () => {
+    const src = '# 提示\n\n- [ ] 任務\n\n原本的內文\n'
+    const same = [...Buffer.from(src)]
+    const big5 = [...Buffer.from('# T\n\n- [ ] '), 0xa4, 0xa4, 0x0a]
+    const interval = await sw.evaluate(async () => (await Markloupe.loadSettings()).refreshInterval)
+    await opfs.write('race.md', src)
+    await sw.evaluate(() => Markloupe.saveSettings({ autoRefresh: 'local', refreshInterval: 300 }))
+    const pg = await openDoc(raceUrl)
+    // 頁面讀到 self.mlBytes：點擊前是畫面上的內容，背景程式處理完勾選後是 Big5。背景程式處理勾選時讀到檔案實際的內容
+    await sw.evaluate(
+      ([url, same, big5]) => {
+        self.realFetch = self.fetch
+        self.realToggle = HANDLERS['toggle-task']
+        self.mlBytes = same
+        let toggling = false
+        HANDLERS['toggle-task'] = async (...args) => {
+          toggling = true
+          try {
+            return await self.realToggle(...args)
+          } finally {
+            toggling = false
+            self.mlBytes = big5
+          }
+        }
+        self.fetch = async (input, init) => (String(input) !== url || toggling ? self.realFetch(input, init) : new Response(new Uint8Array(self.mlBytes)))
+      },
+      [raceUrl, same, big5],
+    )
+    try {
+      await opfs.write('race.md', src + '\n別處的修改\n')
+      await pg.locator('input.ml-task-box').click()
+      const toast = await (await pg.waitForSelector('.ml-toast.show')).textContent()
+      assert.ok(toast.startsWith('檔案已在其他地方修改，這次勾選未能保留'), toast)
+      await sw.evaluate(same => void (self.mlBytes = same), same)
+      // 不收起的話，提示會顯示 8 秒
+      await pg.waitForFunction(() => !document.querySelector('.ml-toast.show'), null, { timeout: 2500 })
+      assert.ok((await pg.locator('.markdown-body').textContent()).includes('原本的內文'))
+    } finally {
+      await sw.evaluate(interval => {
+        self.fetch = self.realFetch
+        HANDLERS['toggle-task'] = self.realToggle
+        return Markloupe.saveSettings({ autoRefresh: 'off', refreshInterval: interval })
+      }, interval)
+      await pg.close()
+    }
+  })
+  await check('勾選寫回：勾選換掉畫面的內容時，收起檔案不是 UTF-8 的提示', async () => {
+    const src = '# 提示\n\n- [ ] 任務\n\n原本的內文\n'
+    const big5 = [...Buffer.from('# T\n\n- [ ] '), 0xa4, 0xa4, 0x0a]
+    const interval = await sw.evaluate(async () => (await Markloupe.loadSettings()).refreshInterval)
+    for (const [name, disk, message] of [
+      ['寫入成功', src, '已勾選'],
+      ['衝突後重新讀取到新的內容', src + '\n別處的修改\n', '檔案已在其他地方修改，已重新載入'],
+    ]) {
+      await opfs.write('race.md', src)
+      await sw.evaluate(() => Markloupe.saveSettings({ autoRefresh: 'local', refreshInterval: 300 }))
+      const pg = await openDoc(raceUrl)
+      try {
+        const n = await notUtf8Notice(pg)
+        const since = Date.now()
+        await sw.evaluate(async bytes => {
+          const fh = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('work')).getFileHandle('race.md')
+          const w = await fh.createWritable()
+          await w.write(new Uint8Array(bytes))
+          await w.close()
+        }, big5)
+        await n.after(since, name)
+        // 以分頁在背景讓自動更新停下來：之後只有勾選會換掉畫面的內容
+        await inContentScript(pg, `Object.defineProperty(document, 'hidden', { get: () => true, configurable: true })`)
+        await pg.waitForTimeout(500)
+        await opfs.write('race.md', disk)
+        await pg.locator('input.ml-task-box').click()
+        const toast = await (await pg.waitForSelector('.ml-toast.show')).textContent()
+        assert.ok(toast.startsWith(message), `${name}：${toast}`)
+        assert.equal(await n.shown(), 0, name)
+      } finally {
+        await sw.evaluate(interval => Markloupe.saveSettings({ autoRefresh: 'off', refreshInterval: interval }), interval)
+        await pg.close()
+      }
+    }
+  })
+  await check('勾選寫回：開頁時讀取失敗或讀到一半，不說成不是 UTF-8，讀得到之後就能勾選；真正的 Big5 維持唯讀', async () => {
+    const src = '# 讀取\n\n- [ ] 任務\n'
+    const cut = [...Buffer.from(src).subarray(0, -2)] // 停在「務」的中間
+    const big5 = [...Buffer.from('# T\n\n- [ ] '), 0xa4, 0xa4, 0x0a]
+    const written = src.replace('[ ]', '[x]')
+    // reads：頁面依序讀到的結果，用完後讀實際的檔案。fail：讀取失敗；lost：背景程式讀到了，但頁面沒收到
+    for (const [name, reads, autoRefresh, first, result] of [
+      ['讀取失敗，自動更新開啟', ['fail'], 'local', 'taskUnreadable', '已勾選'],
+      ['背景程式的回應沒收到，自動更新開啟', ['lost'], 'local', 'taskUnreadable', '已勾選'],
+      ['讀到一半，自動更新開啟', [cut], 'local', 'taskNotUtf8', '已勾選'],
+      ['讀取失敗，自動更新關閉', ['fail'], 'off', 'taskUnreadable', '已勾選'],
+      ['讀到一半，自動更新關閉', [cut], 'off', 'taskNotUtf8', '已勾選'],
+      ['一直讀取失敗', Array(50).fill('fail'), 'local', 'taskUnreadable', '暫時讀不到這個檔案'],
+      ['一直是 Big5', Array(50).fill(big5), 'local', 'taskNotUtf8', '此檔案不是 UTF-8'],
+      ['先讀取失敗，之後是 Big5', ['fail', ...Array(50).fill(big5)], 'local', 'taskUnreadable', '此檔案不是 UTF-8'],
+    ]) {
+      await opfs.write('race.md', src)
+      await sw.evaluate(autoRefresh => Markloupe.saveSettings({ autoRefresh }), autoRefresh)
+      await sw.evaluate(
+        ([url, reads]) => {
+          self.realFetch = self.fetch
+          self.realReadSelf = HANDLERS['read-self']
+          let lost = false
+          self.fetch = async (input, init) => {
+            const next = String(input) === url ? reads.shift() : undefined
+            if (next === 'fail') throw new TypeError('Failed to fetch')
+            lost = next === 'lost'
+            return Array.isArray(next) ? new Response(new Uint8Array(next)) : self.realFetch(input, init)
+          }
+          HANDLERS['read-self'] = async (...args) => {
+            const res = await self.realReadSelf(...args)
+            if (!lost) return res
+            throw new Error('lost')
+          }
+        },
+        [raceUrl, reads],
+      )
+      const pg = await openDoc(raceUrl)
+      try {
+        const box = pg.locator('input.ml-task-box')
+        if (autoRefresh === 'off') assert.equal(await box.getAttribute('data-ml-readonly'), first, name)
+        else await pg.waitForTimeout(2500)
+        const now = await box.getAttribute('data-ml-readonly')
+        if (result === '已勾選' && autoRefresh === 'local') assert.equal(now, null, `${name}：自動更新讀到後可勾選`)
+        if (result === '暫時讀不到這個檔案') assert.equal(now, 'taskUnreadable', name)
+        if (result === '此檔案不是 UTF-8') assert.equal(now, 'taskNotUtf8', name)
+        await box.click()
+        const toast = await (await pg.waitForSelector('.ml-toast.show')).textContent()
+        assert.ok(toast.startsWith(result), `${name}：${toast}`)
+        assert.equal((await opfs.read('race.md')).text, result === '已勾選' ? written : src, name)
+        assert.equal(await box.isChecked(), result === '已勾選', name)
+      } finally {
+        await sw.evaluate(() => {
+          self.fetch = self.realFetch
+          HANDLERS['read-self'] = self.realReadSelf
+          return Markloupe.saveSettings({ autoRefresh: 'off' })
+        })
+        await pg.close()
+      }
+    }
+    // 瀏覽器會把 \r\n 與單獨的 \r 換成 \n：檔案沒有變動時不說成已修改，也不標示改動
+    for (const eol of ['\r\n', '\r']) {
+      for (const autoRefresh of ['off', 'local']) {
+        const name = `${JSON.stringify(eol)}，自動更新 ${autoRefresh}`
+        const text = `# 換行\n\n- [ ] 任務\n\n內文\n`.replaceAll('\n', eol)
+        await opfs.write('race.md', text)
+        await sw.evaluate(
+          ([url, autoRefresh]) => {
+            self.realFetch = self.fetch
+            let failed = false
+            self.fetch = async (input, init) => {
+              if (String(input) !== url || failed) return self.realFetch(input, init)
+              failed = true
+              throw new TypeError('Failed to fetch')
+            }
+            return Markloupe.saveSettings({ autoRefresh })
+          },
+          [raceUrl, autoRefresh],
+        )
+        const pg = await openDoc(raceUrl)
+        try {
+          if (autoRefresh === 'local') await pg.waitForFunction(() => !document.querySelector('.ml-task-box').dataset.mlReadonly, null, { timeout: 4000 })
+          await pg.locator('input.ml-task-box').click()
+          const toast = await (await pg.waitForSelector('.ml-toast.show')).textContent()
+          assert.ok(toast.startsWith('已勾選'), `${name}：${toast}`)
+          assert.equal((await opfs.read('race.md')).text, text.replace('[ ]', '[x]'), name)
+          assert.equal(await pg.locator('.markdown-body [class*="ml-change"]').count(), 0, `${name}：沒有改動標記`)
+        } finally {
+          await sw.evaluate(() => {
+            self.fetch = self.realFetch
+            return Markloupe.saveSettings({ autoRefresh: 'off' })
+          })
+          await pg.close()
+        }
+      }
+    }
+    // 開著的 Big5 文件改存成 UTF-8，自動更新關閉：點擊時重新讀取，內容不同就先重新載入
+    const file = join(taskDir, 'race.md')
+    writeFileSync(file, Buffer.from(big5))
+    await sw.evaluate(async b => {
+      const w = await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('work')).getFileHandle('race.md')).createWritable()
+      await w.write(new Uint8Array(b))
+      await w.close()
+    }, big5)
+    const pg = await openDoc(raceUrl)
+    try {
+      await opfs.write('race.md', src)
+      await pg.locator('input.ml-task-box').click()
+      await pg.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent === '已重新讀取檔案，請確認後再點一次')
+      assert.equal((await opfs.read('race.md')).text, src)
+      await pg.locator('input.ml-task-box').click()
+      await pg.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent.startsWith('已勾選'))
+      assert.equal((await opfs.read('race.md')).text, written)
+    } finally {
+      await pg.close()
     }
   })
   await check('勾選寫回：頁面採用寫入後或衝突時的內容後，檔案立即被改回原狀，自動更新仍讀到變更', async () => {

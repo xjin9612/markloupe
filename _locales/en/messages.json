@@ -301,7 +301,7 @@
     "message": "The file was changed elsewhere and has been reloaded. Click again."
   },
   "taskConflictKept": {
-    "message": "The file was changed elsewhere, so nothing was saved. This page still shows the earlier content"
+    "message": "The file was changed elsewhere, so your change was not kept. This page still shows the earlier content"
   },
   "reloadPage": {
     "message": "Reload"
@@ -330,11 +330,23 @@
   "taskNotUtf8": {
     "message": "This file is not UTF-8 and cannot be saved"
   },
+  "taskUnreadable": {
+    "message": "This file cannot be read right now, so it cannot be saved. Try again in a moment"
+  },
+  "taskReread": {
+    "message": "The file has been read again. Check the task and click again"
+  },
   "taskError": {
     "message": "Could not save: $1"
   },
   "unknownError": {
     "message": "unknown error"
+  },
+  "refreshEmpty": {
+    "message": "This file is empty right now, so this page still shows the earlier content"
+  },
+  "refreshNotUtf8": {
+    "message": "This file is not UTF-8 right now, so this page still shows the earlier content"
   },
   "orphanBefore": {
     "message": "Markloupe was updated — "

@@ -301,7 +301,7 @@
     "message": "檔案已在其他地方修改，已重新載入，請再點一次"
   },
   "taskConflictKept": {
-    "message": "檔案已在其他地方修改，沒有寫入。畫面仍是修改前的內容"
+    "message": "檔案已在其他地方修改，這次勾選未能保留。畫面仍是修改前的內容"
   },
   "reloadPage": {
     "message": "重新載入"
@@ -330,11 +330,23 @@
   "taskNotUtf8": {
     "message": "此檔案不是 UTF-8 編碼，無法寫回"
   },
+  "taskUnreadable": {
+    "message": "暫時讀不到這個檔案，無法寫回，請稍後再試"
+  },
+  "taskReread": {
+    "message": "已重新讀取檔案，請確認後再點一次"
+  },
   "taskError": {
     "message": "寫回失敗：$1"
   },
   "unknownError": {
     "message": "未知錯誤"
+  },
+  "refreshEmpty": {
+    "message": "這個檔案目前是空的，畫面保留先前的內容"
+  },
+  "refreshNotUtf8": {
+    "message": "這個檔案目前不是 UTF-8 編碼，畫面保留先前的內容"
   },
   "orphanBefore": {
     "message": "擴充功能已更新，"
