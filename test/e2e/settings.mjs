@@ -379,6 +379,12 @@ await run(async () => {
       })
       await new Promise(r => setTimeout(r, 500))
       assert.equal((await local()).lineHeight, 1.5, '關閉後不套用')
+      // 其他電腦的變更已經排隊等著套用時才關閉
+      await sw.evaluate(async () => {
+        await chrome.storage.local.set({ 'markloupe:sync': true })
+        await Promise.all([Markloupe.setSyncEnabled(false), Markloupe.pullSync()])
+      })
+      assert.equal((await local()).lineHeight, 1.5, '排隊期間關閉，不套用')
       // 重新開啟：雲端已有設定，套用到這台
       await sw.evaluate(() => Markloupe.setSyncEnabled(true))
       assert.equal((await local()).lineHeight, 2.3)
@@ -421,6 +427,7 @@ await run(async () => {
     const saved = await sw.evaluate(() => chrome.storage.local.get(null))
     try {
       const r = await sw.evaluate(async () => {
+        await Markloupe.setSyncEnabled(false) // 等前一項測試留下的同步做完，之後的也不再套用
         await chrome.storage.local.remove(['markloupe:settings'])
         await chrome.storage.local.set({
           'marklens:settings': { lineHeight: 1.6 },
@@ -428,7 +435,6 @@ await run(async () => {
           'marklens:sample': { 'file:///a.md': 120 },
           'marklens:device': 'old-id',
           'markloupe:device': 'new-id',
-          'markloupe:sync': false, // 不讓 background 把搬進 storage.sync 的資料套用回本機，影響之後的測試
         })
         await chrome.storage.sync.clear()
         await chrome.storage.sync.set({ 'marklens:customCss': 'p{}' })

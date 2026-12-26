@@ -49,6 +49,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Live reload no longer clears the page when a file becomes empty, and no longer stays on the earlier content without saying why when a file is saved in an encoding other than UTF-8, such as Big5. In both cases the page keeps the content it had, and once the file has been that way for about 2 seconds, a message says so and offers to reload. The message goes away when the page shows the content of the file again. A file that was not UTF-8 when you opened it gets the message when its content changes
 - Live reload works on raw files on GitHub, and on other sites that show the file in a sandbox. GitHub can take about 5 minutes to serve a new version
 - Live reload no longer turns a web page that is not UTF-8 into unreadable text. If the server states the encoding, the page updates as usual. Otherwise the page keeps the content it had, and says so when the content changes
+- Turning settings sync off takes effect at once. A change that had just arrived from another computer could still be applied
 - A file that is completely empty when you open or reload it is updated as soon as it has content. It used to stay blank until you reloaded it
 - In very short windows, the brief message at the bottom no longer covers the buttons of the messages at the top
 - Markloupe uses less memory when many large files are open, or when a Word export leaves out images that do not fit
