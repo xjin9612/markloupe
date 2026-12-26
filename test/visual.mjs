@@ -1,5 +1,5 @@
 // 視覺回歸測試：把幾個固定畫面截圖，與 test/visual/<平台>/ 的基準圖逐像素比對，找出版面跑掉的地方
-// 用法：npm run test:visual            比對；沒有基準圖的畫面會直接建立基準
+// 用法：npm run test:visual            比對；沒有基準圖的畫面算失敗
 //       npm run test:visual -- --update 以目前畫面覆寫全部基準圖（確認改動是預期的之後）
 // 字型隨作業系統不同，基準圖依平台分開存放（linux、win32、darwin），各自在該平台上建立
 // 差異圖輸出到 SHOT_DIR（預設為系統暫存目錄）下的 ml-visual/：紅色是不同的像素
@@ -187,9 +187,14 @@ try {
       const [p, png] = await shoot()
       page = p
       writeFileSync(join(outDir, `${name}.actual.png`), png)
-      if (update || !existsSync(file)) {
+      if (update) {
         writeFileSync(file, png)
-        results.push(`＋ ${name}：${update ? '已更新' : '已建立'}基準圖`)
+        results.push(`＋ ${name}：已更新基準圖`)
+        continue
+      }
+      if (!existsSync(file)) {
+        failed++
+        results.push(`✘ ${name}：沒有基準圖，確認畫面正確後加 --update 建立（目前畫面 ${join(outDir, `${name}.actual.png`)}）`)
         continue
       }
       const r = await compare(blank, readFileSync(file), png)
