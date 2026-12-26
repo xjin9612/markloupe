@@ -811,6 +811,10 @@ html.markloupe .markdown-body td {
   overflow-wrap: break-word;
   max-width: 40em;
 }
+/* 中日韓文字的最小欄寬（table.js 的 markCjkCells）：短的文字排成一行，長的一行約 6 個字，放不下就橫向捲動。
+   短的不以 em 設寬度：macOS 的中文字略寬於 1em，剛好的寬度仍會折行 */
+html.markloupe .markdown-body table:not(.ml-sized) .ml-cjk-short { white-space: nowrap; }
+html.markloupe .markdown-body table:not(.ml-sized) .ml-cjk-long { min-width: 6em; }
 html.markloupe .markdown-body th { font-weight: 600; background: var(--subtle); position: relative; }
 html.markloupe .markdown-body tr:nth-child(2n) td { background: var(--subtle); }
 html.markloupe .markdown-body tbody tr:hover td { background: var(--hover); }
@@ -818,7 +822,7 @@ html.markloupe .ml-nowrap :is(th, td) { white-space: nowrap; max-width: none; }
 
 /* 固定欄寬模式（拖拉過之後） */
 html.markloupe .markdown-body table.ml-sized { table-layout: fixed; }
-html.markloupe .markdown-body table.ml-sized :is(th, td) { max-width: none; overflow: hidden; overflow-wrap: anywhere; }
+html.markloupe .markdown-body table.ml-sized :is(th, td) { min-width: 0; max-width: none; overflow: hidden; overflow-wrap: anywhere; }
 html.markloupe .ml-nowrap table.ml-sized :is(th, td) { text-overflow: ellipsis; }
 html.markloupe .markdown-body table.ml-measure { width: auto !important; }
 html.markloupe .markdown-body table.ml-measure :is(th, td) { white-space: nowrap; max-width: none; }
@@ -965,7 +969,7 @@ html.markloupe { page: markloupe; }
 html.markloupe .ml-print-measure table { width: min-content !important; max-width: none; table-layout: auto !important; }
 html.markloupe .ml-print-measure table > colgroup.ml-colgroup { display: none; }
 html.markloupe .ml-print-measure tr[hidden] { display: table-row !important; }
-html.markloupe .ml-print-measure table :is(th, td) { white-space: normal !important; overflow-wrap: break-word !important; }
+html.markloupe .ml-print-measure table :is(th, td) { min-width: 0 !important; white-space: normal !important; overflow-wrap: break-word !important; }
 
 @media print {
   html.markloupe :is(.ml-toc, .ml-toolbar, .ml-focus-exit, .ml-progress, .ml-table-bar, .ml-code-bar, .ml-anchor, .ml-heading-copy, .ml-fold, .ml-col-resizer) { display: none !important; }
@@ -991,7 +995,7 @@ html.markloupe .ml-print-measure table :is(th, td) { white-space: normal !import
   html.markloupe .markdown-body .ml-table { width: auto; min-width: 0; margin-inline: 0; }
   html.markloupe .markdown-body table { width: auto !important; max-width: 100%; table-layout: auto !important; }
   html.markloupe .markdown-body table > colgroup.ml-colgroup { display: none; }
-  html.markloupe .markdown-body table :is(th, td) { white-space: normal !important; overflow: visible !important; overflow-wrap: anywhere !important; }
+  html.markloupe .markdown-body table :is(th, td) { min-width: 0 !important; white-space: normal !important; overflow: visible !important; overflow-wrap: anywhere !important; }
   html.markloupe .markdown-body table.ml-print-fit :is(th, td) { overflow-wrap: break-word !important; }
   /* 放不下的表格縮小留白，欄位才不會窄到一字一行 */
   html.markloupe .markdown-body table:not(.ml-print-fit) :is(th, td) { padding-inline: 4px; }
