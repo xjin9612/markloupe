@@ -72,6 +72,38 @@ await run(async () => {
       await vp.close()
     }
   })
+  await check('大檔：先換到新頁，顯示介面與「載入中」，排好版後收起；小檔不出現', async () => {
+    const dir = join(work, 'big')
+    mkdirSync(dir)
+    writeFileSync(join(dir, 'small.md'), '# 小\n\n[大](big.md)\n')
+    writeFileSync(join(dir, 'big.md'), `# 大\n\n${'## 節\n\n這一段文字用來把文件撐大，內容重複很多次。\n\n'.repeat(6000)}[小](small.md)\n`)
+    const pg = await openDoc(pathToFileURL(join(dir, 'small.md')).href)
+    try {
+      // 每個影格記下看得到什麼：載入中、介面、內文
+      await pg.addInitScript(() => {
+        const r = (window.__seen = [])
+        const tick = () => {
+          const s = ['.ml-loading', '.ml-toolbar', '.markdown-body h1'].map(q => +!!document.querySelector(q)).join('')
+          if (r.at(-1) !== s) r.push(s)
+          requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+      })
+      const go = async (text, h1) => {
+        await pg.evaluate(t => [...document.querySelectorAll('.markdown-body a')].find(a => a.textContent === t).click(), text)
+        await pg.waitForFunction(t => document.querySelector('.markdown-body h1') && document.title === t, h1, { timeout: 30000 })
+        await pg.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
+        return pg.evaluate(() => window.__seen)
+      }
+      const big = await go('大', '大')
+      assert.ok(big.includes('110'), `排版前要先看到載入中與介面：${big}`)
+      assert.equal(big.at(-1), '011', `${big}`)
+      const small = await go('小', '小')
+      assert.ok(small.every(s => s[0] === '0'), `${small}`)
+    } finally {
+      await pg.close()
+    }
+  })
   await check('開新分頁時，等待畫面的每個影格都沿用上次的主題（Markloupe 深色、系統淺色），同時開好幾個分頁也一樣', async () => {
     const before = (await sw.evaluate(() => Markloupe.loadSettings())).theme
     const opened = []

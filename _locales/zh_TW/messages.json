@@ -1205,5 +1205,8 @@
   },
   "codeBlock": {
     "message": "程式碼"
+  },
+  "loading": {
+    "message": "載入中…"
   }
 }

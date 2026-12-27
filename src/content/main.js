@@ -61,6 +61,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
   Markloupe.WEB_REFRESH_MAX_MS = 60000
   const FAIL_COUNT = 3
   Markloupe.FAIL_NOTICE_MS = 10000
+  const BIG_DOC = 150000 // 原文超過這個字數時，排版前先顯示「載入中」
 
   class App {
     /**
@@ -121,7 +122,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       }
     }
 
-    mount() {
+    async mount() {
       const root = document.documentElement
       // 擴充功能更新後才會用到的提示，先取一次存進快取（屆時 chrome.i18n 已無法使用）
       for (const k of ['orphanNotice', 'orphanReload']) t(k)
@@ -159,6 +160,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         this.ui.sync('section')
       })
 
+      if (this.raw.length > BIG_DOC) await this.showLoading()
       this.render(this.raw)
       this.applyLive()
       this.startRefresh()
@@ -221,6 +223,21 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
       if (location.hash) this.scrollToHash()
       else if (this.settings.rememberScroll) this.restoreScroll()
+      this.doneLoading?.()
+    }
+
+    /** 大檔排版要一秒以上，期間畫面不會動：先換到新頁、畫出介面與「載入中」，再開始排版 */
+    async showLoading() {
+      const loading = h('div', { class: 'ml-loading', attrs: { role: 'status' } }, [h('i', {}), h('span', { text: t('loading') })])
+      this.main.append(loading)
+      this.applyLive()
+      await Markloupe.revealPage?.()
+      // 等到真的畫出來；背景分頁沒有影格，不等
+      const frame = () => new Promise(done => requestAnimationFrame(done))
+      const painted = frame().then(frame)
+      await Promise.race([painted, new Promise(done => setTimeout(done, document.hidden ? 0 : 500))])
+      // 排版與第一次畫出內文在同一個影格裡完成，移除後不會先閃出空白
+      this.doneLoading = () => loading.remove()
     }
 
     /* ---------- 介面用到的狀態 ---------- */
@@ -1571,12 +1588,13 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     }
     await Markloupe.initI18n(settings.uiLang)
     Markloupe.app = new App(settings, pre, raw, rawError, rawDigest)
-    Markloupe.app.mount()
+    await Markloupe.app.mount()
     // 排版完成：結束換頁轉場，從舊畫面直接換成新頁
     Markloupe.revealPage?.()
   }
 
   boot().catch(err => {
+    Markloupe.app?.doneLoading?.()
     reveal()
     console.error('[Markloupe]', err)
   })
