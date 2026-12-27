@@ -348,14 +348,8 @@
   "refreshFailedWeb": {
     "message": "Can’t reach this site. This page still shows the old content"
   },
-  "orphanBefore": {
-    "message": "Markloupe was updated. Please "
-  },
   "orphanReload": {
     "message": "Reload"
-  },
-  "orphanAfter": {
-    "message": " this page"
   },
   "mermaidChart": {
     "message": "Diagram"
@@ -1215,12 +1209,6 @@
   "widthCustomShort": {
     "message": "Custom"
   },
-  "widthOf": {
-    "message": "Width: $1"
-  },
-  "themeOf": {
-    "message": "Theme: $1"
-  },
   "shellOf": {
     "message": "Interface: $1"
   },
@@ -1239,9 +1227,6 @@
   "focusName": {
     "message": "Focus mode"
   },
-  "copyGroup": {
-    "message": "Copy"
-  },
   "pinSide": {
     "message": "Keep open at the side (t)"
   },
@@ -1256,9 +1241,6 @@
   },
   "searchAll": {
     "message": "Search sections, files or tools"
-  },
-  "searchAllTitle": {
-    "message": "Search (/)"
   },
   "searchHeadings": {
     "message": "Sections"
@@ -1355,5 +1337,8 @@
   },
   "featShell": {
     "message": "<b>Interface</b>: choose from three under Layout."
+  },
+  "orphanNotice": {
+    "message": "Markloupe was updated. Reload this page"
   }
 }

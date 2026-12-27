@@ -234,7 +234,7 @@ for (const { lang, dir, demo, table: tableDoc, readme, text, promoText, captions
     // 檔案分頁：Markloupe 自己的 README 與它所在的資料夾
     '3-files': async () => {
       const p = await open(doc(readme), 'light')
-      await p.click('.ml-side-tab:nth-child(2)')
+      await p.click('.ml-side-tabs button:nth-of-type(2)')
       await p.waitForSelector('.ml-files-file.active')
       await p.mouse.move(WIDTH - 1, HEIGHT - 1)
       return p

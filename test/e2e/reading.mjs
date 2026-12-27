@@ -3,7 +3,7 @@ import { writeFileSync, copyFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-import { check, ctx, exportFrom, gotoPopup, openDoc, page, pageUntil, PNG, port, realManifest, root, run, shotDir, sw, until, visible, work } from './harness.mjs'
+import { act, check, ctx, exportFrom, gotoPopup, openDoc, page, pageUntil, PNG, port, realManifest, root, run, shotDir, sw, until, visible, widthOf, work } from './harness.mjs'
 
 await run(async () => {
   /* ---------- 首次安裝引導頁 ---------- */
@@ -242,7 +242,7 @@ await run(async () => {
   })
 
   /* ---------- 無障礙 ---------- */
-  await check('無障礙：按鈕都有可念的名稱，不宣告未實作方向鍵的 tree／tablist', async () => {
+  await check('無障礙：按鈕都有可念的名稱，不宣告未實作方向鍵的 tree', async () => {
     const bad = await page.$$eval('#ml-root button', btns =>
       btns
         .filter(b => b.offsetParent)
@@ -255,7 +255,7 @@ await run(async () => {
         .filter(x => !/[\p{L}\p{N}]/u.test(x.name)),
     )
     assert.deepEqual(bad, [], JSON.stringify(bad))
-    assert.equal(await page.locator('[role="tree"], [role="treeitem"], [role="tablist"]').count(), 0)
+    assert.equal(await page.locator('[role="tree"], [role="treeitem"]').count(), 0)
   })
   await check('無障礙：標題的名稱是文字與圖片的替代文字，不含摺疊、連結與複製按鈕', async () => {
     const file = join(work, 'heading-names.md')
@@ -279,7 +279,7 @@ await run(async () => {
       return `${s.outlineStyle} ${s.outlineWidth}`
     })
     assert.equal(outline, 'solid 2px')
-    const small = await page.$$eval('#ml-root :is(.ml-btn, .ml-tool, .ml-side-tab, .ml-files-up, .ml-fold, .ml-table-filter)', els =>
+    const small = await page.$$eval('#ml-root :is(button:not(.ml-heading-copy), .ml-row, .ml-table-filter)', els =>
       els
         .filter(el => el.offsetParent)
         .map(el => {
@@ -338,29 +338,44 @@ await run(async () => {
     await page.keyboard.press('r')
     assert.equal(await visible(page, '.ml-body'), true)
   })
-  await check('按 / 開啟搜尋；輸入框內按 r 不觸發；Esc 關閉', async () => {
+  await check('搜尋：按 / 進入，章節、功能、檔案一起找；方向鍵與 Enter 選取，輸入框內按 r 不觸發，Esc 先清除再離開', async () => {
     await page.locator('.ml-body').click({ position: { x: 5, y: 5 } })
     await page.keyboard.press('/')
-    assert.equal(await page.evaluate(() => document.activeElement.classList.contains('ml-toc-search')), true)
+    const inAsk = () => page.evaluate(() => document.activeElement.classList.contains('ml-ask-input'))
+    const hits = () => page.$$eval('.ml-hits [role=option]', els => els.map(el => el.querySelector('.ml-row-name').firstChild.textContent + (el.getAttribute('aria-selected') === 'true' ? '*' : '')))
+    assert.equal(await inAsk(), true)
     // 焦點框只畫在外層容器，輸入框本身不再疊一層
     assert.equal(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), 'none')
-    assert.equal(await visible(page, '.ml-side-tabs'), false, '搜尋時分頁標籤換成搜尋框')
-    try {
-      await page.keyboard.type('r')
-      assert.equal(await visible(page, '.ml-body'), true, '輸入框裡的 r 不應切換原始文字')
-      await page.fill('.ml-toc-search', '表格')
-      const shown = await page.locator('.ml-toc-list li:not([hidden])').allTextContents()
-      assert.ok(shown.length > 0 && shown.every(s => s.includes('表格')), shown.join('|'))
-    } finally {
-      await page.keyboard.press('Escape')
-    }
-    assert.equal(await visible(page, '.ml-side-search'), false)
-    assert.equal(await page.inputValue('.ml-toc-search'), '')
-    assert.equal(await page.evaluate(() => document.activeElement.classList.contains('ml-side-icon')), true, 'Esc 後焦點回到搜尋按鈕')
+    await page.keyboard.type('r')
+    assert.equal(await visible(page, '.ml-body'), true, '輸入框裡的 r 不應切換原始文字')
+    await page.fill('.ml-ask-input', '安全性')
+    assert.deepEqual(await page.$$eval('.ml-hits .ml-group', els => els.map(el => el.textContent)), ['章節'])
     await page.keyboard.press('Enter')
-    await page.click('.ml-side-search-close')
-    assert.equal(await page.evaluate(() => document.activeElement.classList.contains('ml-side-icon')), true, '按關閉後也是')
-    await page.locator('.ml-body').click({ position: { x: 5, y: 5 } })
+    assert.equal(await page.evaluate(() => decodeURIComponent(location.hash)), '#安全性')
+    assert.equal(await inAsk(), false, '選取後離開輸入框，快捷鍵才能接著用')
+    // 功能：別名也找得到
+    await page.keyboard.press('/')
+    await page.keyboard.type('dark')
+    assert.ok((await page.textContent('.ml-hits')).includes('主題：深色'))
+    await page.keyboard.press('Escape')
+    assert.equal(await page.inputValue('.ml-ask-input'), '')
+    assert.equal(await visible(page, '.ml-hits'), false)
+    assert.equal(await inAsk(), true, '第一次 Esc 清除文字')
+    await page.keyboard.press('Escape')
+    assert.equal(await inAsk(), false, '第二次離開輸入框')
+    await page.keyboard.press('/')
+    await page.keyboard.type('找不到這種東西')
+    assert.equal(await page.textContent('.ml-hits'), '找不到「找不到這種東西」')
+    await page.click('.ml-ask-clear')
+    assert.equal(await visible(page, '.ml-hits'), false)
+    // 方向鍵移動選取
+    await page.keyboard.type('列印')
+    const first = await hits()
+    await page.keyboard.press('ArrowDown')
+    const second = await hits()
+    assert.ok(first[0].endsWith('*') && second[1].endsWith('*') && !second[0].endsWith('*'), JSON.stringify([first, second]))
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
   })
   await check('跳到內容：第一次 Tab 出現，按下後焦點移到畫面頂端的段落，不捲動；專注模式不需要', async () => {
     const file = join(work, 'skip.md')
@@ -409,17 +424,17 @@ await run(async () => {
       for (const key of ['t', 'r', 'w', 'd', '[', ']', 'f', 'n', 'p', '+', '-', '0', '/']) await kp.keyboard.press(key)
       assert.deepEqual(await state(), before)
       assert.equal((await sw.evaluate(() => Markloupe.loadSettings())).theme, 'auto')
-      const titles = await kp.$$eval('#ml-root :is(.ml-tool, .ml-focus-exit)[title]', els => els.map(el => el.title))
+      const titles = await kp.$$eval('#ml-root button[title]', els => els.map(el => el.title))
       assert.deepEqual(titles.filter(s => /（(?:[a-z/[\]] ?|.*鍵)/.test(s)), [])
-      assert.ok(titles.includes('全部摺疊') && titles.includes('文字寬度') && titles.includes('離開專注模式'), titles.join('|'))
+      assert.ok(['切換原始文字', '專注模式', '離開專注模式', '顯示或隱藏側邊欄'].every(x => titles.includes(x)), titles.join('|'))
       await sw.evaluate(async url => onCommand('toggle-raw', (await chrome.tabs.query({ url }))[0]), kp.url())
       await kp.waitForFunction(() => document.documentElement.classList.contains('ml-raw'))
       await kp.setViewportSize({ width: 420, height: 800 })
       await sw.evaluate(async url => onCommand('toggle-raw', (await chrome.tabs.query({ url }))[0]), kp.url())
       await kp.waitForFunction(() => !document.documentElement.classList.contains('ml-raw'))
-      await kp.click('.ml-tool-toc')
+      await kp.click('.ml-tool-side')
       await kp.keyboard.press('Escape')
-      assert.equal(await kp.evaluate(() => document.documentElement.classList.contains('ml-toc-open')), false, 'Esc 照常')
+      assert.equal(await visible(kp, '.ml-panel'), false, 'Esc 照常')
     } finally {
       await kp.close()
       await sw.evaluate(() => Markloupe.saveSettings({ singleKeys: true }))
@@ -439,33 +454,34 @@ await run(async () => {
   await check('窄螢幕收起的側邊欄不能取得焦點；打開後可以，改回寬視窗後恢復', async () => {
     const np = await openDoc()
     try {
-      const inert = () => np.$eval('.ml-toc', el => el.inert)
-      assert.equal(await inert(), false)
+      const closed = () => np.$eval('.ml-panel', el => el.hidden)
+      assert.equal(await closed(), false)
       await np.setViewportSize({ width: 420, height: 800 })
-      await np.waitForFunction(() => document.querySelector('.ml-toc').inert)
+      await np.waitForFunction(() => document.querySelector('.ml-panel').hidden)
       await np.keyboard.press('Tab')
-      assert.equal(await np.evaluate(() => !!document.activeElement.closest('.ml-toc')), false)
-      await np.click('.ml-tool-toc')
-      assert.equal(await inert(), false)
-      assert.equal(await np.evaluate(() => !!document.activeElement.closest('.ml-toc')), true, '打開後焦點在側邊欄')
+      assert.equal(await np.evaluate(() => !!document.activeElement.closest('.ml-panel')), false)
+      await np.click('.ml-tool-side')
+      assert.equal(await closed(), false)
+      assert.equal(await np.evaluate(() => !!document.activeElement.closest('.ml-panel')), true, '打開後焦點在側邊欄')
       for (const key of ['Tab', 'Shift+Tab']) {
         const seen = new Set()
         for (let i = 0; i < 40; i++) {
           await np.keyboard.press(key)
-          seen.add(await np.evaluate(() => (document.activeElement.closest('.ml-toc') ? 'in' : document.activeElement.className)))
+          seen.add(await np.evaluate(() => (document.activeElement.closest('.ml-panel') ? 'in' : document.activeElement.className)))
         }
         assert.deepEqual([...seen], ['in'], `${key} 留在側邊欄`)
       }
       await np.keyboard.press('Escape')
-      assert.equal(await inert(), true)
-      assert.equal(await np.evaluate(() => document.activeElement.classList.contains('ml-tool-toc')), true, '關閉後焦點回到按鈕')
+      assert.equal(await closed(), true)
+      assert.equal(await np.evaluate(() => document.activeElement.classList.contains('ml-tool-side')), true, '關閉後焦點回到按鈕')
       await np.keyboard.press('/')
-      for (let i = 0; i < 2; i++) await np.keyboard.press('Escape') // 先關搜尋，再關側邊欄
-      assert.equal(await np.evaluate(() => document.activeElement.classList.contains('ml-tool-toc')), true, '從搜尋關閉後焦點也回到按鈕')
+      await np.keyboard.type('a')
+      for (let i = 0; i < 2; i++) await np.keyboard.press('Escape') // 先清除文字，再關側邊欄
+      assert.equal(await np.evaluate(() => document.activeElement.classList.contains('ml-tool-side')), true, '從搜尋關閉後焦點也回到按鈕')
       for (const mode of ['r', 'f']) {
         await np.keyboard.press('t')
         await np.keyboard.press(mode)
-        assert.equal(await inert(), true, `按 ${mode} 後側邊欄收起`)
+        assert.equal(await closed(), true, `按 ${mode} 後側邊欄收起`)
         // 側邊欄沒有把 Tab 攔下來。Shift+Tab 會不會把焦點移出頁面各平台不同，只看第一次 Tab 的焦點
         await np.evaluate(() => {
           window.mlOnTab = e => e.key === 'Tab' && (window.mlTab = e)
@@ -474,7 +490,7 @@ await run(async () => {
         const tabs = []
         for (const key of ['Tab', 'Shift+Tab', 'Tab']) {
           await np.keyboard.press(key)
-          tabs.push(await np.evaluate(() => [window.mlTab.defaultPrevented, document.activeElement.tagName, !!document.activeElement.closest('.ml-toc')]))
+          tabs.push(await np.evaluate(() => [window.mlTab.defaultPrevented, document.activeElement.tagName, !!document.activeElement.closest('.ml-panel')]))
         }
         await np.evaluate(() => removeEventListener('keydown', window.mlOnTab))
         assert.deepEqual(tabs.map(([prevented, , inToc]) => prevented || inToc), [false, false, false], `按 ${mode} 後：${JSON.stringify(tabs)}`)
@@ -483,7 +499,7 @@ await run(async () => {
         await np.keyboard.press(mode)
       }
       await np.setViewportSize({ width: 1400, height: 800 })
-      await np.waitForFunction(() => !document.querySelector('.ml-toc').inert)
+      await np.waitForFunction(() => !document.querySelector('.ml-panel').hidden)
     } finally {
       await np.close()
     }
@@ -492,7 +508,7 @@ await run(async () => {
   /* ---------- 摺疊 ---------- */
   const hiddenCount = () => page.locator('.markdown-body > [hidden]').count()
   await check('全部摺疊：單一 H1 時改摺 H2，H1 不摺', async () => {
-    await page.click('text=全部摺疊')
+    await act(page, 'foldAll')
     const h1Folded = await page.$eval('.markdown-body > h1', el => el.classList.contains('ml-folded'))
     assert.equal(h1Folded, false)
     assert.ok((await hiddenCount()) > 5)
@@ -548,7 +564,7 @@ await run(async () => {
       await np.close()
     }
   })
-  await check('專注模式：f 或寬度選單（窄螢幕為字級選單）進入，隱藏工具列與側邊欄；重新整理後保留，按 f 或右上角按鈕離開', async () => {
+  await check('專注模式：f 或工具列的按鈕（窄螢幕在「更多」裡）進入，隱藏工具列與側邊欄；重新整理後保留，按 f 或右上角按鈕離開', async () => {
     const fp = await openDoc()
     const visible = sel => fp.locator(sel).first().isVisible()
     try {
@@ -556,7 +572,7 @@ await run(async () => {
       await fp.keyboard.press('f')
       await fp.waitForFunction(() => document.documentElement.classList.contains('ml-focus'))
       assert.equal(await visible('.ml-toolbar'), false)
-      assert.equal(await visible('.ml-toc'), false)
+      assert.equal(await visible('.ml-panel'), false)
       assert.ok((await fp.textContent('.ml-toast')).includes('按 f 或右上角的按鈕離開'))
       // 只影響目前分頁，重新整理後保留
       await fp.reload()
@@ -564,17 +580,14 @@ await run(async () => {
       await fp.keyboard.press('f')
       await fp.waitForFunction(() => !document.documentElement.classList.contains('ml-focus'))
       assert.equal(await visible('.ml-toolbar'), true)
-      // 寬度選單也能進入
-      await fp.click('.ml-tool-width')
-      await fp.click('.ml-menu-item:has-text("專注模式")')
+      await fp.click('.ml-tool-focus')
       await fp.waitForFunction(() => document.documentElement.classList.contains('ml-focus'))
       // 只用滑鼠：右上角的按鈕離開
       await fp.click('.ml-focus-exit')
       await fp.waitForFunction(() => !document.documentElement.classList.contains('ml-focus'))
       assert.equal(await visible('.ml-focus-exit'), false)
-      // 窄螢幕藏起寬度按鈕，改從字級選單進入
-      await fp.setViewportSize({ width: 700, height: 800 })
-      await fp.click('.ml-tool-font')
+      await fp.setViewportSize({ width: 420, height: 800 })
+      await fp.click('.ml-tool-more')
       await fp.click('.ml-menu-item:has-text("專注模式")')
       await fp.waitForFunction(() => document.documentElement.classList.contains('ml-focus'))
       await fp.click('.ml-focus-exit')
@@ -649,7 +662,7 @@ await run(async () => {
         assert.equal(await tp.evaluate(() => scrollY), y)
       }
       await tp.keyboard.press('Tab')
-      assert.equal(await tp.evaluate(() => !!document.activeElement.closest('.ml-toc')), false)
+      assert.equal(await tp.evaluate(() => !!document.activeElement.closest('.ml-panel')), false)
     } finally {
       await tp.close()
     }
@@ -657,15 +670,15 @@ await run(async () => {
   await check('回到頂部按鈕：捲動後才出現，出現前保留位置，其他按鈕不位移', async () => {
     const tp = await openDoc(pathToFileURL(join(root, 'docs/demo.md')).href)
     try {
-      const xs = () => tp.$$eval('.ml-toolbar .ml-tool', els => els.filter(el => !el.classList.contains('ml-tool-top')).map(el => Math.round(el.getBoundingClientRect().left)))
+      const xs = () => tp.$$eval('.ml-toolbar button:not(.ml-up)', els => els.map(el => Math.round(el.getBoundingClientRect().left)))
       // 同一份文件會還原上次的捲動位置（其他檢查可能捲過），先回到頂端
       // 還原可能在這之後才完成，所以邊等邊捲
-      await tp.waitForFunction(() => (scrollTo(0, 0), getComputedStyle(document.querySelector('.ml-tool-top')).visibility === 'hidden'))
+      await tp.waitForFunction(() => (scrollTo(0, 0), getComputedStyle(document.querySelector('.ml-toolbar .ml-up')).visibility === 'hidden'))
       const before = await xs()
       await tp.evaluate(() => scrollTo(0, 1200))
-      await tp.waitForFunction(() => getComputedStyle(document.querySelector('.ml-tool-top')).visibility === 'visible')
+      await tp.waitForFunction(() => getComputedStyle(document.querySelector('.ml-toolbar .ml-up')).visibility === 'visible')
       assert.deepEqual(await xs(), before, '其他按鈕的位置不變')
-      await tp.click('.ml-tool-top')
+      await tp.click('.ml-toolbar .ml-up')
       await tp.waitForFunction(() => scrollY === 0)
     } finally {
       await tp.close()
@@ -694,9 +707,9 @@ await run(async () => {
     assert.ok(err.block[0] >= err.text[0] && err.block[1] <= err.text[1], `Mermaid 錯誤區塊 ${err.block} 應在文字欄 ${err.text} 內`)
   })
   await check('再按全部摺疊不會卡住；全部展開恢復', async () => {
-    await page.click('text=全部摺疊')
+    await act(page, 'foldAll')
     assert.ok((await hiddenCount()) > 0, '再按一次仍是摺疊狀態')
-    await page.click('text=全部展開')
+    await act(page, 'unfoldAll')
     assert.equal(await hiddenCount(), 0)
     assert.equal(await page.locator('.ml-toc-folded').count(), 0)
   })
@@ -760,23 +773,23 @@ await run(async () => {
   const p4 = await openDoc(`http://127.0.0.1:${port}/docs/readme.md`)
   await check('http:// 渲染', async () => {
     assert.equal(await p4.locator('.markdown-body h1').count(), 1)
-    assert.equal(await p4.locator('.ml-side-tab:text("檔案")').isVisible(), false, '網路上的頁面沒有檔案分頁')
+    assert.equal(await p4.locator('.ml-side-tabs button:text("檔案")').isVisible(), false, '網路上的頁面沒有檔案分頁')
     // 網頁上沒有最近分頁：同源的網站讀得到頁面 DOM
     assert.equal(await p4.locator('.ml-recent').count(), 0)
-    assert.equal(await p4.locator('.ml-side-tab:text("最近")').isVisible(), false)
+    assert.equal(await p4.locator('.ml-side-tabs button:text("最近")').isVisible(), false)
     assert.equal(await p4.locator('input.ml-task-box').first().getAttribute('data-ml-readonly'), 'taskReadonlyRemote')
   })
   await check('網頁上的分頁狀態不寫進網站的儲存空間（網站無法藉此偵測 Markloupe）', async () => {
     await p4.bringToFront()
     await p4.locator('.ml-body').click({ position: { x: 5, y: 5 } })
-    const before = await p4.textContent('.ml-tool-width')
+    const before = await widthOf(p4)
     await p4.keyboard.press('w')
-    assert.notEqual(await p4.textContent('.ml-tool-width'), before, '寬度仍可在本頁切換')
+    assert.notEqual(await widthOf(p4), before, '寬度仍可在本頁切換')
     const keys = await p4.evaluate(() => [...Object.keys(sessionStorage), ...Object.keys(localStorage)])
     assert.deepEqual(keys.filter(k => k.startsWith('markloupe')), [])
     await p4.reload()
     await p4.waitForSelector('#ml-root .markdown-body h1')
-    assert.equal(await p4.textContent('.ml-tool-width'), before, '重新整理後回到預設值')
+    assert.equal(await widthOf(p4), before, '重新整理後回到預設值')
   })
   await check('外部連結開新分頁；錨點、腳註、同站連結不受影響', async () => {
     const attrs = (pg, sel) => pg.locator(sel).first().evaluate(a => `${a.target}|${a.rel}`)

@@ -348,14 +348,8 @@
   "refreshFailedWeb": {
     "message": "连不上这个网站。页面保留旧内容"
   },
-  "orphanBefore": {
-    "message": "Markloupe 已更新，请"
-  },
   "orphanReload": {
     "message": "刷新"
-  },
-  "orphanAfter": {
-    "message": "这一页"
   },
   "mermaidChart": {
     "message": "图表"
@@ -1215,12 +1209,6 @@
   "widthCustomShort": {
     "message": "自定义"
   },
-  "widthOf": {
-    "message": "宽度：$1"
-  },
-  "themeOf": {
-    "message": "主题：$1"
-  },
   "shellOf": {
     "message": "界面：$1"
   },
@@ -1239,9 +1227,6 @@
   "focusName": {
     "message": "专注模式"
   },
-  "copyGroup": {
-    "message": "复制"
-  },
   "pinSide": {
     "message": "固定在侧边（t）"
   },
@@ -1256,9 +1241,6 @@
   },
   "searchAll": {
     "message": "搜索章节、文件或功能"
-  },
-  "searchAllTitle": {
-    "message": "搜索（/）"
   },
   "searchHeadings": {
     "message": "章节"
@@ -1355,5 +1337,8 @@
   },
   "featShell": {
     "message": "<b>界面</b>：有三种可以选，在“布局”里切换。"
+  },
+  "orphanNotice": {
+    "message": "Markloupe 已更新，请刷新这一页"
   }
 }

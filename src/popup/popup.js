@@ -513,6 +513,7 @@
     uiLang: ['auto', 'en', 'zh_TW', 'zh_CN'],
     theme: ['auto', 'light', 'dark'],
     palette: Markloupe.PALETTES,
+    shell: Markloupe.SHELLS,
     tableWidth: ['text', 'full'],
     autoRefresh: ['off', 'local', 'all'],
     editor: ['none', 'vscode', 'custom'],

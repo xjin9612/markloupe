@@ -4,12 +4,12 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { inflateSync } from 'node:zlib'
 import assert from 'node:assert/strict'
-import { check, ctx, openDoc, page, PNG, port, run, sw, until, work } from './harness.mjs'
+import { act, check, ctx, openDoc, page, PNG, port, run, sw, until, work } from './harness.mjs'
 
 await run(async () => {
   await check('列印樣式：摺疊的段落照樣印出，工具列、側邊欄與摺疊按鈕不印', async () => {
     await page.bringToFront()
-    await page.click('.ml-toolbar button:has-text("全部摺疊")')
+    await act(page, 'foldAll')
     try {
       await page.emulateMedia({ media: 'print' })
       const folded = await page.$$eval('.markdown-body > [data-ml-fold]', els =>
@@ -19,10 +19,10 @@ await run(async () => {
       assert.ok(folded.every(f => f.cv !== 'hidden'), '摺疊的內容不應以 content-visibility 隱藏')
       assert.ok(folded.some(f => f.h > 0), '摺疊的內容應有高度')
       assert.ok(await page.locator('.markdown-body h2', { hasText: '安全性' }).isVisible())
-      for (const sel of ['.ml-toolbar', '.ml-toc', '.ml-fold']) assert.equal(await page.locator(sel).first().isVisible(), false, `${sel} 不應印出`)
+      for (const sel of ['.ml-toolbar', '.ml-panel', '.ml-fold']) assert.equal(await page.locator(sel).first().isVisible(), false, `${sel} 不應印出`)
     } finally {
       await page.emulateMedia({ media: null })
-      await page.click('.ml-toolbar button:has-text("全部展開")')
+      await act(page, 'unfoldAll')
     }
   })
   await check('列印選單：加上目錄、只印目前這一節；列印後還原文件', async () => {
@@ -46,16 +46,15 @@ await run(async () => {
           { once: true },
         )
       })
-    const menu = async label => {
-      await page.click('.ml-tool-print')
-      await page.click(`.ml-menu-item:has-text("${label}")`)
-      await page.waitForFunction(() => !document.querySelector('.ml-tool-print').disabled)
+    const menu = async id => {
+      await act(page, id)
+      await page.waitForFunction(() => document.querySelector('.ml-tool-output').ariaBusy !== 'true')
       return page.evaluate(() => window.mlPrintSnap)
     }
     await page.click('.ml-toc-list a:text("程式碼")')
     await page.waitForFunction(() => document.querySelector('.ml-toc-list li.active > a')?.textContent === '程式碼')
     await snap()
-    const withToc = await menu('列印全部（含目錄）')
+    const withToc = await menu('printWithToc')
     assert.ok(withToc, '列印前觸發 beforeprint')
     assert.equal(withToc.afterTitle, 'H1', '目錄放在文件標題之後')
     assert.ok(withToc.toc.includes('ml-print-toc-l1|任務清單') && withToc.toc.includes('ml-print-toc-l1|程式碼'), withToc.toc.join(' / '))
@@ -79,9 +78,8 @@ await run(async () => {
           { once: true },
         ),
       )
-      await sp.click('.ml-tool-print')
-      await sp.click('.ml-menu-item:has-text("只印這一節：程式碼")')
-      await sp.waitForFunction(() => !document.querySelector('.ml-tool-print').disabled)
+      await act(sp, 'printSection')
+      await sp.waitForFunction(() => document.querySelector('.ml-tool-output').ariaBusy !== 'true')
       assert.deepEqual(await sp.evaluate(() => window.mlPrintSnap), { section: true, keepFirst: '程式碼', toc: false })
       // 列印後還原
       assert.deepEqual(
@@ -97,8 +95,8 @@ await run(async () => {
     writeFileSync(only, '# 只有標題\n\n內文\n')
     const op = await openDoc(pathToFileURL(only).href)
     try {
-      await op.click('.ml-tool-print')
-      assert.equal(await op.getAttribute('.ml-menu-item:has-text("列印全部（含目錄）")', 'aria-disabled'), 'true')
+      await op.click('.ml-tool-output')
+      assert.equal(await op.getAttribute('[data-act=printWithToc]', 'aria-disabled'), 'true')
       await op.keyboard.press('Escape')
     } finally {
       await op.close()
@@ -193,8 +191,7 @@ await run(async () => {
       await wp.mouse.move(drag.x + 120, drag.y + 10)
       await wp.mouse.up()
       await wp.locator('.markdown-body h2 .ml-fold').click()
-      await wp.click('.ml-tool-export')
-      const [download] = await Promise.all([wp.waitForEvent('download'), wp.click('.ml-menu-item:has-text("HTML（含圖片）")')])
+      const [download] = await Promise.all([wp.waitForEvent('download'), act(wp, 'exportEmbed')])
       await download.saveAs(out)
       assert.equal(await wp.locator('.ml-print-fit').count(), 0, '匯出後還原')
       await wp.evaluate(() => dispatchEvent(new Event('beforeprint')))
@@ -242,9 +239,8 @@ await run(async () => {
             { once: true },
           ),
         )
-        await np.click('.ml-tool-print')
-        await np.click(`.ml-menu-item:has-text("只印這一節：${name}")`)
-        await np.waitForFunction(() => !document.querySelector('.ml-tool-print').disabled)
+        await act(np, 'printSection')
+        await np.waitForFunction(() => document.querySelector('.ml-tool-output').ariaBusy !== 'true')
         assert.deepEqual(await np.evaluate(() => window.mlNotes), want, name)
         assert.equal(await np.locator('[data-ml-print-keep], [data-ml-print-path], .footnote-item[value]').count(), 0, '列印後還原')
       } finally {
@@ -265,7 +261,6 @@ await run(async () => {
         '複製這一節': async () => (await mp.locator('.markdown-body h3').first().hover(), mp.locator('.markdown-body h3 .ml-heading-copy').first().click()),
         表格複製: async () => (await mp.locator('.ml-table table').hover(), mp.locator('.ml-table-bar [aria-haspopup=menu]').click()),
         圖表圖片: async () => (await mp.locator('.ml-mermaid').hover(), mp.locator('.ml-mermaid-image').click()),
-        列印: () => mp.click('.ml-tool-print'),
         主題: () => mp.click('.ml-tool-theme'),
       }
       let n = 0
@@ -275,7 +270,7 @@ await run(async () => {
         writeFileSync(file, `# 選單\n\n${'插入的段落\n\n'.repeat(++n)}${body}`)
         await mp.waitForFunction(k => document.querySelector('.markdown-body').textContent.split('插入的段落').length - 1 === k, n)
         assert.equal(await mp.locator('.ml-menu').count(), 0, `${name}：更新後選單關閉`)
-        if (name === '列印' || name === '主題') {
+        if (name === '主題') {
           assert.equal(await mp.evaluate(() => document.activeElement.getAttribute('aria-expanded')), 'false', `${name}：焦點回到按鈕`)
         }
         await mp.waitForSelector('.ml-mermaid-view svg')
@@ -312,12 +307,11 @@ await run(async () => {
       })
       return { p, file }
     }
-    const pick = async (p, label) => {
-      await p.click('.ml-tool-print')
-      await p.click(`.ml-menu-item:has-text("${label}")`)
-      assert.equal(await p.locator('.ml-tool-print').isDisabled(), true, '等待中')
+    const pick = async (p, id) => {
+      await act(p, id)
+      assert.equal(await p.getAttribute('.ml-tool-output', 'aria-busy'), 'true', '等待中')
     }
-    const printed = p => p.waitForFunction(() => !document.querySelector('.ml-tool-print').disabled, null, { timeout: 12000 })
+    const printed = p => p.waitForFunction(() => document.querySelector('.ml-tool-output').ariaBusy !== 'true', null, { timeout: 12000 })
     const shows = (p, text) => p.waitForFunction(t => document.querySelector('.markdown-body').textContent.includes(t), text, { timeout: 5000 })
 
     await check('列印等待期間文件不更新，印出按下當時的章節與腳註（含按下前已送出的讀取）；結束後顯示最後存檔的內容', async () => {
@@ -345,7 +339,7 @@ await run(async () => {
         // 甲節改掉，乙節變成甲節原本的內容：以原文辨識章節會認錯
         writeFileSync(file, pdoc('完成', '處理中', '改過的註'))
         await until(async () => (await reads()) > before)
-        await pick(p, '只印這一節：狀態')
+        await pick(p, 'printSection')
         await sw.evaluate(() => void (self.fetch = self.heldFetch))
         for (const k of [1, 2, 3]) {
           await p.waitForTimeout(300)
@@ -367,7 +361,7 @@ await run(async () => {
       const { p, file } = await openPrint('print-wait.md', pdoc('處理中', '等待中'))
       const notice = p.locator('.ml-notice', { hasText: '正在準備列印。完成前不會自動更新，也不能勾選任務' })
       try {
-        await pick(p, '列印全部')
+        await pick(p, 'printAll')
         await p.locator('input.ml-task-box').click()
         await notice.waitFor({ timeout: 3000 })
         await p.evaluate(() => document.activeElement.blur()) // 焦點在勾選框上時，單鍵快捷鍵不觸發
@@ -386,7 +380,7 @@ await run(async () => {
         assert.equal(await notice.count(), 0, '通知收起')
         await shows(p, '存檔')
         assert.ok(!readFileSync(file, 'utf8').includes('[x]'))
-        await pick(p, '列印全部')
+        await pick(p, 'printAll')
         await printed(p)
         assert.equal((await p.evaluate(() => window.mlSnaps)).length, 1, '取消後可再次列印')
         assert.equal(await notice.count(), 0, '列印後通知收起')
@@ -405,12 +399,11 @@ await run(async () => {
           window.mlThemes = []
           addEventListener('beforeprint', () => window.mlThemes.push([document.documentElement.dataset.mlTheme, document.querySelector('.ml-mermaid').dataset.mlMermaidTheme]))
         })
-        await pick(p, '列印全部')
+        await pick(p, 'printAll')
         await p.locator('.ml-mermaid').hover()
         await p.click('.ml-mermaid-image')
         await Promise.all([p.waitForEvent('download'), p.click('.ml-menu-item:has-text("下載 PNG")')])
-        await p.click('.ml-tool-export')
-        await Promise.all([p.waitForEvent('download'), p.click('.ml-menu-item:has-text("Word")')])
+        await Promise.all([p.waitForEvent('download'), act(p, 'exportDocx')])
         await printed(p)
         assert.deepEqual(await p.evaluate(() => window.mlThemes), [['light', 'default']])
         await p.waitForFunction(() => document.documentElement.dataset.mlTheme === 'dark' && document.querySelector('.ml-mermaid').dataset.mlMermaidTheme === 'dark', null, { timeout: 5000 })
@@ -423,7 +416,7 @@ await run(async () => {
       const bad = '```mermaid\ngraph LR\n  A -->\n```\n\n'
       const { p, file } = await openPrint('print-timeout.md', bad + pdoc('處理中', '等待中', '甲註', 'never'))
       try {
-        await pick(p, '列印全部')
+        await pick(p, 'printAll')
         await printed(p)
         assert.equal((await p.evaluate(() => window.mlSnaps)).length, 1)
         writeFileSync(file, bad + pdoc('逾時後存檔', '等待中', '甲註', 'never'))
@@ -481,8 +474,7 @@ await run(async () => {
       await sp.$$eval('.ml-table-scroll', els => els.forEach((el, i) => (el.scrollLeft = 60 + i * 40)))
       const before = await lefts()
       assert.deepEqual(before, [60, 100])
-      await sp.click('.ml-tool-export')
-      await Promise.all([sp.waitForEvent('download'), sp.click('.ml-menu-item:has-text("HTML（含圖片）")')])
+      await Promise.all([sp.waitForEvent('download'), act(sp, 'exportEmbed')])
       assert.deepEqual(await lefts(), before, '匯出後')
       await sp.pdf()
       assert.deepEqual(await lefts(), before, '列印後')

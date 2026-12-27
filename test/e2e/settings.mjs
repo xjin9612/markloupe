@@ -15,7 +15,7 @@ await run(async () => {
     await ep.waitForFunction(() => document.querySelector('.ml-toc-list li.active > a')?.textContent === '程式碼')
     const before = errors.length
     await ep.click('.ml-tool-edit')
-    const href = await ep.getAttribute('.ml-tool-edit', 'data-ml-href')
+    const href = await ep.getAttribute('#ml-root', 'data-ml-href')
     const line = readFileSync(localMd, 'utf8').split('\n').findIndex(l => l === '## 程式碼') + 1
     const path = encodeURI(decodeURIComponent(new URL(localUrl).pathname).replace(/^\/+/, ''))
     assert.equal(href, `vscode://file/${path}:${line}`)
@@ -629,8 +629,8 @@ await run(async () => {
     try {
       const lp = await openDoc()
       const tools = (await lp.locator('.ml-toolbar').innerText()).replace(/\s+/g, ' ')
-      assert.ok(tools.includes('全部折叠') && tools.includes('导出'), tools)
-      assert.equal(await lp.locator('.ml-toc-search').getAttribute('placeholder'), '搜索章节')
+      assert.ok(tools.includes('布局') && tools.includes('输出'), tools)
+      assert.equal(await lp.locator('.ml-ask-input').getAttribute('placeholder'), '搜索章节、文件或功能')
       await lp.close()
       const pp = await ctx.newPage()
       await gotoPopup(pp)
@@ -646,8 +646,8 @@ await run(async () => {
     try {
       const lp = await openDoc()
       const tools = (await lp.locator('.ml-toolbar').innerText()).replace(/\s+/g, ' ')
-      assert.ok(tools.includes('Fold all') && tools.includes('Export'), tools)
-      assert.equal(await lp.locator('.ml-toc-search').getAttribute('placeholder'), 'Search sections', 'placeholder')
+      assert.ok(tools.includes('Layout') && tools.includes('Output'), tools)
+      assert.equal(await lp.locator('.ml-ask-input').getAttribute('placeholder'), 'Search sections, files or tools', 'placeholder')
       await lp.close()
       const wp = await ctx.newPage()
       await wp.goto(`chrome-extension://${extId}/src/welcome/welcome.html`)
@@ -682,7 +682,7 @@ await run(async () => {
       await ep.goto(localUrl)
       await ep.waitForSelector('#ml-root .markdown-body h1')
       const tools = (await ep.locator('.ml-toolbar').innerText()).replace(/\s+/g, ' ')
-      assert.ok(tools.includes('Fold all') && tools.includes('Unfold all') && tools.includes('Theme: Auto'), tools)
+      assert.ok(tools.includes('Layout') && tools.includes('Output') && tools.includes('Auto'), tools)
       assert.match(await ep.textContent('.ml-toc-stats'), /^About [\d,]+ words · \d+ min$/)
       assert.equal(await ep.getAttribute('img[alt="示意圖"]', 'aria-label'), 'Enlarge image: 示意圖')
       const pp = await enCtx.newPage()

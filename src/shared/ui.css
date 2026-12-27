@@ -20,20 +20,188 @@
   :is(html.markloupe, html.ml-ui) ::-webkit-scrollbar-thumb:active { border-width: 2px; background-color: var(--accent); }
 }
 
-/* 小按鈕：不必滑過就看得出能按 */
+/* ---------- 換字與出現時尺寸不變 ---------- */
+/* 看不見但留著位置 */
+:is(html.markloupe, html.ml-ui) .ml-gone { visibility: hidden !important; }
+/* 會換字的文字：可能換成的其他字疊在同一格，寬度固定是最長的那個（Markloupe.swapLabel） */
+:is(html.markloupe, html.ml-ui) .ml-swap { display: inline-grid; justify-items: center; }
+:is(html.markloupe, html.ml-ui) .ml-swap::before { content: attr(data-a); }
+:is(html.markloupe, html.ml-ui) .ml-swap::after { content: attr(data-b); }
+:is(html.markloupe, html.ml-ui) .ml-swap::before, :is(html.markloupe, html.ml-ui) .ml-swap::after { visibility: hidden; height: 0; }
+/* 幾段文字疊在同一格 */
+:is(html.markloupe, html.ml-ui) .ml-stack { display: grid; }
+:is(html.markloupe, html.ml-ui) .ml-stack > * { grid-area: 1 / 1; }
+
+/* ---------- 按鈕：靜止時就有框與底色 ---------- */
+:is(html.markloupe, html.ml-ui) :is(.ml-button, .ml-x, .ml-lk) { box-sizing: border-box; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+:is(html.markloupe, html.ml-ui) :is(.ml-button, .ml-x, .ml-lk)[hidden] { display: none; }
+:is(html.markloupe, html.ml-ui) .ml-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 15px;
+  border: 1px solid var(--frame);
+  border-radius: 11px;
+  background: radial-gradient(70px circle at var(--lx, 50%) var(--ly, 50%), var(--glow), transparent) no-repeat, var(--sheen);
+  background-size: 0 0, auto;
+  box-shadow: var(--rim), 0 1px 2px rgb(18 28 56 / .12), 0 3px 6px rgb(18 28 56 / .06);
+  color: var(--fg);
+  font: 600 14px/1.35 var(--ml-font);
+  white-space: nowrap;
+  transition: box-shadow var(--ml-dur) var(--ml-ease);
+}
+/* 主要按鈕：文字色當底 */
+:is(html.markloupe, html.ml-ui) .ml-button.ml-main-button {
+  border-color: var(--fg);
+  background: linear-gradient(180deg, rgb(255 255 255 / .2), rgb(255 255 255 / .02) 55%, rgb(255 255 255 / .1)), var(--fg);
+  color: var(--bg);
+}
+/* 只有圖示 */
+:is(html.markloupe, html.ml-ui) .ml-x {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--frame);
+  border-radius: 11px;
+  background: var(--well);
+  color: var(--muted);
+}
+:is(html.markloupe, html.ml-ui) .ml-x[aria-pressed=true] { color: var(--accent); }
+/* 次要的文字按鈕 */
+:is(html.markloupe, html.ml-ui) .ml-lk {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--frame);
+  border-radius: 9px;
+  background: var(--well);
+  color: var(--fg);
+  font: 13px/1.35 var(--ml-font);
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  :is(html.markloupe, html.ml-ui) .ml-button:hover { background-size: auto; box-shadow: var(--rim), var(--lift); }
+  :is(html.markloupe, html.ml-ui) .ml-x:hover { background: radial-gradient(40px circle at var(--lx, 50%) var(--ly, 50%), var(--glow), transparent), var(--well-2); color: var(--fg); }
+  :is(html.markloupe, html.ml-ui) .ml-lk:hover { background: var(--well-2); }
+}
+:is(html.markloupe, html.ml-ui) :is(.ml-button, .ml-x, .ml-lk):active { box-shadow: var(--press); }
+/* 區塊工具的小按鈕 */
 html.markloupe .ml-btn {
-  font: 12px/1 var(--ml-font);
+  box-sizing: border-box;
   min-height: 24px;
   padding: 5px 8px;
-  box-sizing: border-box;
   border: 1px solid var(--frame);
   border-radius: var(--ml-radius-sm);
   background: var(--sheen);
   box-shadow: var(--rim), 0 1px 2px rgb(18 28 56 / .1);
   color: var(--fg);
-  cursor: pointer;
+  font: 12px/1 var(--ml-font);
   white-space: nowrap;
+  cursor: pointer;
 }
 html.markloupe .ml-btn:hover { background: var(--well-2); }
 html.markloupe .ml-btn:active { box-shadow: var(--press); }
 html.markloupe .ml-btn:disabled { color: var(--accent); cursor: default; }
+/* 按鍵 */
+:is(html.markloupe, html.ml-ui) .ml-key {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--pane);
+  color: var(--muted);
+  font: 12px/1 var(--ml-mono);
+}
+
+/* ---------- 分段選擇（Markloupe.segment）：每格等寬，加粗不影響寬度 ---------- */
+:is(html.markloupe, html.ml-ui) .ml-seg {
+  position: relative;
+  display: flex;
+  padding: 4px;
+  border-radius: 13px;
+  background: var(--well);
+  box-shadow: inset 0 1px 3px rgb(18 28 56 / .1), inset 0 0 0 1px var(--line);
+  touch-action: pan-y;
+  user-select: none;
+}
+:is(html.markloupe, html.ml-ui) .ml-seg > i {
+  position: absolute;
+  inset: 4px auto 4px 4px;
+  width: calc((100% - 8px) / var(--n));
+  border-radius: 10px;
+  background: var(--sheen);
+  box-shadow: var(--rim), 0 0 0 1px var(--line), 0 1px 2px rgb(18 28 56 / .14), 0 3px 7px rgb(18 28 56 / .1);
+  transform: translateX(calc(var(--p, 0) * 100%));
+  transition: transform .2s var(--ml-ease);
+}
+:is(html.markloupe, html.ml-ui) .ml-seg > button {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--muted);
+  font: 14px/1.35 var(--ml-font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+:is(html.markloupe, html.ml-ui) .ml-seg > button:is(:hover, [aria-checked=true], [aria-selected=true]) { color: var(--fg); }
+:is(html.markloupe, html.ml-ui) .ml-seg > button:is([aria-checked=true], [aria-selected=true]) { font-weight: 600; }
+
+/* ---------- 滑動的底（Markloupe.glide） ---------- */
+:is(html.markloupe, html.ml-ui) .ml-glide {
+  position: absolute;
+  inset: 0 auto auto 0;
+  border-radius: 11px;
+  background: var(--well-2);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform .18s var(--ml-ease), width .18s var(--ml-ease), height .18s var(--ml-ease), opacity var(--ml-dur-fast);
+}
+:is(html.markloupe, html.ml-ui) .ml-glide.on { opacity: 1; }
+
+/* ---------- 介面三選一（Markloupe.shellPicker） ---------- */
+:is(html.markloupe, html.ml-ui) .ml-picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-width: 420px; }
+:is(html.markloupe, html.ml-ui) .ml-pick {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 8px 4px 7px;
+  border: 1px solid var(--frame);
+  border-radius: 13px;
+  background: var(--well);
+  color: var(--muted);
+  font: 13px/1.4 var(--ml-font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+:is(html.markloupe, html.ml-ui) .ml-pick svg { width: 54px; height: 38px; fill: none; stroke: color-mix(in srgb, currentColor 45%, transparent); stroke-width: 1.8; stroke-linecap: round; }
+:is(html.markloupe, html.ml-ui) .ml-pick .a { stroke: currentColor; stroke-width: 2.4; }
+:is(html.markloupe, html.ml-ui) .ml-pick .l { stroke-width: 1; }
+:is(html.markloupe, html.ml-ui) .ml-pick:hover { color: var(--fg); }
+:is(html.markloupe, html.ml-ui) .ml-pick:active { box-shadow: var(--press); }
+:is(html.markloupe, html.ml-ui) .ml-pick[aria-checked=true] { border-color: transparent; background: var(--sheen); box-shadow: var(--rim), 0 0 0 2px var(--fg); color: var(--fg); font-weight: 600; }
+:is(html.markloupe, html.ml-ui) .ml-hint { margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+
+/* ---------- 鍵盤焦點 ---------- */
+:is(html.markloupe, html.ml-ui) :is(.ml-button, .ml-x, .ml-lk, .ml-pick, .ml-seg > button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+@media (max-width: 340px) { :is(html.markloupe, html.ml-ui) .ml-pick { padding-inline: 0; font-size: 12px; } }
+@media (prefers-reduced-motion: reduce) {
+  :is(html.markloupe, html.ml-ui) *, :is(html.markloupe, html.ml-ui) *::before, :is(html.markloupe, html.ml-ui) *::after { transition-duration: 0s !important; transition-delay: 0s !important; }
+}

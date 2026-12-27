@@ -16,6 +16,7 @@ Markloupe.DEFAULTS = Object.freeze({
     dark: Object.freeze({ bg: '#0d1117', fg: '#e6edf3', accent: '#4493f8' }),
   }),
   customCss: '', // 使用者自訂的 CSS，套用在閱讀頁
+  shell: 'toolbar', // 閱讀頁的介面，見 SHELLS
   fontSize: 16,
   lineHeight: 1.7,
   bodyFont: 'sans', // 內文字型：sans（系統預設）| serif | 其他字串為使用者輸入的字型名稱
@@ -24,7 +25,7 @@ Markloupe.DEFAULTS = Object.freeze({
   tableWidth: 'text', // text：跟隨文字欄，太寬時橫向捲動 | full：可往右超出文字欄
   tocHidden: false,
   tocDepth: 3, // 目錄顯示到第幾層標題
-  tocWidth: 260,
+  tocWidth: 304,
   tableWrap: true, // 表格儲存格是否換行
   codeWrap: false, // 程式碼是否自動換行
   codeLineNumbers: false, // 程式碼區塊顯示行號
@@ -51,7 +52,8 @@ Markloupe.DEFAULTS = Object.freeze({
 })
 
 // 會即時同步到所有已開分頁的設定
-Markloupe.LIVE_KEYS = ['theme', 'palette', 'customColors', 'customCss', 'fontSize', 'lineHeight', 'bodyFont']
+Markloupe.LIVE_KEYS = ['theme', 'palette', 'customColors', 'customCss', 'shell', 'fontSize', 'lineHeight', 'bodyFont']
+Markloupe.SHELLS = ['toolbar']
 
 // 文字寬度循環順序（快捷鍵與工具列使用）
 Markloupe.WIDTH_PRESETS = [0, 1600, 1200, 960]
@@ -100,7 +102,7 @@ Markloupe.PALETTES = ['github', 'sepia', 'contrast', 'green', 'graphite', 'custo
  */
 Markloupe.SYNC_FLAG_KEY = 'markloupe:sync'
 Markloupe.SYNC_KEYS = [
-  'uiLang', 'theme', 'palette', 'customColors', 'fontSize', 'lineHeight', 'bodyFont', 'textWidth', 'tableWidth', 'tocHidden', 'tocDepth',
+  'uiLang', 'theme', 'palette', 'customColors', 'shell', 'fontSize', 'lineHeight', 'bodyFont', 'textWidth', 'tableWidth', 'tocHidden', 'tocDepth',
   'tableWrap', 'codeWrap', 'codeLineNumbers', 'autoRefresh', 'refreshInterval', 'refreshHighlight', 'rememberScroll', 'recentFiles', 'linkNewTab', 'linkCheck', 'singleKeys', 'fileIgnore',
   'editor', 'taskWrite', 'mermaid', 'math', 'docxCjkFont', 'docxLatinFont', 'docxCodeFont', 'docxFontSize', 'docxPaper',
 ]

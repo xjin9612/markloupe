@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync, copyFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-import { check, ctx, errors, exportFrom, gotoPopup, localMermaid, mermaidFixture, openDoc, page, pageUntil, PNG, port, root, run, shotDir, sw, until, work } from './harness.mjs'
+import { act, check, ctx, errors, exportFrom, gotoPopup, localMermaid, mermaidFixture, openDoc, page, pageUntil, PNG, port, root, run, shotDir, sw, until, work } from './harness.mjs'
 
 await run(async () => {
   /* ---------- Mermaid ---------- */
@@ -476,10 +476,9 @@ await run(async () => {
       await themeIs('dark')
       await mermaidIs('dark')
       // 列印按鈕：對話框關閉後還原深色，按鈕可再按
-      await mp.click('.ml-tool-print')
-      await mp.click('.ml-menu-item:has-text("列印全部")')
+      await act(mp, 'printAll')
       await themeIs('dark')
-      await mp.waitForFunction(() => !document.querySelector('.ml-tool-print').disabled)
+      await mp.waitForFunction(() => document.querySelector('.ml-tool-output').ariaBusy !== 'true')
       assert.equal(await mp.evaluate(() => localStorage.getItem('markloupe:theme')), 'dark', '等待畫面記住的仍是深色')
     } finally {
       await sw.evaluate(t => Markloupe.saveSettings({ theme: t }), before)
@@ -566,17 +565,17 @@ await run(async () => {
     try {
       await sw.evaluate(() => Markloupe.saveSettings({ theme: 'auto', fontSize: 16 }))
       await mp.waitForFunction(
-        () => document.querySelector('.ml-tool-theme').textContent.includes('自動') && document.querySelector('.ml-tool-font').textContent === '字體大小：100%',
+        () => document.querySelector('.ml-tool-theme').textContent.includes('自動') && document.documentElement.style.getPropertyValue('--ml-font-size') === '16px',
       )
       // 同一個工作內連按：每次寫入的通知一定晚於下一次按鍵
       await mp.evaluate(() => {
         window.mlSeen = []
-        const record = () => window.mlSeen.push(`${document.querySelector('.ml-tool-theme').textContent}｜${document.querySelector('.ml-tool-font').textContent}`)
-        new MutationObserver(record).observe(document.querySelector('.ml-toolbar'), { subtree: true, childList: true, characterData: true })
+        const root = document.documentElement
+        const record = () => window.mlSeen.push(`${root.dataset.mlTheme}｜${root.style.getPropertyValue('--ml-font-size')}`)
+        new MutationObserver(record).observe(root, { attributes: true, attributeFilter: ['style', 'data-ml-theme'] })
         for (const key of ['d', 'd', '=', '=']) document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
       })
       const font = await sw.evaluate(() => Markloupe.stepFontSize(Markloupe.stepFontSize(16, 1), 1))
-      const label = `字體大小：${await sw.evaluate(px => Markloupe.fontPercent(px), font)}`
       await until(async () => {
         const s = await sw.evaluate(() => Markloupe.loadSettings())
         return s.theme === 'dark' && s.fontSize === font
@@ -586,7 +585,7 @@ await run(async () => {
       await pageUntil(mp, () => document.documentElement.style.getPropertyValue('--ml-line-height') === '1.71', 3000)
       // 四次按鍵在同一個工作內，觀察者只看到最後的畫面；之後的通知不能讓它變動
       const seen = (await mp.evaluate(() => window.mlSeen)).filter((v, i, all) => v !== all[i - 1])
-      assert.deepEqual(seen, [`主題：深色｜${label}`])
+      assert.deepEqual(seen, [`dark｜${font}px`])
     } finally {
       await sw.evaluate(s => Markloupe.saveSettings({ theme: s.theme, fontSize: s.fontSize, lineHeight: s.lineHeight }), before)
     }

@@ -199,7 +199,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
   }
 
   /**
-   * 增強單一表格，回傳控制器 { getState, setState }，供自動更新後還原狀態
+   * 增強單一表格，回傳 { el, filterInput 篩選框（列數少時為 null）, getState, setState }；後兩者供自動更新後還原狀態
    * @param {string[]} [source] 原文的每一行：複製成 Markdown 時沿用原文的列，保留粗體、連結等格式
    */
   Markloupe.enhanceTable = function (table, settings, source) {
@@ -488,6 +488,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
     /* ----- 狀態存取：自動更新重新渲染後還原 ----- */
     return {
+      el: wrap,
+      filterInput: filter,
       getState() {
         return {
           headerKey,

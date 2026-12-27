@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-import { check, ctx, fixture, localMd, openDoc, page, pageUntil, run, shotDir, sw, until, work } from './harness.mjs'
+import { check, ctx, fixture, localMd, openDoc, page, pageUntil, run, shotDir, sw, until, widthOf, work } from './harness.mjs'
 
 await run(async () => {
   /* ---------- 表格 ---------- */
@@ -341,7 +341,7 @@ await run(async () => {
     const seen = new Set()
     // 依序切過每一種寬度（回到起點為止），每種寬度都檢查
     for (let i = 0; i < 8; i++) {
-      const label = await page.textContent('.ml-tool-width')
+      const label = await widthOf(page)
       if (seen.has(label)) break
       seen.add(label)
       const r = await scroll.evaluate(s => [s.scrollWidth, s.clientWidth])

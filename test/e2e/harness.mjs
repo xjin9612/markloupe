@@ -303,10 +303,17 @@ export const revokeFolders = () =>
   sw.evaluate(async () => {
     for (const r of await Markloupe.Roots.list()) await Markloupe.Roots.remove(r.id)
   })
-/** 按工具列的匯出並選擇模式，回傳下載的 HTML 內容與存檔路徑 */
-export async function exportFrom(pg, mode = '圖片連結') {
-  await pg.click('.ml-tool-export')
-  const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click(`.ml-menu-item:has-text("${mode}")`)])
+/** 從工具列的「版面」或「輸出」執行動作；id 是按鈕的 data-act */
+export async function act(pg, id) {
+  await pg.click(id === 'foldAll' || id === 'unfoldAll' ? '.ml-tool-layout' : '.ml-tool-output')
+  await pg.click(`.ml-pop [data-act="${id}"]`)
+}
+/** 文字欄寬度（px 或 none）與字體大小（px） */
+export const widthOf = pg => pg.evaluate(() => document.documentElement.style.getPropertyValue('--ml-text-max'))
+export const fontOf = pg => pg.evaluate(() => parseFloat(document.documentElement.style.getPropertyValue('--ml-font-size')))
+/** 按「輸出」匯出 HTML（exportLinked 圖片連結、exportEmbed 含圖片），回傳下載的 HTML 內容與存檔路徑 */
+export async function exportFrom(pg, id = 'exportLinked') {
+  const [dl] = await Promise.all([pg.waitForEvent('download'), act(pg, id)])
   const file = join(work, `export-${Date.now()}-${dl.suggestedFilename()}`)
   await dl.saveAs(file)
   return { name: dl.suggestedFilename(), file, html: readFileSync(file, 'utf8') }

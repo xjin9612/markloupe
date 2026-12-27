@@ -40,8 +40,8 @@ await run(async () => {
     await cp.bringToFront()
   }
   const count = () => cp.evaluate(() => {
-    const b = document.querySelector('.ml-tool-changes')
-    return b.hidden ? 0 : Number(b.textContent.match(/\d+/)[0])
+    const b = document.querySelector('.ml-toolbar .ml-changes')
+    return b.classList.contains('ml-gone') ? 0 : Number(b.textContent.match(/\d+/)[0])
   })
 
   await check('自動更新標出改動：段落、巢狀清單只標子項、表格標到列', async () => {
@@ -100,24 +100,24 @@ await run(async () => {
     await cp.evaluate(() => scrollTo(0, 0))
     await edit(base.replace('填充段落 45。', '填充段落 45 改。').replace('尾段。', '尾段 D。'), '尾段 D')
     assert.equal(await count(), 2)
-    assert.equal(await cp.textContent('.ml-tool-changes'), '2 處改動')
+    assert.equal(await cp.textContent('.ml-toolbar .ml-changes'), '2 處改動')
     const inView = text => cp.evaluate(t => {
       const el = [...document.querySelectorAll('.ml-changed')].find(e => e.textContent.includes(t))
       const r = el.getBoundingClientRect()
       return r.top >= 0 && r.bottom <= innerHeight
     }, text)
-    await cp.click('.ml-tool-changes')
+    await cp.click('.ml-toolbar .ml-changes')
     assert.ok(await inView('填充段落 45 改'))
-    await cp.click('.ml-tool-changes')
+    await cp.click('.ml-toolbar .ml-changes')
     assert.ok(await inView('尾段 D'))
     assert.equal(await cp.textContent('.ml-changed-current'), '尾段 D。')
     // 尾段在文件結尾捲不到中間，再按要回到第一處，而不是停在原地
-    await cp.click('.ml-tool-changes')
+    await cp.click('.ml-toolbar .ml-changes')
     assert.equal(await cp.textContent('.ml-changed-current'), '填充段落 45 改。')
     assert.ok(await inView('填充段落 45 改'))
-    await pageUntil(cp, () => document.querySelector('.ml-tool-changes').textContent.includes('1 處改動'), 10000)
-    await cp.click('.ml-tool-changes')
-    await pageUntil(cp, () => document.querySelector('.ml-tool-changes').hidden, 10000)
+    await pageUntil(cp, () => document.querySelector('.ml-toolbar .ml-changes').textContent.includes('1 處改動'), 10000)
+    await cp.click('.ml-toolbar .ml-changes')
+    await pageUntil(cp, () => document.querySelector('.ml-toolbar .ml-changes').classList.contains('ml-gone'), 10000)
     assert.equal(await cp.locator('.ml-changed').count(), 0)
   })
 
@@ -136,7 +136,7 @@ await run(async () => {
     assert.equal(await count(), 1, '只是捲過，標記保留')
     const from = Date.now()
     await show()
-    await pageUntil(cp, () => document.querySelector('.ml-tool-changes').hidden, 10000)
+    await pageUntil(cp, () => document.querySelector('.ml-toolbar .ml-changes').classList.contains('ml-gone'), 10000)
     assert.ok(Date.now() - from >= 2900, `停留 ${Date.now() - from} ms 就消失`)
   })
 
@@ -223,7 +223,7 @@ await run(async () => {
       assert.equal(await count(), 1, `${name}：標記保留`)
       const since = Date.now()
       await show()
-      await pageUntil(cp, () => document.querySelector('.ml-tool-changes').hidden, 8000).catch(() => assert.fail(`${name}：露出來之後標記沒有消失`))
+      await pageUntil(cp, () => document.querySelector('.ml-toolbar .ml-changes').classList.contains('ml-gone'), 8000).catch(() => assert.fail(`${name}：露出來之後標記沒有消失`))
       assert.ok(Date.now() - since >= 2900, `${name}：露出來 ${Date.now() - since} ms 就消失`)
     }
   })
@@ -309,7 +309,7 @@ await run(async () => {
     await cp.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
     writeFileSync(file, doc.replace('要刪除。\n\n', ''))
     await cp.waitForSelector('.ml-changed-del', { state: 'attached', timeout: 8000 })
-    await cp.click('.ml-tool-changes')
+    await cp.click('.ml-toolbar .ml-changes')
     const top = await cp.locator('.ml-changed-del').evaluate(el => el.getBoundingClientRect().top)
     assert.ok(top > 60 && top < 900, `刪除線在 ${top}`)
   })
@@ -326,7 +326,7 @@ await run(async () => {
     assert.equal(await count(), 1, '在其他分頁時不計時')
     const from = Date.now()
     await hide(false)
-    await pageUntil(cp, () => document.querySelector('.ml-tool-changes').hidden, 8000)
+    await pageUntil(cp, () => document.querySelector('.ml-toolbar .ml-changes').classList.contains('ml-gone'), 8000)
     assert.ok(Date.now() - from >= 2900, `回來 ${Date.now() - from} ms 就消失`)
   })
 
@@ -339,7 +339,7 @@ await run(async () => {
     await cp.click('.markdown-body h2 .ml-fold')
     await edit(doc.replace('填充段落 20。', '填充段落 20 改。'), '填充段落 20 改')
     assert.equal(await count(), 1)
-    await cp.click('.ml-tool-changes')
+    await cp.click('.ml-toolbar .ml-changes')
     assert.ok(await cp.evaluate(() => {
       const el = document.querySelector('.ml-changed')
       const r = el.getBoundingClientRect()

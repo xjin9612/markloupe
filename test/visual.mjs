@@ -96,7 +96,7 @@ const SCENES = {
   },
   'sidebar-files': async () => {
     const p = await reader(doc('test/fixtures/sample.md'))
-    await p.click('.ml-side-tab:nth-child(2)')
+    await p.click('.ml-side-tabs button:nth-of-type(2)')
     await p.waitForSelector('.ml-files-file.active')
     await p.mouse.move(0, 799)
     await p.waitForTimeout(200)

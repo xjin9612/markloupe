@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-import { check, ctx, localMd, localMermaid, openDoc, PNG, run, sw, until, work } from './harness.mjs'
+import { act, check, ctx, localMd, localMermaid, openDoc, PNG, run, sw, until, work } from './harness.mjs'
 
 await run(async () => {
   // Windows 的剪貼簿會把 \n 存成 \r\n，讀回時統一換行再比對
@@ -12,6 +12,11 @@ await run(async () => {
     await pg.evaluate(() => document.querySelector('.ml-toast')?.classList.remove('show'))
     await button.click()
     await pg.click(`.ml-menu-item:has-text("${item}")`)
+    await pg.waitForSelector('.ml-toast.show')
+  }
+  async function copyAct(pg, id) {
+    await pg.evaluate(() => document.querySelector('.ml-toast')?.classList.remove('show'))
+    await act(pg, id)
     await pg.waitForSelector('.ml-toast.show')
   }
   await check('複製內容：HTML 裡的 Mermaid 圖換成淺色 PNG，語法錯誤的保留原始碼，純文字仍是 Markdown', async () => {
@@ -25,7 +30,7 @@ await run(async () => {
       await until(async () => (await themes()).filter(x => x.startsWith('dark')).length === 2, 15000).catch(async e => {
         throw new Error(`${e.message}：${JSON.stringify(await themes())} ${await cp.evaluate(() => document.documentElement.dataset.mlTheme)}`)
       })
-      await copyVia(cp, cp.locator('.ml-tool-copy'), '複製全文')
+      await copyAct(cp, 'copyContent')
       assert.equal(await clip(cp), readFileSync(localMermaid, 'utf8'))
       const html = await cp.evaluate(async () => {
         const [item] = await navigator.clipboard.read()
@@ -58,7 +63,7 @@ await run(async () => {
     try {
       await cp.bringToFront()
       const src = readFileSync(localMd, 'utf8')
-      await copyVia(cp, cp.locator('.ml-tool-copy'), '複製全文')
+      await copyAct(cp, 'copyContent')
       assert.equal(await clip(cp), src)
       const html = await cp.evaluate(async () => {
         const [item] = await navigator.clipboard.read()
@@ -67,7 +72,7 @@ await run(async () => {
       assert.ok(html.includes('<h1') && html.includes('任務清單'), 'HTML 含渲染後的內容')
       assert.ok(!/ml-(fold|anchor|heading-copy|code-bar)|data-ml-line/.test(html), 'HTML 不含閱讀介面元件與行號屬性')
 
-      await copyVia(cp, cp.locator('.ml-tool-copy'), '複製檔案位置')
+      await copyAct(cp, 'copyLocation')
       assert.equal(await clip(cp), localMd, '整份文件的位置是檔案路徑')
 
       const heading = cp.locator('.markdown-body h2', { hasText: /^任務清單/ }).first()
