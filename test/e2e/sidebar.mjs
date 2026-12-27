@@ -3,7 +3,7 @@ import { writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-import { check, ctx, fontOf, gotoPopup, localUrl, openDoc, page, pageUntil, root, run, shotDir, sw, until, visible, widthOf, work } from './harness.mjs'
+import { check, ctx, fontOf, gotoPopup, localUrl, openDoc, page, pageUntil, popupPage, root, run, shotDir, sw, until, visible, widthOf, work } from './harness.mjs'
 
 await run(async () => {
   /* ---------- 目錄與分頁獨立 ---------- */
@@ -381,37 +381,36 @@ await run(async () => {
       assert.equal(recent[0].url, 'https://example.com/w2.md', '新的在前')
       assert.ok(recent.some(e => e.url === 'file:///d/f24.md'), '不含 #')
       assert.ok(!recent.some(e => /secret|chrome-extension/.test(e.url)))
-      // popup：釘選的排在最前，最近的平常只列 5 份
+      // popup：釘選的排在最前
       const pop = await ctx.newPage()
       try {
         await gotoPopup(pop)
-        await pop.waitForSelector('.recent-item')
-        const acts = pop.locator('.recent-item button[aria-pressed=false]')
+        await pop.waitForSelector('.doc')
+        const acts = pop.locator('.doc button[aria-pressed=false]')
         await pop.mouse.move(0, 0)
         assert.equal(await acts.last().isVisible(), false, '滑鼠：滑過才顯示')
         const cdp = await ctx.newCDPSession(pop)
         await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 })
-        for (const btn of await pop.locator('.recent-item .icon-btn').all()) assert.equal(await btn.isVisible(), true, '觸控：常駐')
+        for (const btn of await pop.locator('.doc .ml-x').all()) assert.equal(await btn.isVisible(), true, '觸控：常駐')
         await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false })
-        assert.equal(await pop.locator('.recent-item').count(), 5)
-        assert.equal(await pop.textContent('#recent-more'), '還有 15 份')
-        await pop.locator('.recent-item').nth(1).hover()
-        await pop.locator('.recent-item').nth(1).locator('button[aria-pressed=false]').click()
-        await pop.waitForFunction(() => document.querySelector('.recent-item button[aria-pressed=true]'))
-        assert.equal(await pop.locator('.recent-item').first().locator('.recent-title').textContent(), 'w1')
+        assert.equal(await pop.locator('.doc').count(), 20)
+        await pop.locator('.doc').nth(1).hover()
+        await pop.locator('.doc').nth(1).locator('button[aria-pressed=false]').click()
+        await pop.waitForFunction(() => document.querySelector('.doc button[aria-pressed=true]'))
+        assert.equal(await pop.locator('.doc').first().locator('.doc-open b').textContent(), 'w1')
         assert.deepEqual((await lists())['markloupe:pinned'], [{ url: 'https://example.com/w1.md', title: 'w1' }])
-        await pop.click('#recent-more')
-        assert.equal(await pop.locator('.recent-item').count(), 20)
+        assert.equal(await pop.locator('.doc').count(), 20)
         // 移除一份最近的
         const before = (await lists())['markloupe:recent'].length
-        await pop.locator('.recent-item').nth(1).hover()
-        await pop.locator('.recent-item').nth(1).locator('button[aria-label="從清單移除"]').click()
+        await pop.locator('.doc').nth(1).hover()
+        await pop.locator('.doc').nth(1).locator('button[aria-label="從清單移除"]').click()
         await until(async () => (await lists())['markloupe:recent'].length === before - 1)
         // 關閉設定：清除最近的紀錄，釘選的保留，之後不再記錄
+        await popupPage(pop, 'more')
         await pop.uncheck('[name=recentFiles]')
         await until(async () => (await lists())['markloupe:recent'].length === 0)
         assert.equal((await lists())['markloupe:pinned'].length, 1)
-        await pop.waitForFunction(() => document.querySelectorAll('.recent-item').length === 1)
+        await pop.waitForFunction(() => document.querySelectorAll('.doc').length === 1)
         await sw.evaluate(() => HANDLERS['record-visit']({ title: 'off' }, { url: 'file:///d/off.md' }))
         assert.equal((await lists())['markloupe:recent'].length, 0)
         await pop.check('[name=recentFiles]')

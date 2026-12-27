@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { deflateRawSync, inflateRawSync } from 'node:zlib'
 import assert from 'node:assert/strict'
-import { act, check, ctx, gotoPopup, imgDir, openDoc, PNG, port, run, sw, until, work } from './harness.mjs'
+import { act, check, ctx, gotoPopup, imgDir, openDoc, PNG, popupPage, port, run, sw, until, work } from './harness.mjs'
 
 await run(async () => {
   /* ---------- 匯出 Word ---------- */
@@ -479,7 +479,7 @@ await run(async () => {
       } finally {
         await dp.close()
       }
-      await pop.$eval('#docx-template-remove', b => b.click()) // 在收合的「匯出 Word」區塊裡
+      await pop.$eval('#docx-template-remove', b => b.click()) // 在「匯出 Word」分類裡
       await pop.waitForFunction(() => document.querySelector('#docx-template-name').textContent === '未使用')
       assert.equal(await stored(), undefined)
     } finally {
@@ -493,7 +493,7 @@ await run(async () => {
     try {
       await sw.evaluate(() => Markloupe.saveSettings({ docxCjkFont: '思源黑體' }))
       await gotoPopup(pp)
-      await pp.click('details[data-sec="docx"] > summary')
+      await popupPage(pp, 'word')
       const custom = pp.locator('[data-font-custom="docxCjkFont"]')
       await custom.waitFor()
       assert.equal(await pp.inputValue('select[data-font="docxCjkFont"]'), '')

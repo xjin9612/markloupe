@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync, copyFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-import { act, check, ctx, errors, exportFrom, gotoPopup, localMermaid, mermaidFixture, openDoc, page, pageUntil, PNG, port, root, run, shotDir, sw, until, work } from './harness.mjs'
+import { act, check, ctx, errors, exportFrom, gotoPopup, localMermaid, mermaidFixture, openDoc, page, pageUntil, PNG, popupPage, port, root, run, shotDir, sw, until, work } from './harness.mjs'
 
 await run(async () => {
   /* ---------- Mermaid ---------- */
@@ -398,8 +398,9 @@ await run(async () => {
       await sw.evaluate(() => Markloupe.saveSettings({ theme: 'auto', palette: 'github', customColors: Markloupe.DEFAULTS.customColors, customCss: '' }))
     }
   })
-  await check('popup 調色區塊：調整時閱讀頁即時預覽、不存檔；完成才存檔；取消或關閉 popup 都還原', async () => {
+  await check('popup 調色區塊：拖動時閱讀頁即時預覽、不存檔；放開才存檔；拖到一半關閉 popup 就還原', async () => {
     const pp = await ctx.newPage()
+    await pp.setViewportSize({ width: 380, height: 600 })
     const stored = async () => (await sw.evaluate(() => Markloupe.loadSettings())).customColors
     const pageBg = rgb => mp.waitForFunction(c => getComputedStyle(document.body).backgroundColor === c, rgb)
     // 從方塊內拖到左下角外面：飽和度與亮度都是 0（黑色）
@@ -407,41 +408,29 @@ await run(async () => {
       const box = await pp.locator('.cc-sv').boundingBox()
       await pp.mouse.move(box.x + 10, box.y + 10)
       await pp.mouse.down()
-      await pp.mouse.move(box.x - 20, box.y + box.height + 20)
-      await pp.mouse.up()
+      await pp.mouse.move(box.x - 5, box.y + box.height + 20)
     }
     try {
       await sw.evaluate(() => Markloupe.saveSettings({ theme: 'light', palette: 'custom', customColors: Markloupe.DEFAULTS.customColors }))
       await pageBg('rgb(255, 255, 255)')
       await gotoPopup(pp)
-      await pp.click('[data-swatch="light.bg"]')
-      assert.equal(await pp.locator('#cc-picker').isVisible(), true)
-      assert.equal(await pp.textContent('#cc-picker-name'), '淺色・背景')
-      // 切換介面語言：調色區塊的標題跟著換
-      await pp.selectOption('[name=uiLang]', 'en')
-      await until(async () => (await pp.textContent('#cc-picker-name')) === 'Light · Background')
-      assert.equal(await pp.getAttribute('input[data-cc="light.bg"]', 'aria-label'), 'Light · Background')
-      await pp.selectOption('[name=uiLang]', 'auto')
-      await until(async () => (await pp.textContent('#cc-picker-name')) === '淺色・背景')
+      await pp.click('.pal[data-palette=custom]') // 已經是自訂時再按一次也會進去
+      assert.equal(await pp.getAttribute('[data-swatch="light.bg"]', 'aria-pressed'), 'true')
       await dragToBlack()
       assert.equal(await pp.inputValue('input[data-cc="light.bg"]'), '#000000')
       await pageBg('rgb(0, 0, 0)')
       assert.equal((await stored()).light.bg, '#ffffff', '預覽不存檔')
+      await pp.mouse.up()
+      await until(async () => (await stored()).light.bg === '#000000')
 
-      await pp.click('#cc-cancel')
-      assert.equal(await pp.locator('#cc-picker').isVisible(), false)
-      assert.equal(await pp.inputValue('input[data-cc="light.bg"]'), '#ffffff')
-      await pageBg('rgb(255, 255, 255)')
-
-      // 方向鍵：Shift 每次 10%，亮度從 100% 降到 50%
+      // 換一個顏色；方向鍵：Shift 每次 10%，亮度從 100% 降到 50%
+      await pp.click('#cc-reset')
+      await until(async () => (await stored()).light.bg === '#ffffff')
       await pp.click('[data-swatch="light.bg"]')
       for (let i = 0; i < 5; i++) await pp.keyboard.press('Shift+ArrowDown')
-      await pp.click('#cc-done')
       await until(async () => (await stored()).light.bg === '#808080')
       await pageBg('rgb(128, 128, 128)')
 
-      // 沒按完成就關閉 popup：閱讀頁回到已存的顏色
-      await pp.click('[data-swatch="light.bg"]')
       await dragToBlack()
       await pageBg('rgb(0, 0, 0)')
       await pp.close()
