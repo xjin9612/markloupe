@@ -48,10 +48,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       pop.replaceChildren(...page.els)
       pop.hidden = false
       pop.scrollTop = 0
-      const r = opener.getBoundingClientRect()
-      const x = Math.max(8, Math.min(r.left, document.documentElement.clientWidth - pop.offsetWidth - 8))
-      pop.style.left = `${x}px`
-      pop.style.transformOrigin = `${r.left + r.width / 2 - x}px 0`
+      Markloupe.alignTo(pop, opener)
       opener.setAttribute('aria-expanded', 'true')
       ;(pop.querySelector('.ml-seg button[tabindex="0"]') || pop.querySelector('button')).focus({ preventScroll: true })
     }

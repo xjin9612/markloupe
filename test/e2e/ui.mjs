@@ -159,6 +159,46 @@ await run(async () => {
     })
   }
 
+  await check('選單與「版面」「輸出」：對齊按鈕的左緣，放不下時對齊右緣；開著時沒有瀏覽器的說明框', async () => {
+    const found = []
+    try {
+      for (const [shell, width] of [['toolbar', 1700], ['toolbar', 1100], ['entry', 1300], ['tabs', 1300]]) {
+        await save({ shell, uiLang: 'zh_TW' })
+        const pg = await openDoc(demo)
+        const seen = new Set()
+        try {
+          await pg.addStyleTag({ content: STILL })
+          await pg.setViewportSize({ width, height: 900 })
+          await pg.evaluate(() => document.querySelector('.ml-table').scrollIntoView({ block: 'center' }))
+          await pg.waitForSelector('.ml-table-bar [aria-haspopup]')
+          for (const b of await pg.$$('[aria-haspopup]:not(.ml-cap, .ml-ask-input)')) {
+            const kind = await b.getAttribute('class')
+            if (seen.has(kind) || !(await b.isVisible())) continue // 每種按鈕看一個
+            seen.add(kind)
+            await b.scrollIntoViewIfNeeded()
+            await pg.waitForTimeout(100) // 捲動會關閉選單：等捲完再按
+            const was = await b.getAttribute('title')
+            await b.click()
+            const r = await b.evaluate(b => {
+              const [a, p] = [b, document.querySelector('.ml-menu, .ml-pop:not([hidden])')].map(e => e?.getBoundingClientRect())
+              const near = (x, y) => Math.abs(x - y) < 1
+              return { name: b.textContent.trim() || b.getAttribute('aria-label'), ok: !!p && (near(a.left, p.left) || (near(a.right, p.right) && a.left + p.width > innerWidth - 8)), tip: document.querySelector('.ml-menu') ? b.title : '', a: a.left, p: p?.left }
+            })
+            if (!r.ok || r.tip) found.push(`${shell} ${width}px：${JSON.stringify(r)}`)
+            await pg.keyboard.press('Escape')
+            if ((await b.getAttribute('title')) !== was) found.push(`${r.name}：關閉後說明沒有還原`)
+          }
+        } finally {
+          await pg.close()
+        }
+        assert.ok(seen.size >= 3, [...seen].join('、'))
+      }
+    } finally {
+      await save({ shell: 'toolbar' })
+    }
+    none(found)
+  })
+
   await check('popup：按圖示開啟的彈出視窗照內容撐開，不會停在一開始很窄的寬度', async () => {
     // Playwright 不一定列出彈出視窗：由擴充功能的另一個頁面量
     const tab = await ctx.newPage()
