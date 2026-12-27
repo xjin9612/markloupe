@@ -13,7 +13,7 @@ const save = patch => sw.evaluate(p => Markloupe.saveSettings(p), patch)
 /** 在頁面中執行：看得見的介面文字中不符合通則的項目。內文與使用者的檔名、標題不算 */
 function scan() {
   const out = []
-  const OWN = '.markdown-body :not(.ml-tray *, .ml-ht *), .ml-toc-list *, .ml-files *, .ml-recent *, .ml-hits *, .ml-cap *, .doc *, .ml-source *, #roots .name *, code, kbd, svg *, option'
+  const OWN = '.markdown-body :not(.ml-tray *, .ml-ht *), .ml-toc-list *, .ml-files *, .ml-recent *, .ml-hits *, .ml-cap *, .ml-where *, .doc *, .ml-source *, #roots .name *, code, kbd, svg *, option'
   const seen = e => e.checkVisibility({ visibilityProperty: true, opacityProperty: true })
   const name = e => `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ''}${[...e.classList].map(c => `.${c}`).join('')}`
   const inline = e => /^(inline|contents)$/.test(getComputedStyle(e).display)
