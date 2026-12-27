@@ -19,7 +19,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 372px; align-items: 
 .can { color: var(--ok); font-size: 14px; }
 #roots .ml-button { min-height: 38px; border-color: color-mix(in srgb, var(--warn) 45%, transparent); color: var(--warn); }
 #roots .ml-lk { min-height: 38px; padding: 0 13px; border-radius: 11px; font-size: 14px; }
-#empty { padding: 52px 20px; border-radius: 16px; background: var(--well); color: var(--muted); text-align: center; }
+#empty { margin: 0; padding: 52px 20px; border-radius: 16px; background: var(--well); color: var(--muted); text-align: center; }
 .notes ul { font-size: 14px; }
 .notes li + li { margin-top: 11px; }
 .notes li::marker { color: var(--muted); }
