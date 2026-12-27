@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-import { act, check, ctx, openDoc, pageUntil, root, run, sw, until, visible, work } from './harness.mjs'
+import { act, check, ctx, openDoc, opened, pageUntil, root, run, sw, until, visible, work } from './harness.mjs'
 
 const SHELLS = ['entry', 'toolbar', 'tabs']
 const demo = pathToFileURL(join(root, 'docs/demo.md')).href
@@ -147,7 +147,7 @@ await run(async () => {
       await pg.waitForFunction(() => document.documentElement.dataset.mlPanel === '')
       await tab('look')
       assert.equal(await mode(pg), 'sheet')
-      await pg.waitForTimeout(100)
+      await opened(pg, '.ml-panel')
       const [sheet, rail] = [await pg.locator('.ml-panel').boundingBox(), await pg.locator('.ml-rail').boundingBox()]
       assert.ok(sheet.y > 200 && Math.abs(sheet.y + sheet.height - rail.y) <= 1, JSON.stringify([sheet, rail]))
       await pg.keyboard.press('Escape')
