@@ -342,6 +342,12 @@
   "refreshNotUtf8": {
     "message": "这个文件当前不是 UTF-8 编码，页面保留之前的内容"
   },
+  "refreshFailedFile": {
+    "message": "目前读不到这个文件，页面可能不是最新的内容。文件可能已移动或删除"
+  },
+  "refreshFailedWeb": {
+    "message": "目前连不上这个网站，页面可能不是最新的内容"
+  },
   "orphanBefore": {
     "message": "扩展程序已更新，"
   },
@@ -672,11 +678,20 @@
   "optRememberScroll": {
     "message": "记住阅读位置"
   },
+  "positionsClear": {
+    "message": "清除阅读位置"
+  },
+  "positionsCleared": {
+    "message": "已清除阅读位置"
+  },
   "optLinkNewTab": {
     "message": "外部链接在新标签页打开"
   },
   "optLinkCheck": {
     "message": "标出指向不存在本地文件的链接"
+  },
+  "optSingleKeys": {
+    "message": "单键快捷键（t、r、/ 等）"
   },
   "linkBroken": {
     "message": "找不到这个文件"
@@ -909,6 +924,9 @@
   "focusOn": {
     "message": "专注模式：已隐藏工具栏与侧边栏，按 f 或右上角的按钮退出"
   },
+  "focusOnButton": {
+    "message": "专注模式：已隐藏工具栏与侧边栏，按右上角的按钮退出"
+  },
   "focusOff": {
     "message": "已退出专注模式"
   },
@@ -950,6 +968,9 @@
   },
   "toggleSidebar": {
     "message": "显示／收起侧边栏"
+  },
+  "skipToContent": {
+    "message": "跳到内容"
   },
   "filesUpLabel": {
     "message": "上一层文件夹"
@@ -1074,8 +1095,17 @@
   "optWebAccess": {
     "message": "也在网页上的 .md 文件启用"
   },
+  "optSiteAccess": {
+    "message": "在 $1 启用"
+  },
+  "siteRemove": {
+    "message": "移除 $1 的权限"
+  },
   "optWebAccessNote": {
-    "message": "Chrome 会询问是否允许读取和更改所有网站上的数据。Markloupe 仍只在网址以 .md、.markdown、.mkd 或 .mdx 结尾时运行。已打开的标签页需要刷新。"
+    "message": "Chrome 会询问是否允许读取和更改所有网站上的数据。Markloupe 仍只在网址以 .md、.markdown、.mkd 或 .mdx 结尾时运行。已打开的标签页需要刷新。只想授权单个网站时，打开那个网站的 .md 后点击 Markloupe 图标。"
+  },
+  "optWebAccessHint": {
+    "message": "授权前 Chrome 会先询问。Markloupe 只在网址以 .md、.markdown、.mkd 或 .mdx 结尾时运行。"
   },
   "optSync": {
     "message": "同步设置到我的其他电脑"

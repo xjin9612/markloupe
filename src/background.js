@@ -55,7 +55,19 @@ function syncWebScripts() {
   webSync = webSync.then(run, run)
   return webSync
 }
-chrome.permissions.onAdded.addListener(syncWebScripts)
+
+/** 從 popup 授權目前網站後，重新整理那個分頁，剛註冊的腳本才會執行 */
+async function reloadGranted(origins) {
+  const key = Markloupe.GRANT_RELOAD_KEY
+  const want = (await chrome.storage.session.get(key))[key]
+  if (!want?.origins.some(o => origins.includes(o))) return
+  await chrome.storage.session.remove(key)
+  await chrome.tabs.reload(want.tabId).catch(() => {}) // 分頁已關閉
+}
+chrome.permissions.onAdded.addListener(async ({ origins = [] }) => {
+  await syncWebScripts()
+  await reloadGranted(origins)
+})
 chrome.permissions.onRemoved.addListener(syncWebScripts)
 
 // 跨裝置同步：其他電腦改了設定，寫回這台的 storage.local，已開的分頁照常由 storage.onChanged 套用
@@ -239,6 +251,15 @@ const HANDLERS = {
     return { status: 'ok' }
   },
 
+  /** 清除全部閱讀位置；只接受擴充功能自己的頁面（設定面板）提出 */
+  async 'clear-positions'(_msg, sender) {
+    if (!sender.url?.startsWith(chrome.runtime.getURL(''))) return { status: 'error', error: 'not allowed' }
+    const done = positions.then(() => chrome.storage.local.remove(Markloupe.POS_KEY))
+    positions = done.catch(() => {})
+    await done
+    return { status: 'ok' }
+  },
+
   /** 閱讀頁開啟時記進最近開過的文件；無痕視窗與關閉這項設定時不記 */
   async 'record-visit'(msg, sender) {
     const url = (sender.url || '').split('#')[0]
@@ -394,7 +415,7 @@ const HANDLERS = {
 
   /**
    * 匯出時內嵌圖片：回傳圖片的 MIME 類型與 base64。失敗時 reason 為
-   * not-allowed、no-permission（讀取失敗且沒有網站權限，原因不一定是權限）、unreachable、too-large、not-image 之一。
+   * not-allowed、no-permission（讀取失敗且沒有圖片所在網站的權限，原因不一定是權限）、unreachable、too-large、not-image 之一。
    * 匯出檔可能被分享出去：網路上的文件不能內嵌 file:// 圖片，也不能內嵌內網或本機服務的圖片（與文件同源的除外）
    */
   async 'read-image'(msg, sender) {
@@ -421,7 +442,7 @@ const HANDLERS = {
       res = await fetch(url.href, { credentials: 'omit' })
     } catch {
       // 沒有網站權限時，跨站讀取被擋與連不上無法區分
-      const denied = !local && !(await chrome.permissions.contains({ origins: Markloupe.WEB_ORIGINS }))
+      const denied = !local && !(await chrome.permissions.contains({ origins: [Markloupe.siteOrigin(url.href)] }))
       return { status: 'error', reason: denied ? 'no-permission' : 'unreachable' }
     }
     // 重新導向後的網址也要符合規則。導向的目的地在檢查前已收到請求；瀏覽器顯示這張圖片時同樣會請求它

@@ -342,6 +342,12 @@
   "refreshNotUtf8": {
     "message": "這個檔案目前不是 UTF-8 編碼，畫面保留先前的內容"
   },
+  "refreshFailedFile": {
+    "message": "目前讀不到這個檔案，畫面可能不是最新的內容。檔案可能已移動或刪除"
+  },
+  "refreshFailedWeb": {
+    "message": "目前連不上這個網站，畫面可能不是最新的內容"
+  },
   "orphanBefore": {
     "message": "擴充功能已更新，"
   },
@@ -672,11 +678,20 @@
   "optRememberScroll": {
     "message": "記住閱讀位置"
   },
+  "positionsClear": {
+    "message": "清除閱讀位置"
+  },
+  "positionsCleared": {
+    "message": "已清除閱讀位置"
+  },
   "optLinkNewTab": {
     "message": "外部連結在新分頁開啟"
   },
   "optLinkCheck": {
     "message": "標出指向不存在本機檔案的連結"
+  },
+  "optSingleKeys": {
+    "message": "單鍵快捷鍵（t、r、/ 等）"
   },
   "linkBroken": {
     "message": "找不到這個檔案"
@@ -909,6 +924,9 @@
   "focusOn": {
     "message": "專注模式：已隱藏工具列與側邊欄，按 f 或右上角的按鈕離開"
   },
+  "focusOnButton": {
+    "message": "專注模式：已隱藏工具列與側邊欄，按右上角的按鈕離開"
+  },
   "focusOff": {
     "message": "已離開專注模式"
   },
@@ -950,6 +968,9 @@
   },
   "toggleSidebar": {
     "message": "顯示／收合側邊欄"
+  },
+  "skipToContent": {
+    "message": "跳到內容"
   },
   "filesUpLabel": {
     "message": "上一層資料夾"
@@ -1074,8 +1095,17 @@
   "optWebAccess": {
     "message": "也在網頁上的 .md 檔案啟用"
   },
+  "optSiteAccess": {
+    "message": "在 $1 啟用"
+  },
+  "siteRemove": {
+    "message": "移除 $1 的權限"
+  },
   "optWebAccessNote": {
-    "message": "Chrome 會詢問是否允許讀取及變更所有網站上的資料。Markloupe 仍只在網址以 .md、.markdown、.mkd 或 .mdx 結尾時執行。已開啟的分頁要重新整理。"
+    "message": "Chrome 會詢問是否允許讀取及變更所有網站上的資料。Markloupe 仍只在網址以 .md、.markdown、.mkd 或 .mdx 結尾時執行。已開啟的分頁要重新整理。只想授權單一網站時，開啟那個網站的 .md 後點 Markloupe 圖示。"
+  },
+  "optWebAccessHint": {
+    "message": "授權前 Chrome 會先詢問。Markloupe 只在網址以 .md、.markdown、.mkd 或 .mdx 結尾時執行。"
   },
   "optSync": {
     "message": "同步設定到我的其他電腦"

@@ -342,6 +342,12 @@
   "refreshNotUtf8": {
     "message": "This file is not UTF-8 right now, so this page still shows the earlier content"
   },
+  "refreshFailedFile": {
+    "message": "Markloupe can’t read this file right now, so the page may be out of date. The file may have been moved or deleted."
+  },
+  "refreshFailedWeb": {
+    "message": "Markloupe can’t reach this site right now, so the page may be out of date."
+  },
   "orphanBefore": {
     "message": "Markloupe was updated — "
   },
@@ -672,11 +678,20 @@
   "optRememberScroll": {
     "message": "Remember reading position"
   },
+  "positionsClear": {
+    "message": "Clear reading positions"
+  },
+  "positionsCleared": {
+    "message": "Reading positions cleared"
+  },
   "optLinkNewTab": {
     "message": "Open external links in a new tab"
   },
   "optLinkCheck": {
     "message": "Mark links to missing local files"
+  },
+  "optSingleKeys": {
+    "message": "Single-key shortcuts (t, r, / and more)"
   },
   "linkBroken": {
     "message": "File not found"
@@ -909,6 +924,9 @@
   "focusOn": {
     "message": "Focus mode: toolbar and sidebar hidden. Press f or the button at the top right to leave"
   },
+  "focusOnButton": {
+    "message": "Focus mode: toolbar and sidebar hidden. Use the button at the top right to leave"
+  },
   "focusOff": {
     "message": "Focus mode off"
   },
@@ -950,6 +968,9 @@
   },
   "toggleSidebar": {
     "message": "Show or hide sidebar"
+  },
+  "skipToContent": {
+    "message": "Skip to content"
   },
   "filesUpLabel": {
     "message": "Parent folder"
@@ -1074,8 +1095,17 @@
   "optWebAccess": {
     "message": "Also open .md files on websites"
   },
+  "optSiteAccess": {
+    "message": "Open .md files on $1"
+  },
+  "siteRemove": {
+    "message": "Remove access to $1"
+  },
   "optWebAccessNote": {
-    "message": "Chrome will ask to read and change your data on all websites. Markloupe still runs only on addresses that end in .md, .markdown, .mkd or .mdx. Reload tabs that are already open."
+    "message": "Chrome will ask to read and change your data on all websites. Markloupe still runs only on addresses that end in .md, .markdown, .mkd or .mdx. Reload tabs that are already open. To allow a single site instead, open a .md file on it and click the Markloupe icon."
+  },
+  "optWebAccessHint": {
+    "message": "Chrome asks before it gives access. Markloupe runs only on addresses that end in .md, .markdown, .mkd or .mdx."
   },
   "optSync": {
     "message": "Sync settings to my other computers"

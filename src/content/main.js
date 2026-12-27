@@ -3,7 +3,7 @@
 var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
 ;(() => {
-  const { h, t, setTool } = Markloupe
+  const { h, t, keyTitle, setTool } = Markloupe
   const CONTENT_TYPES = ['text/plain', 'text/markdown', 'text/x-markdown']
   const VIEW_KEY = 'markloupe:view' // 分頁狀態，存在 sessionStorage
   const NARROW = 900
@@ -57,6 +57,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
   // 網頁上的自動更新每次都向網站請求（自己電腦上的不受下限限制）：間隔的下限，與連續失敗時加倍的上限
   Markloupe.WEB_REFRESH_MS = 5000
   Markloupe.WEB_REFRESH_MAX_MS = 60000
+  const FAIL_COUNT = 3
+  Markloupe.FAIL_NOTICE_MS = 10000
 
   class App {
     /**
@@ -65,6 +67,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
      */
     constructor(settings, pre, raw, rawError, rawDigest = null) {
       this.settings = settings
+      Markloupe.singleKeys = settings.singleKeys
       this.pre = pre
       this.raw = raw
       this.rawError = rawError
@@ -72,7 +75,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.rawDigest = rawDigest
       this.tasksWritten = null // 點過的任務都寫完，或開始重讀檔案（沒寫成）時完成的 Promise：列印要等到那時
       this.taskQueue = [] // 處理勾選時又點了別的任務：依序等候的行號
-      this.webFailures = 0 // 網頁上的自動更新連續失敗的次數
+      this.refreshFailures = 0 // 自動更新連續讀取失敗的次數，見 countFailure
+      this.everRead = false // 自動更新讀到過內容
       this.taskBusy = false // 勾選處理中（含衝突後的重讀）：期間只有它能更換內容，自動更新讀到的不採用
       this.staleToast = null // 「畫面仍是舊內容」這類短暫提示（見 Markloupe.toast），畫面換成新內容時收起
       this.stale = null // 自動更新讀到的內容不能顯示：原因與開始的時間，見 keepStale
@@ -130,9 +134,11 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.main = h('main', { class: 'ml-main' }, [this.tools.el, this.article, this.pre, this.rawView])
       this.backdrop = h('div', { class: 'ml-backdrop', on: { click: () => this.setTocOpen(false) } })
       // 專注模式藏起工具列，只用滑鼠的人從這個按鈕離開
-      const focusExit = h('button', { class: 'ml-tool ml-focus-exit', title: t('focusExitTitle'), on: { click: () => this.toggleFocus(false) } })
+      const focusExit = h('button', { class: 'ml-tool ml-focus-exit', title: keyTitle('focusExitTitle'), on: { click: () => this.toggleFocus(false) } })
       setTool(focusExit, 'close', t('focusExit'))
-      this.appRoot = h('div', { id: 'ml-root' }, [this.progress, this.toc.el, this.backdrop, this.main, focusExit])
+      // 平常看不到，按 Tab 移到時才出現：鍵盤使用者不必逐一經過側邊欄與工具列
+      const skip = h('button', { class: 'ml-btn ml-skip', text: t('skipToContent'), on: { click: () => this.focusContent() } })
+      this.appRoot = h('div', { id: 'ml-root' }, [skip, this.progress, this.toc.el, this.backdrop, this.main, focusExit])
       document.body.append(this.appRoot)
 
       Markloupe.bindFoldSearch(this.article)
@@ -289,7 +295,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       const on = force ?? !this.view.focus
       if (on) this.setTocOpen(false) // 專注模式與原始文字模式會隱藏側邊欄
       this.setView({ focus: on })
-      Markloupe.toast(t(on ? 'focusOn' : 'focusOff'), [], on ? 4000 : 1500)
+      Markloupe.toast(t(on ? (this.settings.singleKeys ? 'focusOn' : 'focusOnButton') : 'focusOff'), [], on ? 4000 : 1500)
     }
 
     /** 跳到下一個或上一個看得到的標題；被摺疊的略過，原始文字模式不動作 */
@@ -336,6 +342,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       // 抽屜蓋在內文上：Tab 留在抽屜裡
       if (e.key === 'Tab' && this.isNarrow() && document.documentElement.classList.contains('ml-toc-open') && this.toc.el.checkVisibility()) return Markloupe.trapTab(e, this.toc.el)
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
+      if (!this.settings.singleKeys) return
       if (e.key === '/') {
         e.preventDefault()
         return this.toc.openSearch()
@@ -993,6 +1000,16 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       if (open && focus) this.toc.focusCurrent()
     }
 
+    /** 焦點移到畫面頂端的那一段，接著按 Tab 從那裡往下走；畫面不捲動 */
+    focusContent() {
+      const raw = document.documentElement.classList.contains('ml-raw')
+      const top = this.viewTop()
+      const el = raw ? this.rawView : [...this.article.children].find(c => c.checkVisibility() && c.getBoundingClientRect().bottom > top) || this.article
+      el.tabIndex = -1
+      el.addEventListener('blur', () => el.removeAttribute('tabindex'), { once: true })
+      el.focus({ preventScroll: true })
+    }
+
     /** 收起的抽屜只是移出畫面：設為 inert，Tab 與螢幕閱讀器才不會進到裡面 */
     syncTocInert() {
       this.toc.el.inert = this.isNarrow() && !document.documentElement.classList.contains('ml-toc-open')
@@ -1395,18 +1412,36 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.staleNotice = null
     }
 
+    /**
+     * 連續讀不到檔案或網站：畫面停在舊內容，持續一段時間後提示，讀到就收起。
+     * 部分編輯器存檔時先刪除再建立，網站也可能短暫連不上，所以次數與時間都要達到
+     */
+    countFailure(failed) {
+      if (!failed) {
+        this.refreshFailures = 0
+        this.failNotice?.()
+        this.failNotice = null
+        return
+      }
+      if (!this.refreshFailures++) this.failSince = performance.now()
+      if (this.failNotice || this.refreshFailures < FAIL_COUNT || performance.now() - this.failSince < Markloupe.FAIL_NOTICE_MS) return
+      const close = Markloupe.notice(t(location.protocol === 'file:' ? 'refreshFailedFile' : 'refreshFailedWeb'), [{ label: t('close'), fn: () => close() }])
+      this.failNotice = close // 使用者關閉後留著：同一次中斷不再提示
+    }
+
     refreshDelay() {
       const interval = Math.max(300, this.settings.refreshInterval)
       if (location.protocol === 'file:') return interval
       // 自己電腦上的預覽伺服器照設定的間隔；重新啟動期間連不上，恢復後最多等 WEB_REFRESH_MS
-      if (LOOPBACK.test(location.hostname)) return Math.min(interval * 2 ** this.webFailures, Math.max(Markloupe.WEB_REFRESH_MS, interval))
-      return Math.min(Math.max(Markloupe.WEB_REFRESH_MS, interval) * 2 ** this.webFailures, Markloupe.WEB_REFRESH_MAX_MS)
+      if (LOOPBACK.test(location.hostname)) return Math.min(interval * 2 ** this.refreshFailures, Math.max(Markloupe.WEB_REFRESH_MS, interval))
+      return Math.min(Math.max(Markloupe.WEB_REFRESH_MS, interval) * 2 ** this.refreshFailures, Markloupe.WEB_REFRESH_MAX_MS)
     }
 
     startRefresh() {
       clearTimeout(this.refreshTimer)
       const mode = this.settings.autoRefresh
       if (mode === 'off' || (mode === 'local' && location.protocol !== 'file:') || Markloupe.networkFile) return
+      /** 回傳 true：這一頁不可能讀到，不必再檢查 */
       const check = async () => {
         const lastStale = this.stale
         this.stale = null
@@ -1415,7 +1450,9 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         const full = this.fullRead
         this.fullRead = false
         let src = await Markloupe.fetchSource({ ifChanged: !full })
-        this.webFailures = src === null ? this.webFailures + 1 : 0
+        if (src === null && !this.everRead && (await Markloupe.readBlocked())) return true
+        this.everRead ||= src !== null
+        this.countFailure(src === null)
         const fresh = src !== Markloupe.UNCHANGED
         if (!fresh) src = this.raw
         else if (typeof src === 'string' && src !== this.raw && location.protocol === 'file:') src = await settledSource(src)
@@ -1446,7 +1483,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       const tick = async () => {
         if (!Markloupe.alive()) return this.onOrphaned()
         try {
-          await check()
+          if (await check()) return
         } catch (err) {
           // 這一輪出錯（例如文件內容觸發渲染的例外）：之後照常檢查
           console.error('[Markloupe]', err)

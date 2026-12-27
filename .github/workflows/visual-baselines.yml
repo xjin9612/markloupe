@@ -1,4 +1,5 @@
-# Linux 視覺基準圖：在 CI 的 Ubuntu 環境重新產生 test/visual/linux，以 artifact 下載後提交
+# Linux 視覺基準圖：在 CI 的 Ubuntu 環境比對 test/visual/linux，並重新產生一份，以 artifact 下載後提交
+# 比對不符不會讓檢查失敗，結果寫在執行摘要，差異圖在 visual-diff
 # PR 改到畫面相關的檔案時自動執行；手動觸發要等這個檔案已在預設分支上（GitHub 的限制）
 name: Visual baselines
 
@@ -56,6 +57,20 @@ jobs:
           # apt 留下的 lock 只有 root 能讀，快取存檔時會讀不到
           sudo rm -f ~/apt-cache/lock
           sudo chmod -R a+rX ~/apt-cache
+
+      - name: 比對基準圖
+        shell: bash
+        env:
+          SHOT_DIR: ${{ runner.temp }}
+        run: |
+          if node test/visual.mjs > visual.log 2>&1; then result=相符; else result=不符; echo "::warning title=視覺基準圖::與基準圖不符，差異圖在 artifact visual-diff"; fi
+          cat visual.log
+          { echo "### 視覺基準圖：$result"; echo '```'; cat visual.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: visual-diff
+          path: ${{ runner.temp }}/ml-visual/*.png
 
       - name: 產生基準圖
         run: node test/visual.mjs --update

@@ -83,6 +83,11 @@ html.markloupe .ml-menu :focus-visible {
 html.markloupe .ml-side-search:focus-within { box-shadow: 0 0 0 1px var(--accent); }
 html.markloupe #ml-root .ml-toc-search:focus-visible { outline: none; }
 
+/* 「跳到內容」：有焦點時才出現，放在工具列下方，不擋住按鈕 */
+html.markloupe .ml-skip { position: fixed; top: 48px; left: 8px; z-index: 70; background: var(--bg); }
+html.markloupe .ml-skip:not(:focus) { opacity: 0; pointer-events: none; }
+html.markloupe.ml-focus .ml-skip { display: none; }
+
 /* ---------- 按鈕 ---------- */
 html.markloupe .ml-btn {
   font: 12px/1 var(--ml-font);
@@ -972,7 +977,7 @@ html.markloupe .ml-print-measure tr[hidden] { display: table-row !important; }
 html.markloupe .ml-print-measure table :is(th, td) { min-width: 0 !important; white-space: normal !important; overflow-wrap: break-word !important; }
 
 @media print {
-  html.markloupe :is(.ml-toc, .ml-toolbar, .ml-focus-exit, .ml-progress, .ml-table-bar, .ml-code-bar, .ml-anchor, .ml-heading-copy, .ml-fold, .ml-col-resizer) { display: none !important; }
+  html.markloupe :is(.ml-skip, .ml-toc, .ml-toolbar, .ml-focus-exit, .ml-progress, .ml-table-bar, .ml-code-bar, .ml-anchor, .ml-heading-copy, .ml-fold, .ml-col-resizer) { display: none !important; }
   /* 與匯出 HTML 相同：摺疊的段落與篩選掉的表格列都印出來 */
   /* hidden=until-found 由瀏覽器以 content-visibility 隱藏內容 */
   html.markloupe .markdown-body > [hidden="until-found"] { content-visibility: visible !important; }

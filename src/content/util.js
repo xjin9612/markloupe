@@ -92,6 +92,12 @@ Markloupe.downloadBlob = function (blob, name) {
 // Markdown 副檔名：匯出的檔名與匯出檔裡改寫的 .md 連結共用，兩者才對得上
 Markloupe.MD_EXT = /\.(md|markdown|mkd|mdx)$/i
 
+/** 按鈕提示：文字最後以括號註明單鍵快捷鍵；單鍵快捷鍵關閉時（Markloupe.singleKeys）去掉括號 */
+Markloupe.keyTitle = function (key) {
+  const text = Markloupe.t(key)
+  return Markloupe.singleKeys === false ? text.replace(/\s*[（(][^（(]*[）)]$/, '') : text
+}
+
 /** 文件的檔名，不含 Markdown 副檔名（匯出與下載的預設檔名） */
 Markloupe.docBaseName = function () {
   let base = location.pathname.split('/').pop() || 'document'
@@ -204,6 +210,17 @@ function decodeWeb(bytes, contentType) {
     // 內容不完整，或瀏覽器不認得的編碼名稱
   }
   return new Markloupe.NotUtf8(undefined, new TextDecoder(document.characterSet).decode(bytes))
+}
+
+/** 網站有回應，但不允許沒有自己來源的頁面讀取內容：這種頁面怎麼試都讀不到，與連不上不同 */
+Markloupe.readBlocked = async function () {
+  if (location.protocol === 'file:' || self.origin !== 'null') return false // 本機檔案的來源也是 null
+  try {
+    await fetch(location.href, { cache: 'no-store', credentials: 'omit', mode: 'no-cors', signal: AbortSignal.timeout(Markloupe.WEB_IDLE_MS) })
+    return true
+  } catch {
+    return false
+  }
 }
 
 /** 讀取網頁上的文件；失敗或逾時回傳 null */
