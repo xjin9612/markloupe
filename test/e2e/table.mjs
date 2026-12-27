@@ -15,6 +15,8 @@ await run(async () => {
       return { bar: [r('.ml-table-bar').left, r('.ml-table-bar').right], table: [r('.ml-table-view').left, r('.ml-table-view').right], kit: [r('.ml-kit').left, r('.ml-kit').right], count: r('.ml-tray-name').right }
     })
     const near = (a, b) => Math.abs(a - b) <= 1
+    // 工具的位置在表格排好版的下一個影格才定下來
+    await until(async () => (e => e.kit[0] - e.count < 20)(await edges(1)), 5000).catch(() => {})
     const big = await edges(0)
     assert.ok(near(big.bar[0], big.table[0]) && near(big.kit[1], big.table[1]), JSON.stringify(big))
     assert.equal(await page.locator('.ml-table .ml-kit').first().isVisible(), true)
@@ -100,7 +102,7 @@ await run(async () => {
     try {
       await np.setViewportSize({ width: 420, height: 800 })
       await np.bringToFront()
-      const r = await np.evaluate(() => {
+      const measure = () => np.evaluate(() => {
         const wrap = document.querySelector('.ml-table')
         const shown = [...wrap.querySelectorAll('.ml-table-bar, .ml-table-bar *')].filter(c => c.offsetWidth)
         return {
@@ -109,6 +111,9 @@ await run(async () => {
           pageOverflow: document.documentElement.scrollWidth - innerWidth,
         }
       })
+      // 視窗變窄後，側邊面板在下一個影格才收起
+      await until(async () => (r => r.barRight <= r.colRight + 1 && r.pageOverflow <= 0)(await measure()), 5000).catch(() => {})
+      const r = await measure()
       assert.ok(r.barRight <= r.colRight + 1, `工具列或其中的按鈕右緣 ${r.barRight} 超出欄位右緣 ${r.colRight}`)
       assert.ok(r.pageOverflow <= 0, `整頁橫向溢出 ${r.pageOverflow}px`)
       await np.click('.ml-table .ml-more')

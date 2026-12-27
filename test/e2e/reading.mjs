@@ -635,26 +635,32 @@ await run(async () => {
     const demoUrl = pathToFileURL(join(root, 'docs/demo.md')).href
     const tp = await openDoc(`${demoUrl}#glossary`)
     const active = () => tp.locator('.ml-toc-list li.active > a').textContent()
-    const activeIs = text => tp.waitForFunction(t => document.querySelector('.ml-toc-list li.active > a')?.textContent === t, text)
+    let step = ''
+    const activeIs = (text, name) => {
+      step = name
+      return tp.waitForFunction(t => document.querySelector('.ml-toc-list li.active > a')?.textContent === t, text)
+    }
     try {
+      // 圖表畫好時高度會變，瀏覽器跟著調整捲動位置：正好在捲動時畫好，就捲不到開頭
+      await tp.waitForSelector('.ml-mermaid svg:not(.ml-icon)', { state: 'attached', timeout: 45000 })
       // 網址 #glossary 開啟：捲到底，Glossary 到不了頂端
-      await activeIs('Glossary')
+      await activeIs('Glossary', '開啟 #glossary')
       // 從目錄點 Contacts：同樣在頁尾，要標示 Contacts 而不是最後一個標題
       await tp.click('.ml-toc-list a:text-is("Contacts")')
-      await activeIs('Contacts')
+      await activeIs('Contacts', '點 Contacts')
       // 網址改成 #rollback：一般的章節照樣標示
       await tp.evaluate(() => (location.hash = '#rollback'))
-      await activeIs('Rollback')
+      await activeIs('Rollback', '換成 #rollback')
       // 自己捲到底（沒有跳轉目標）：標示畫面內最後一個標題；滾輪要送到最前面的分頁
       await tp.bringToFront()
       await tp.mouse.move(800, 500)
       await tp.mouse.wheel(0, 5000)
-      await activeIs('Glossary')
+      await activeIs('Glossary', '捲到底')
       // 往上捲回開頭：恢復一般規則
       await tp.mouse.wheel(0, -50000)
-      await activeIs('Release Plan — v2.4')
+      await activeIs('Release Plan — v2.4', '捲回開頭')
     } catch (e) {
-      throw new Error(`${e.message.split('\n')[0]}；目前標示：${await active().catch(() => '無')}`)
+      throw new Error(`${e.message.split('\n')[0]}；${step}時標示 ${await active().catch(() => '無')}，捲到 ${await tp.evaluate(() => `${scrollY}/${document.documentElement.scrollHeight - innerHeight}`)}`)
     } finally {
       await tp.close()
     }
