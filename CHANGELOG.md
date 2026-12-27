@@ -5,6 +5,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-27
+
+### Added
+- Three interfaces to choose from under **Layout**: **Search box** keeps every tool in one box at the top, **Toolbar** keeps the buttons at the top and the outline on the left, and **Side tabs** puts five tabs on the right. New installations start with **Search box**. If you update from an earlier version, you keep the toolbar, and a message tells you once about the others
+- One search (`/`) finds sections, tools, files and recent documents together
+- The popup has a search box: type the name of a setting and change it right in the results. The most used settings are on the first page, and the rest are in five groups
+- The folder page shows the full path of each allowed folder, so you can tell folders with the same name apart. The path appears when you open the page from a document in the folder, or after the first saved task. Removing a folder can be undone
+
+### Changed
+- All pages have a new look: every button has a visible frame, scrollbars match the theme, and controls no longer change size or move when you use them
+- The tools for headings, tables, code blocks and diagrams are visible without moving the mouse over them
+- Copying, printing and exporting are together under **Output**. Text width, font size, theme and folding are under **Layout**
+- The green, gray, warm and contrast palettes have new colors that are easier to read
+- Colors are picked from previews in the popup. A custom color is saved when you let go of the slider
+- Shorter, clearer wording in all three languages
+
+### Fixed
+- Dates and short values such as `147 ms` in tables are no longer split across two lines
+
 ## [1.14.0] - 2026-12-27
 
 ### Added
@@ -327,7 +346,8 @@ First public release.
 ### Security
 - Allow-list HTML sanitizer, minimal permissions (`storage` only), no remote code
 
-[Unreleased]: https://github.com/xjin9612/markloupe/compare/v1.14.0...HEAD
+[Unreleased]: https://github.com/xjin9612/markloupe/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/xjin9612/markloupe/compare/v1.14.0...v2.0.0
 [1.14.0]: https://github.com/xjin9612/markloupe/compare/v1.13.0...v1.14.0
 [1.13.0]: https://github.com/xjin9612/markloupe/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/xjin9612/markloupe/compare/v1.11.0...v1.12.0
