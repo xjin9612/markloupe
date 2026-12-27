@@ -76,7 +76,8 @@ src/
   shared/hash.js         SHA-256（閱讀頁與 background 共用：勾選寫回時比對原文，自動更新分辨非 UTF-8 的內容）
   shared/lines.js        原文切行（閱讀頁與 background 共用，行號與 markdown-it 一致）
   shared/web-access.js   網頁上 .md 的選用網站權限（popup、引導頁、background 共用）
-  shared/tokens.css      閱讀頁與擴充功能頁面共用的設計變數（色彩、字型、動態）
+  shared/tokens.css      閱讀頁與擴充功能頁面共用的設計變數（色彩、配色、面與陰影、字型、動態）
+  shared/ui.css          閱讀頁與擴充功能頁面共用的元件外觀（捲軸、按鈕）
   shared/theme.js        讓 popup、引導頁、授權頁套用主題設定
   grant/                 資料夾授權頁
   welcome/               首次安裝引導頁

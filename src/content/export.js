@@ -223,7 +223,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     const body = staticArticle(article, { portable: embed })
     unmark()
     const images = embed ? await embedImages(body) : { missed: 0, needsWebAccess: false }
-    let css = `${(await asset('src/shared/tokens.css')).text}\n${(await asset('src/content/content.css')).text}`
+    let css = (await Promise.all(['src/shared/tokens.css', 'src/shared/ui.css', 'src/content/content.css'].map(asset))).map(a => a.text).join('\n')
     if (article.querySelector('.katex')) css += `\n${await katexCss()}`
     // 程式碼區塊中英對齊（fonts.js 依本機字型算出的設定）
     await Markloupe.codeFontReady

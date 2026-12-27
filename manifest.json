@@ -117,6 +117,7 @@
       ],
       "css": [
         "src/shared/tokens.css",
+        "src/shared/ui.css",
         "src/content/content.css"
       ],
       "run_at": "document_end"

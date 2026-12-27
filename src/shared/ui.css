@@ -1,0 +1,39 @@
+/* 閱讀頁與擴充功能頁面共用的元件外觀；顏色與面都取自 tokens.css */
+
+/*
+ * 捲軸：寬度固定 12px，滑過時變粗的只有滑塊看得見的部分，版面不會移動
+ * 同一個元素設了 scrollbar-width 或 scrollbar-color，下面整段會失效
+ */
+@media (forced-colors: none) {
+  :is(html.markloupe, html.ml-ui)::-webkit-scrollbar,
+  :is(html.markloupe, html.ml-ui) ::-webkit-scrollbar { width: 12px; height: 12px; }
+  :is(html.markloupe, html.ml-ui)::-webkit-scrollbar-button,
+  :is(html.markloupe, html.ml-ui) ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+  :is(html.markloupe, html.ml-ui)::-webkit-scrollbar-track,
+  :is(html.markloupe, html.ml-ui) ::-webkit-scrollbar-track,
+  :is(html.markloupe, html.ml-ui) ::-webkit-scrollbar-corner { background: transparent; }
+  :is(html.markloupe, html.ml-ui)::-webkit-scrollbar-thumb,
+  :is(html.markloupe, html.ml-ui) ::-webkit-scrollbar-thumb { min-width: 40px; min-height: 40px; border: 3px solid transparent; border-radius: 99px; background: var(--thumb) padding-box; }
+  :is(html.markloupe, html.ml-ui)::-webkit-scrollbar-thumb:hover,
+  :is(html.markloupe, html.ml-ui) ::-webkit-scrollbar-thumb:hover { border-width: 2px; background-color: var(--thumb-2); }
+  :is(html.markloupe, html.ml-ui)::-webkit-scrollbar-thumb:active,
+  :is(html.markloupe, html.ml-ui) ::-webkit-scrollbar-thumb:active { border-width: 2px; background-color: var(--accent); }
+}
+
+/* 小按鈕：不必滑過就看得出能按 */
+html.markloupe .ml-btn {
+  font: 12px/1 var(--ml-font);
+  min-height: 24px;
+  padding: 5px 8px;
+  box-sizing: border-box;
+  border: 1px solid var(--frame);
+  border-radius: var(--ml-radius-sm);
+  background: var(--sheen);
+  box-shadow: var(--rim), 0 1px 2px rgb(18 28 56 / .1);
+  color: var(--fg);
+  cursor: pointer;
+  white-space: nowrap;
+}
+html.markloupe .ml-btn:hover { background: var(--well-2); }
+html.markloupe .ml-btn:active { box-shadow: var(--press); }
+html.markloupe .ml-btn:disabled { color: var(--accent); cursor: default; }

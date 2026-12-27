@@ -267,19 +267,19 @@ await run(async () => {
       mp.waitForFunction(n => [...document.querySelectorAll('.ml-mermaid[data-ml-mermaid-theme]')].every(el => el.dataset.mlMermaidTheme === n), name)
     try {
       await apply('light', 'sepia')
-      assert.equal(await bg(), 'rgb(246, 239, 227)')
+      assert.equal(await bg(), 'rgb(252, 250, 245)')
       await mermaidTheme('default-sepia')
       await apply('dark', 'contrast')
       assert.equal(await bg(), 'rgb(0, 0, 0)')
       await apply('light', 'green')
-      assert.equal(await bg(), 'rgb(199, 237, 204)')
+      assert.equal(await bg(), 'rgb(246, 250, 246)')
       await mermaidTheme('default-green')
       await apply('dark', 'graphite')
-      assert.equal(await bg(), 'rgb(25, 26, 28)')
+      assert.equal(await bg(), 'rgb(35, 36, 39)')
       await mermaidTheme('dark-graphite')
       // 石墨連語法標示一起替換
       const keyword = await mp.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--hl-keyword').trim())
-      assert.equal(keyword, '#cf8e6d')
+      assert.equal(keyword, '#d99a78')
       await sw.evaluate(() => Markloupe.saveSettings({ palette: 'github' }))
       await mp.waitForFunction(() => !('mlPalette' in document.documentElement.dataset))
     } finally {

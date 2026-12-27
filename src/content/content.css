@@ -41,7 +41,7 @@ html.markloupe {
   --ml-line-height: 1.7;
   --ml-toc-width: 260px;
 }
-/* 色彩、字型、動態等共用變數在 src/shared/tokens.css */
+/* 色彩、字型、動態等共用變數在 src/shared/tokens.css，按鈕與捲軸在 src/shared/ui.css */
 
 html.markloupe, html.markloupe body {
   margin: 0;
@@ -87,22 +87,6 @@ html.markloupe #ml-root .ml-toc-search:focus-visible { outline: none; }
 html.markloupe .ml-skip { position: fixed; top: 48px; left: 8px; z-index: 70; background: var(--bg); }
 html.markloupe .ml-skip:not(:focus) { opacity: 0; pointer-events: none; }
 html.markloupe.ml-focus .ml-skip { display: none; }
-
-/* ---------- 按鈕 ---------- */
-html.markloupe .ml-btn {
-  font: 12px/1 var(--ml-font);
-  min-height: 24px;
-  padding: 5px 8px;
-  box-sizing: border-box;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg);
-  color: var(--fg);
-  cursor: pointer;
-  white-space: nowrap;
-}
-html.markloupe .ml-btn:hover { background: var(--hover); }
-html.markloupe .ml-btn:disabled { color: var(--accent); cursor: default; }
 
 /* ---------- 閱讀進度 ---------- */
 html.markloupe .ml-progress {
