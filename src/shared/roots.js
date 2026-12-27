@@ -32,7 +32,10 @@ Markloupe.Roots = (() => {
     }
   }
 
-  /** @returns {Promise<Array<{id:number, handle:FileSystemDirectoryHandle, addedAt:number}>>} */
+  /**
+   * path：完整路徑，還不知道時沒有這一欄（見 setPath）
+   * @returns {Promise<Array<{id:number, handle:FileSystemDirectoryHandle, addedAt:number, path?:string}>>}
+   */
   const list = () => run('readonly', s => s.getAll())
 
   /** 加入資料夾；同一個資料夾重複授權時回傳既有的項目 */
@@ -45,6 +48,23 @@ Markloupe.Roots = (() => {
   }
 
   const remove = id => run('readwrite', s => s.delete(id))
+  /** 放回剛移除的項目，順序不變 */
+  const restore = root => run('readwrite', s => s.put(root))
+
+  /** 記下資料夾的完整路徑。handle 不提供路徑，由確認過位置的文件網址反推（locate 的 path） */
+  const setPath = (id, path) =>
+    run('readwrite', s => {
+      const req = s.get(id)
+      req.onsuccess = () => {
+        if (req.result && req.result.path !== path) s.put({ ...req.result, path })
+      }
+    })
+
+  /** 網址的前幾段路徑，寫成使用者的系統看到的樣子 */
+  function systemPath(url, segs) {
+    if (url.hostname) return `\\\\${url.hostname}\\${segs.join('\\')}`
+    return /^[a-z]:$/i.test(segs[0]) ? segs.join('\\') : `/${segs.join('/')}`
+  }
 
   /**
    * 由頁面網址找出所有可能對應的檔案
@@ -53,10 +73,12 @@ Markloupe.Roots = (() => {
    * 由呼叫端比對檔案內容挑出真正的那一個。
    * 權限要重新確認的資料夾（重開 Chrome 之後）讀不到裡面有哪些檔案：名稱對得上就列在 unconfirmed。
    * 瀏覽器不接受路徑中的檔名或資料夾名稱時 refused 為 true。
-   * @returns {Promise<{found: Array<{dir: FileSystemDirectoryHandle, file: FileSystemFileHandle}>, unconfirmed: Array, refused: boolean}>}
+   * path 是假設 pageUrl 就在這個資料夾裡時的完整路徑，確認位置之後才能採用。
+   * @returns {Promise<{found: Array<{root: {id: number, path?: string}, path: string, dir: FileSystemDirectoryHandle, file: FileSystemFileHandle}>, unconfirmed: Array, refused: boolean}>}
    */
   async function locate(pageUrl) {
-    const segs = decodeURIComponent(new URL(pageUrl).pathname).split('/').filter(Boolean)
+    const url = new URL(pageUrl)
+    const segs = decodeURIComponent(url.pathname).split('/').filter(Boolean)
     const found = []
     const unconfirmed = []
     let refused = false
@@ -74,7 +96,7 @@ Markloupe.Roots = (() => {
           const rest = segs.slice(i + 1)
           for (const part of rest.slice(0, -1)) dir = await dir.getDirectoryHandle(part)
           const file = await dir.getFileHandle(rest[rest.length - 1])
-          found.push({ dir, file })
+          found.push({ root, path: systemPath(url, segs.slice(0, i + 1)), dir, file })
         } catch (err) {
           // 這個位置對不上，繼續找下一個。TypeError：瀏覽器不接受這個名稱，檔案在不在都打不開
           if (err instanceof TypeError) refused = true
@@ -111,5 +133,5 @@ Markloupe.Roots = (() => {
     })
   }
 
-  return { list, add, remove, locate, migrateLegacy }
+  return { list, add, remove, restore, setPath, locate, migrateLegacy }
 })()

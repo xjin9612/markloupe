@@ -110,6 +110,13 @@
   font: 12px/1 var(--ml-mono);
 }
 
+/* ---------- 開關（input type=checkbox role=switch） ---------- */
+:where(html.markloupe, html.ml-ui) .switch { appearance: none; position: relative; flex: none; box-sizing: border-box; width: 46px; height: 28px; margin: 0; border-radius: 14px; background: var(--well-2); box-shadow: inset 0 1px 3px rgb(18 28 56 / .18), inset 0 0 0 1px var(--frame); cursor: pointer; transition: background-color var(--ml-dur); }
+:where(html.markloupe, html.ml-ui) .switch::before { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 50% 28%, #fff 40%, #e6e9ee); box-shadow: 0 1px 2px rgb(18 28 56 / .4), 0 2px 6px rgb(18 28 56 / .18); transition: transform var(--ml-dur) var(--ml-ease); }
+:where(html.markloupe, html.ml-ui) .switch:checked { background: var(--fg); }
+:where(html.markloupe, html.ml-ui) .switch:checked::before { background: var(--bg); transform: translateX(18px); }
+@media (forced-colors: active) { :where(html.markloupe, html.ml-ui) .switch { appearance: auto; width: 20px; height: 20px; } :where(html.markloupe, html.ml-ui) .switch::before { content: none; } }
+
 /* ---------- 分段選擇（Markloupe.segment）：每格等寬，加粗不影響寬度 ---------- */
 :where(html.markloupe, html.ml-ui) .ml-seg {
   position: relative;
@@ -184,7 +191,7 @@
 :where(html.markloupe, html.ml-ui) .ml-hint { margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
 
 /* ---------- 鍵盤焦點 ---------- */
-:where(html.markloupe, html.ml-ui) :is(.ml-button, .ml-x, .ml-lk, .ml-pick, .ml-seg > button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:where(html.markloupe, html.ml-ui) :is(.ml-button, .ml-x, .ml-lk, .ml-pick, .ml-seg > button, .switch):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 @media (max-width: 340px) { :where(html.markloupe, html.ml-ui) .ml-pick { padding-inline: 0; font-size: 12px; } }
 @media (prefers-reduced-motion: reduce) {

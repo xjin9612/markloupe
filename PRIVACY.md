@@ -2,7 +2,7 @@
 
 English | [繁體中文](PRIVACY.zh-TW.md)
 
-*Last updated: 2026-12-24*
+*Last updated: 2026-12-27*
 
 Markloupe is a browser extension that displays Markdown files. **It does not collect, sell or send your data to anyone.** It has no account, no analytics, no ads and no server of its own. Everything described below stays in your browser on your computer. The one exception is settings sync: while it's on, your browser copies your settings to your other computers (see below).
 
@@ -13,7 +13,7 @@ Markloupe is a browser extension that displays Markdown files. **It does not col
 | Your settings (theme, colors, custom CSS, font size, text width, language, and the other options in the popup) | The extension's own storage (`chrome.storage.local`). With settings sync on, also `chrome.storage.sync` (see below) | So your choices apply every time you open a document |
 | Reading position: the address of the last 300 Markdown files you opened and where you were in each | The extension's own storage (`chrome.storage.local`) | To return you to the same place when you reopen a file. Older entries are removed automatically, and you can clear them all in the popup → **Reading**. Files opened in an incognito window are not recorded |
 | Recent and pinned documents: the address and title of the last 20 Markdown documents you opened, and of up to 20 you pinned | The extension's own storage (`chrome.storage.local`) | To list them in the sidebar's **Recent** tab of local documents and in the popup, so you can open them again. Documents opened in an incognito window are not recorded. Turn it off or clear the list in the popup; turning it off also clears the recent list |
-| Folders you allowed for task check-off | The extension's own database (IndexedDB), as folder access handles from Chrome | So checking a box can write back to the file without asking again. Remove them from the popup → **Manage folders** |
+| Folders you allowed for task check-off | The extension's own database (IndexedDB), as folder access handles from Chrome and, once known, the folder's full path | So checking a box can write back to the file without asking again. Remove them from the popup → **Manage folders** |
 | Word template you chose: its file name and its style and theme definitions (fonts, sizes, colors, spacing), not the document text | The extension's own storage (`chrome.storage.local`) | To apply the template's styles when you export a Word document. Remove it in the popup → **Word export** |
 | Folder tree of each tab: the starting folder, which subfolders are open, and the names it has listed | The extension's own session storage (`chrome.storage.session`). It is removed when you close the tab or the browser | So the tree stays as it was when you open another file in the same tab |
 | While Chrome asks whether to allow a website: the site you are allowing (or "all websites") and the browser's number for the tab, not the page address | The extension's own session storage (`chrome.storage.session`). It is removed when you answer, the next time you open the popup, or when you close the browser | So Markloupe can reload that tab after you allow access |

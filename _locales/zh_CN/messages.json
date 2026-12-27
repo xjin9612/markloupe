@@ -753,12 +753,6 @@
   "grantStateGranted": {
     "message": "可保存"
   },
-  "grantStatePrompt": {
-    "message": "需要确认"
-  },
-  "grantStateDenied": {
-    "message": "已拒绝"
-  },
   "grantConfirm": {
     "message": "确认权限"
   },
@@ -824,12 +818,6 @@
   },
   "step3Title": {
     "message": "常用操作"
-  },
-  "colKey": {
-    "message": "按键"
-  },
-  "colAction": {
-    "message": "功能"
   },
   "keyToc": {
     "message": "显示或隐藏侧边栏"
@@ -1001,9 +989,6 @@
   },
   "siteRemove": {
     "message": "移除 $1 的权限"
-  },
-  "optWebAccessNote": {
-    "message": "Chrome 会询问权限：读取和更改所有网站的数据。Markloupe 只在网址以 .md、.markdown、.mkd、.mdx 结尾时运行。"
   },
   "optWebAccessHint": {
     "message": "Chrome 会询问权限：读取和更改所有网站的数据。Markloupe 只在网址以 .md、.markdown、.mkd、.mdx 结尾时运行。"
@@ -1208,12 +1193,6 @@
   },
   "webOneSite": {
     "message": "只要允许一个网站时，先打开那个网站的 .md 文件，再点击 Markloupe 图标。"
-  },
-  "keysTitle": {
-    "message": "快捷键"
-  },
-  "keySearch": {
-    "message": "搜索章节、文件或功能"
   },
   "keyFont": {
     "message": "放大、缩小字体"

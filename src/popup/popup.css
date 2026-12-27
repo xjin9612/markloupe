@@ -1,4 +1,4 @@
-/* 色彩與字型變數在 ../shared/tokens.css，按鈕、分段選擇、介面選擇在 ../shared/ui.css */
+/* 色彩與字型變數在 ../shared/tokens.css，按鈕、開關、分段選擇、介面選擇在 ../shared/ui.css */
 [hidden] { display: none !important; }
 html { height: 600px; }
 body {
@@ -33,14 +33,6 @@ mark { border-radius: 3px; background: var(--mark); color: inherit; }
 #ask-clear { width: 28px; height: 28px; margin-right: 3px; border: 0; border-radius: 50%; background: var(--well-2); }
 .enable { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
 body.off .page { opacity: .5; }
-
-/* ---------- 開關 ---------- */
-.switch { appearance: none; position: relative; flex: none; box-sizing: border-box; width: 46px; height: 28px; margin: 0; border-radius: 14px; background: var(--well-2); box-shadow: inset 0 1px 3px rgb(18 28 56 / .18), inset 0 0 0 1px var(--frame); cursor: pointer; transition: background-color var(--ml-dur); }
-.switch::before { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 50% 28%, #fff 40%, #e6e9ee); box-shadow: 0 1px 2px rgb(18 28 56 / .4), 0 2px 6px rgb(18 28 56 / .18); transition: transform var(--ml-dur) var(--ml-ease); }
-.switch:checked { background: var(--fg); }
-.switch:checked::before { background: var(--bg); transform: translateX(18px); }
-.switch:focus-visible { outline-offset: 2px; }
-@media (forced-colors: active) { .switch { appearance: auto; width: 20px; height: 20px; } .switch::before { content: none; } }
 
 /* ---------- 頁面 ---------- */
 #pages { position: relative; flex: 1; min-height: 0; padding: 2px 2px 12px 12px; overflow: hidden auto; scrollbar-gutter: stable; }

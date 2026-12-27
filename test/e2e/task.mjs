@@ -1261,6 +1261,66 @@ await run(async () => {
     await g.screenshot({ path: join(shotDir, 'ml-grant.png') })
     await g.close()
   })
+  await check('授權頁：完整路徑由文件網址反推；同名資料夾分得出來；移除後可以復原', async () => {
+    const grantUrl = `chrome-extension://${sw.url().split('/')[2]}/src/grant/grant.html`
+    const other = join(work, 'elsewhere', 'work') // 與 taskDir 同名
+    mkdirSync(other, { recursive: true })
+    writeFileSync(join(other, 'tasks.md'), tasksSrc)
+    const mine = join(taskDir, 'tasks.md')
+    writeFileSync(mine, tasksSrc)
+    await revokeFolders()
+    for (const d of [taskDir, other]) await grantFolder(d)
+    const g = await ctx.newPage()
+    g.on('pageerror', e => errors.push(e.message))
+    try {
+      const lines = () => g.locator('#roots .name small').allTextContents()
+      await g.goto(grantUrl)
+      await g.waitForSelector('#roots li')
+      assert.deepEqual(await lines(), ['存檔一次後會顯示完整路徑', '存檔一次後會顯示完整路徑'])
+      // 從文件過來：只有文件所在的那一個知道路徑，內容相同的同名資料夾不算；檔案沒有變動
+      await g.goto(`${grantUrl}?${new URLSearchParams({ doc: pathToFileURL(mine).href })}`)
+      await g.waitForSelector('#roots .path')
+      assert.deepEqual(await lines(), [taskDir, '存檔一次後會顯示完整路徑'])
+      assert.equal(readFileSync(mine, 'utf8'), tasksSrc)
+      assert.deepEqual([...readdirSync(taskDir), ...readdirSync(other)].filter(f => f.includes('crswap')), [])
+      // 存檔一次之後
+      const pg = await openDoc(pathToFileURL(join(other, 'tasks.md')).href)
+      await pg.locator('.task-list-item', { hasText: '第一項' }).first().locator('input').click()
+      await pg.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent.startsWith('已勾選'))
+      await pg.close()
+      await g.goto(grantUrl)
+      await g.waitForSelector('#roots li')
+      assert.deepEqual(await lines(), [taskDir, other])
+      // 移除、復原：順序與路徑不變
+      await g.locator('#roots .ml-lk').first().click()
+      await g.waitForFunction(() => document.querySelectorAll('#roots li').length === 1)
+      assert.equal(await g.textContent('#status'), '已移除「work」，檔案沒有變動')
+      await g.click('#undo')
+      await g.waitForFunction(() => document.querySelectorAll('#roots li').length === 2)
+      assert.deepEqual(await lines(), [taskDir, other])
+      // 權限要重新確認：按鈕換成「可存檔」，「移除」不移動
+      await g.evaluate(() => {
+        const { queryPermission } = FileSystemHandle.prototype
+        let asked = false
+        FileSystemHandle.prototype.requestPermission = async () => ((asked = true), 'granted')
+        FileSystemHandle.prototype.queryPermission = function (o) {
+          return asked ? queryPermission.call(this, o) : Promise.resolve('prompt')
+        }
+      })
+      await g.locator('#roots .ml-lk').last().click()
+      await g.click('#undo')
+      await g.waitForFunction(() => document.querySelectorAll('#roots .ml-button:not(.ml-gone)').length === 2)
+      const removeBox = () => g.locator('#roots .ml-lk').first().boundingBox()
+      const at = await removeBox()
+      await g.locator('#roots .ml-button').first().click()
+      await g.waitForFunction(() => document.querySelectorAll('#roots .can:not(.ml-gone)').length === 2)
+      assert.deepEqual(await removeBox(), at)
+      assert.equal(await g.evaluate(() => document.activeElement.textContent), '移除', '焦點留在同一列')
+    } finally {
+      await g.close()
+      await revokeFolders()
+    }
+  })
   await tp.close()
   await check('勾選寫回：背景程式拒絕不合法的行號與勾選狀態，不會寫入檔案', async () => {
     const base = { line: 0, from: ' ', to: 'x', hash: '' }
