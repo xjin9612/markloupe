@@ -236,6 +236,8 @@ export async function inContentScript(pg, expression) {
     await cdp.detach()
   }
 }
+/** 等 sel 的展開動畫結束，才量得到最後的位置 */
+export const opened = (pg, sel) => pg.locator(sel).first().evaluate(async el => void (await Promise.allSettled(el.getAnimations().map(a => a.finished))))
 export const visible = (page, sel) => page.locator(sel).first().isVisible()
 
 export const sw = ctx.serviceWorkers()[0] || (await ctx.waitForEvent('serviceworker'))

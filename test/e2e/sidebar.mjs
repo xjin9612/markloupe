@@ -3,7 +3,7 @@ import { writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-import { check, ctx, fontOf, gotoPopup, localUrl, openDoc, page, pageUntil, popupPage, root, run, shotDir, sw, until, visible, widthOf, work } from './harness.mjs'
+import { check, ctx, fontOf, gotoPopup, localUrl, openDoc, opened, page, pageUntil, popupPage, root, run, shotDir, sw, until, visible, widthOf, work } from './harness.mjs'
 
 await run(async () => {
   /* ---------- 目錄與分頁獨立 ---------- */
@@ -206,7 +206,7 @@ await run(async () => {
     await page2.setViewportSize({ width: 420, height: 800 })
     await page2.waitForFunction(() => document.querySelector('.ml-panel').hidden)
     await page2.click('.ml-tool-side')
-    await page2.waitForTimeout(250)
+    await opened(page2, '.ml-panel')
     assert.equal(await page2.locator('.ml-panel').evaluate(el => el.getBoundingClientRect().left), 0)
     await page2.screenshot({ path: join(shotDir, 'ml-narrow.png') })
   })
