@@ -221,11 +221,21 @@ const HANDLERS = {
     return { text: null, notUtf8: await read.digest }
   },
 
-  /** 開啟授權頁；完成後可切回原分頁 */
+  /** 開啟授權頁；完成後可切回原分頁。doc 用來找出資料夾的完整路徑 */
   async 'open-grant'(_msg, sender) {
-    const back = sender.tab?.id != null ? `?back=${sender.tab.id}` : ''
-    await chrome.tabs.create({ url: chrome.runtime.getURL(`src/grant/grant.html${back}`) })
+    const query = sender.tab?.id != null ? `?${new URLSearchParams({ back: sender.tab.id, doc: sender.url.split('#')[0] })}` : ''
+    await chrome.tabs.create({ url: chrome.runtime.getURL(`src/grant/grant.html${query}`) })
     return { status: 'ok' }
+  },
+
+  /** 授權頁：以文件網址 doc 找出還不知道的完整路徑 */
+  async 'find-paths'(msg, sender) {
+    if (!sender.url?.startsWith(chrome.runtime.getURL(''))) return { status: 'unsupported' }
+    if (typeof msg.doc !== 'string' || !msg.doc.startsWith('file:')) return { status: 'unsupported' }
+    // 會短暫寫入暫存檔：與勾選任務依序執行
+    const run = taskWrites.then(() => findPaths(msg.doc))
+    taskWrites = run.catch(() => {})
+    return { status: 'ok', found: await run }
   },
 
   'toggle-task': toggleTask,
@@ -726,6 +736,12 @@ async function writeTask(msg, sender) {
       await writable.abort().catch(() => {})
       throw err
     }
+    // 位置已經確認：網址就是這個資料夾裡的檔案，可以記下完整路徑
+    try {
+      for (const c of candidates) if (await c.file.isSameEntry(found.file)) await Markloupe.Roots.setPath(c.root.id, c.path)
+    } catch {
+      // 檔案已經寫好，記不下路徑不影響結果
+    }
     // 寫入後又被改過（例如編輯器剛存檔）：頁面改讀新的內容，不再寫入
     let after = null
     for (let n = 0; !after && n < 5; n++) {
@@ -743,6 +759,28 @@ async function writeTask(msg, sender) {
   }
   if (failure) throw failure
   return notFound
+}
+
+/**
+ * 記下 url 所在的授權資料夾的完整路徑，不改動檔案
+ * @returns {Promise<boolean>} 有沒有找到新的路徑
+ */
+async function findPaths(url) {
+  const { found: candidates } = await Markloupe.Roots.locate(url)
+  let any = false
+  for (const c of candidates) {
+    if (c.root.path) continue
+    try {
+      const writable = await openVerified(c, url)
+      if (!writable) continue
+      await writable.abort()
+      await Markloupe.Roots.setPath(c.root.id, c.path)
+      any = true
+    } catch {
+      // 檔案被鎖住或剛被移走：之後存檔時再找
+    }
+  }
+  return any
 }
 
 /**

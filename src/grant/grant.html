@@ -2,44 +2,50 @@
 <html class="ml-ui">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title data-i18n="grantPageTitle">Markloupe</title>
   <link rel="stylesheet" href="../shared/tokens.css">
   <link rel="stylesheet" href="../shared/ui.css">
+  <link rel="stylesheet" href="../shared/page.css">
   <link rel="stylesheet" href="grant.css">
   <script src="../shared/theme.js"></script>
 </head>
 <body>
-  <main>
-    <h1 data-i18n="grantH1"></h1>
-    <p data-i18n="grantIntro"></p>
-
-    <div id="back-row" class="notice" hidden>
-      <span data-i18n="grantBackNote"></span>
-      <button type="button" id="back" class="primary" data-i18n="grantBack"></button>
+  <div class="wrap">
+    <header class="head">
+      <h1 data-i18n="grantH1"></h1>
+      <p data-i18n="grantIntro"></p>
+    </header>
+    <div id="back-row" hidden>
+      <p data-i18n="grantBackNote"></p>
+      <button type="button" id="back" class="ml-button ml-lit" data-i18n="grantBack"></button>
     </div>
-
-    <section>
-      <div class="row">
-        <h2 data-i18n="grantFolders"></h2>
-        <button type="button" id="add" class="primary" data-i18n="grantAdd"></button>
-      </div>
-      <ul id="roots"></ul>
-      <p id="empty" class="muted" hidden data-i18n="grantEmpty"></p>
-    </section>
-
-    <section class="tips">
-      <h2 data-i18n="grantTips"></h2>
-      <ul>
-        <li data-i18n-html="grantTip1"></li>
-        <li data-i18n-html="grantTip2"></li>
-        <li data-i18n="grantTip3"></li>
-      </ul>
-    </section>
-    <p id="status" class="muted" role="status"></p>
-  </main>
+    <main>
+      <section class="card">
+        <div class="bar">
+          <h2 data-i18n="grantFolders"></h2>
+          <button type="button" id="add" class="ml-button ml-main-button ml-lit"><span data-i18n="grantAdd"></span></button>
+        </div>
+        <p id="empty" hidden data-i18n="grantEmpty"></p>
+        <ul id="roots"></ul>
+      </section>
+      <aside class="card notes">
+        <h2 data-i18n="grantTips"></h2>
+        <ul>
+          <li data-i18n-html="grantTip1"></li>
+          <li data-i18n="grantTip3"></li>
+          <li data-i18n-html="grantTip2"></li>
+          <li data-i18n="grantTip4"></li>
+        </ul>
+      </aside>
+    </main>
+  </div>
+  <div id="notice"><span id="status" role="status"></span><button type="button" id="undo" class="ml-lk" data-i18n="undo" hidden></button></div>
   <script src="../shared/settings.js"></script>
   <script src="../shared/i18n.js"></script>
+  <script src="../shared/feel.js"></script>
   <script src="../shared/roots.js"></script>
+  <script src="../content/icons.js"></script>
   <script src="grant.js"></script>
 </body>
 </html>

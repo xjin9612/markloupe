@@ -753,12 +753,6 @@
   "grantStateGranted": {
     "message": "可存檔"
   },
-  "grantStatePrompt": {
-    "message": "需要確認"
-  },
-  "grantStateDenied": {
-    "message": "已拒絕"
-  },
   "grantConfirm": {
     "message": "確認權限"
   },
@@ -824,12 +818,6 @@
   },
   "step3Title": {
     "message": "常用操作"
-  },
-  "colKey": {
-    "message": "按鍵"
-  },
-  "colAction": {
-    "message": "功能"
   },
   "keyToc": {
     "message": "顯示或隱藏側邊欄"
@@ -1001,9 +989,6 @@
   },
   "siteRemove": {
     "message": "移除 $1 的權限"
-  },
-  "optWebAccessNote": {
-    "message": "Chrome 會詢問權限：讀取和變更所有網站的資料。Markloupe 只在網址以 .md、.markdown、.mkd、.mdx 結尾時執行。"
   },
   "optWebAccessHint": {
     "message": "Chrome 會詢問權限：讀取和變更所有網站的資料。Markloupe 只在網址以 .md、.markdown、.mkd、.mdx 結尾時執行。"
@@ -1208,12 +1193,6 @@
   },
   "webOneSite": {
     "message": "只要允許一個網站時，先開啟那個網站的 .md 檔，再按 Markloupe 圖示。"
-  },
-  "keysTitle": {
-    "message": "快捷鍵"
-  },
-  "keySearch": {
-    "message": "搜尋章節、檔案或功能"
   },
   "keyFont": {
     "message": "放大、縮小字體"

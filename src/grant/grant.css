@@ -1,47 +1,39 @@
-/* 色彩與字型變數在 ../shared/tokens.css */
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--fg);
-  font: 14px/1.6 var(--ml-font);
-}
-main { max-width: 720px; margin: 40px auto; padding: 0 16px; }
-h1 { font-size: 22px; margin: 0 0 8px; }
-h2 { font-size: 15px; margin: 0; }
-section { margin-top: 24px; }
-.row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-.muted { color: var(--muted); }
-.notice {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--accent);
-  border-radius: 8px;
-}
-.notice[hidden] { display: none; }
-button {
-  padding: 5px 12px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg);
-  color: var(--fg);
-  font: inherit;
-  cursor: pointer;
-}
-button:hover { border-color: var(--accent); }
-button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-#roots { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 8px; }
-#roots:empty { display: none; }
-#roots li { display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
-#roots li + li { border-top: 1px solid var(--border); }
-#roots .name { flex: 1; font-weight: 600; }
-.state { font-size: 12px; }
-.state.granted { color: var(--ok); }
-.state.prompt, .state.denied { color: var(--warn); }
-.tips ul { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
-code { background: var(--subtle); padding: 1px 4px; border-radius: 4px; }
+/* 授權頁：左邊清單，右邊說明。共用的版面在 ../shared/page.css */
+.head { margin-bottom: 22px; }
+.head p { margin: 6px 0 0; color: var(--muted); }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 372px; align-items: start; gap: 16px; }
+#back-row { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; padding: 10px 12px 10px 24px; border-radius: 18px; background: var(--bg); box-shadow: var(--rim), 0 0 0 1px var(--line), var(--lift); }
+#back-row p { flex: 1; margin: 0; font-weight: 600; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 14px; }
+.bar h2 { margin: 0; white-space: nowrap; }
 
-/* 鍵盤焦點：與閱讀頁一致的外框 */
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#roots { margin: 0 -8px; padding: 0; list-style: none; }
+#roots li { display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-height: 68px; margin: 0; padding: 6px 8px; border-top: 1px solid var(--line); }
+.folder-icon { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: var(--well); color: var(--muted); }
+.name { flex: 1; min-width: 0; }
+.name > * { display: block; }
+.name small { margin-top: 1px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.name .path { font-family: var(--ml-mono); }
+/* 「可存檔」與「確認權限」疊在同一格，換狀態時「移除」不移動 */
+.state { flex: none; align-items: center; justify-items: end; white-space: nowrap; }
+.can { color: var(--ok); font-size: 14px; }
+#roots .ml-button { min-height: 38px; border-color: color-mix(in srgb, var(--warn) 45%, transparent); color: var(--warn); }
+#roots .ml-lk { min-height: 38px; padding: 0 13px; border-radius: 11px; font-size: 14px; }
+#empty { padding: 52px 20px; border-radius: 16px; background: var(--well); color: var(--muted); text-align: center; }
+.notes ul { font-size: 14px; }
+.notes li + li { margin-top: 11px; }
+.notes li::marker { color: var(--muted); }
+
+/* 操作結果 */
+#notice { position: fixed; bottom: 26px; left: 50%; z-index: 9; display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: max-content; max-width: calc(100vw - 32px); min-height: 46px; padding: 4px 18px; border: 1px solid var(--line); border-radius: 15px; background: var(--pane); box-shadow: var(--rim), var(--float); font-size: 14px; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; opacity: 0; pointer-events: none; translate: -50% 12px; transition: opacity var(--ml-dur), translate .22s var(--ml-ease); }
+#notice.show { opacity: 1; pointer-events: auto; translate: -50% 0; }
+#notice:has(#undo:not([hidden])) { padding-right: 6px; }
+#undo { min-height: 36px; }
+
+@media (max-width: 1000px) { main { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 620px) {
+  #roots li { flex-wrap: wrap; gap: 4px 12px; padding: 10px 8px; }
+  .name { flex: 1 0 60%; }
+  .state { flex: 1; }
+  #back-row { flex-direction: column; align-items: flex-start; padding: 14px 18px; }
+}

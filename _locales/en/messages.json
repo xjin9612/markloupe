@@ -753,12 +753,6 @@
   "grantStateGranted": {
     "message": "Can save"
   },
-  "grantStatePrompt": {
-    "message": "Needs confirming"
-  },
-  "grantStateDenied": {
-    "message": "Denied"
-  },
   "grantConfirm": {
     "message": "Confirm access"
   },
@@ -824,12 +818,6 @@
   },
   "step3Title": {
     "message": "Common tasks"
-  },
-  "colKey": {
-    "message": "Key"
-  },
-  "colAction": {
-    "message": "Action"
   },
   "keyToc": {
     "message": "Show or hide the sidebar"
@@ -1001,9 +989,6 @@
   },
   "siteRemove": {
     "message": "Remove access to $1"
-  },
-  "optWebAccessNote": {
-    "message": "Chrome will ask to read and change data on all websites. Markloupe runs only on addresses ending in .md, .markdown, .mkd or .mdx."
   },
   "optWebAccessHint": {
     "message": "Chrome will ask to read and change data on all websites. Markloupe runs only on addresses ending in .md, .markdown, .mkd or .mdx."
@@ -1208,12 +1193,6 @@
   },
   "webOneSite": {
     "message": "To allow just one site, open a .md file there and click the Markloupe icon."
-  },
-  "keysTitle": {
-    "message": "Shortcuts"
-  },
-  "keySearch": {
-    "message": "Search sections, files or tools"
   },
   "keyFont": {
     "message": "Larger, smaller text"
