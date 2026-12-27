@@ -57,9 +57,6 @@
   "toolWidth": {
     "message": "宽度：$1"
   },
-  "toolWidthTitle": {
-    "message": "文本宽度（按 w 切换）"
-  },
   "widthFull": {
     "message": "全宽"
   },
@@ -81,29 +78,14 @@
   "toolBack": {
     "message": "返回阅读"
   },
-  "toolTop": {
-    "message": "顶部"
-  },
   "toolTopTitle": {
     "message": "回到顶部"
   },
   "toolFoldAll": {
     "message": "全部折叠"
   },
-  "toolFoldAllTitle": {
-    "message": "全部折叠（[）"
-  },
   "toolUnfoldAll": {
     "message": "全部展开"
-  },
-  "toolUnfoldAllTitle": {
-    "message": "全部展开（]）"
-  },
-  "toolCopyMd": {
-    "message": "复制"
-  },
-  "toolCopyMdTitle": {
-    "message": "复制全文或文件位置"
   },
   "headingCopy": {
     "message": "复制这一节"
@@ -147,17 +129,11 @@
   "toolExport": {
     "message": "导出"
   },
-  "toolExportTitle": {
-    "message": "下载为 HTML 或 Word 文件"
-  },
   "toolPrint": {
     "message": "打印／PDF"
   },
   "toolPrintTitle": {
     "message": "打印或另存为 PDF。折叠的章节会展开，并改用浅色"
-  },
-  "printMenu": {
-    "message": "打印"
   },
   "printAll": {
     "message": "打印全部"
@@ -167,9 +143,6 @@
   },
   "printSection": {
     "message": "只打印这一节：$1"
-  },
-  "printSectionNone": {
-    "message": "只打印这一节"
   },
   "printSectionNoneTitle": {
     "message": "请先滚动到要打印的章节"
@@ -189,9 +162,6 @@
   "exportFailed": {
     "message": "导出失败：$1"
   },
-  "exportMenu": {
-    "message": "导出"
-  },
   "exportEmbed": {
     "message": "HTML（含图片）"
   },
@@ -200,9 +170,6 @@
   },
   "secDocx": {
     "message": "导出 Word"
-  },
-  "secDocxNote": {
-    "message": "字体、字体大小和纸张"
   },
   "docxCjkFont": {
     "message": "中文字体"
@@ -459,12 +426,6 @@
   "searchTitle": {
     "message": "搜索（/）"
   },
-  "searchClose": {
-    "message": "关闭搜索（Esc）"
-  },
-  "filesSearch": {
-    "message": "搜索文件名"
-  },
   "filesSetRoot": {
     "message": "以此文件夹为起点"
   },
@@ -473,9 +434,6 @@
   },
   "filesSummary": {
     "message": "$1 · $2 个"
-  },
-  "filesFound": {
-    "message": "在展开的文件夹找到 $1 份"
   },
   "filesLoading": {
     "message": "读取中…"
@@ -495,17 +453,11 @@
   "secFiles": {
     "message": "文件列表"
   },
-  "secFilesNote": {
-    "message": "侧边栏的“文件”"
-  },
   "fileIgnore": {
     "message": "不显示的文件和文件夹"
   },
   "fileIgnoreTitle": {
     "message": "用逗号分开。* 代表任意文字，.* 代表以 . 开头的名称"
-  },
-  "tocSearch": {
-    "message": "搜索章节"
   },
   "tocResizeTitle": {
     "message": "拖动调整宽度"
@@ -525,17 +477,11 @@
   "tabRecent": {
     "message": "最近"
   },
-  "recentSearch": {
-    "message": "搜索最近与固定的文档"
-  },
   "recentPinned": {
     "message": "固定"
   },
   "recentRecent": {
     "message": "最近打开"
-  },
-  "recentNoMatch": {
-    "message": "没有符合的文档"
   },
   "recentPinFull": {
     "message": "最多固定 $1 份，请先取消一份"
@@ -573,9 +519,6 @@
   "recentEmpty": {
     "message": "打开过的 Markdown 文档会列在这里"
   },
-  "recentMore": {
-    "message": "还有 $1 份"
-  },
   "optRecentFiles": {
     "message": "记录最近打开的文档"
   },
@@ -603,9 +546,6 @@
   "openSettings": {
     "message": "打开设置页"
   },
-  "secAppearance": {
-    "message": "外观"
-  },
   "secAppearanceNote": {
     "message": "立刻应用到所有标签页"
   },
@@ -626,9 +566,6 @@
   },
   "lineHeight": {
     "message": "行高"
-  },
-  "secLayout": {
-    "message": "布局默认值"
   },
   "secLayoutNote": {
     "message": "刷新标签页后应用"
@@ -699,9 +636,6 @@
   "secEditor": {
     "message": "编辑器"
   },
-  "secEditorNote": {
-    "message": "“用编辑器打开”使用的程序"
-  },
   "editor": {
     "message": "使用的编辑器"
   },
@@ -728,9 +662,6 @@
   },
   "secTaskWrite": {
     "message": "勾选保存"
-  },
-  "secTaskWriteNote": {
-    "message": "勾选任务后直接改原来的文件"
   },
   "optTaskWrite": {
     "message": "勾选任务后直接保存"
@@ -981,23 +912,11 @@
   "imageOpenNamed": {
     "message": "放大图片：$1"
   },
-  "widthCustomItem": {
-    "message": "自定义：$1 px"
-  },
-  "widthMenu": {
-    "message": "文本宽度"
-  },
   "themeMenu": {
     "message": "主题"
   },
   "toolFontSize": {
     "message": "字体大小：$1"
-  },
-  "toolFontSizeTitle": {
-    "message": "字体大小（按 +、−、0 调整）"
-  },
-  "fontMenu": {
-    "message": "字体大小"
   },
   "fontLarger": {
     "message": "放大字体"
@@ -1007,12 +926,6 @@
   },
   "fontReset": {
     "message": "重置（$1）"
-  },
-  "fontSizeItem": {
-    "message": "$1 px（$2）"
-  },
-  "fontCustomItem": {
-    "message": "自定义：$1 px"
   },
   "palette": {
     "message": "配色"
@@ -1049,12 +962,6 @@
   },
   "colorHue": {
     "message": "色相"
-  },
-  "colorCancel": {
-    "message": "取消"
-  },
-  "colorDone": {
-    "message": "完成"
   },
   "colorName": {
     "message": "$1・$2"
@@ -1230,14 +1137,8 @@
   "pinSide": {
     "message": "固定在侧边（t）"
   },
-  "unpinSide": {
-    "message": "取消固定（t）"
-  },
   "tabDo": {
     "message": "功能"
-  },
-  "removedFromList": {
-    "message": "已从列表移除“$1”"
   },
   "searchAll": {
     "message": "搜索章节、文件或功能"
@@ -1269,9 +1170,6 @@
   "popupMain": {
     "message": "主题与配色"
   },
-  "popupDocs": {
-    "message": "文档"
-  },
   "popupShortcuts": {
     "message": "快捷键"
   },
@@ -1281,9 +1179,6 @@
   "popupBack": {
     "message": "返回"
   },
-  "popupFiles": {
-    "message": "文件"
-  },
   "popupText": {
     "message": "文字"
   },
@@ -1292,12 +1187,6 @@
   },
   "popupCustomColors": {
     "message": "自定义配色"
-  },
-  "appliesNow": {
-    "message": "立刻应用到所有标签页"
-  },
-  "appliesLater": {
-    "message": "刷新标签页后应用"
   },
   "colon": {
     "message": "："
@@ -1310,12 +1199,6 @@
   },
   "popupWeb": {
     "message": "网页上的 .md 文件"
-  },
-  "recentCleared": {
-    "message": "已清除最近记录"
-  },
-  "colorAdjust": {
-    "message": "调整颜色"
   },
   "grantPathLater": {
     "message": "保存一次后会显示完整路径"

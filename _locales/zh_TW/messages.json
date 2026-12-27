@@ -57,9 +57,6 @@
   "toolWidth": {
     "message": "寬度：$1"
   },
-  "toolWidthTitle": {
-    "message": "文字寬度（按 w 切換）"
-  },
   "widthFull": {
     "message": "滿版"
   },
@@ -81,29 +78,14 @@
   "toolBack": {
     "message": "返回閱讀"
   },
-  "toolTop": {
-    "message": "頂部"
-  },
   "toolTopTitle": {
     "message": "回到頂部"
   },
   "toolFoldAll": {
     "message": "全部摺疊"
   },
-  "toolFoldAllTitle": {
-    "message": "全部摺疊（[）"
-  },
   "toolUnfoldAll": {
     "message": "全部展開"
-  },
-  "toolUnfoldAllTitle": {
-    "message": "全部展開（]）"
-  },
-  "toolCopyMd": {
-    "message": "複製"
-  },
-  "toolCopyMdTitle": {
-    "message": "複製全文或檔案位置"
   },
   "headingCopy": {
     "message": "複製這一節"
@@ -147,17 +129,11 @@
   "toolExport": {
     "message": "匯出"
   },
-  "toolExportTitle": {
-    "message": "下載成 HTML 或 Word 檔"
-  },
   "toolPrint": {
     "message": "列印／PDF"
   },
   "toolPrintTitle": {
     "message": "列印或另存 PDF。摺疊的章節會展開，並改用淺色"
-  },
-  "printMenu": {
-    "message": "列印"
   },
   "printAll": {
     "message": "列印全部"
@@ -167,9 +143,6 @@
   },
   "printSection": {
     "message": "只印這一節：$1"
-  },
-  "printSectionNone": {
-    "message": "只印這一節"
   },
   "printSectionNoneTitle": {
     "message": "請先捲到要列印的章節"
@@ -189,9 +162,6 @@
   "exportFailed": {
     "message": "匯出失敗：$1"
   },
-  "exportMenu": {
-    "message": "匯出"
-  },
   "exportEmbed": {
     "message": "HTML（含圖片）"
   },
@@ -200,9 +170,6 @@
   },
   "secDocx": {
     "message": "匯出 Word"
-  },
-  "secDocxNote": {
-    "message": "字型、字體大小和紙張"
   },
   "docxCjkFont": {
     "message": "中文字型"
@@ -459,12 +426,6 @@
   "searchTitle": {
     "message": "搜尋（/）"
   },
-  "searchClose": {
-    "message": "關閉搜尋（Esc）"
-  },
-  "filesSearch": {
-    "message": "搜尋檔名"
-  },
   "filesSetRoot": {
     "message": "以此資料夾為起點"
   },
@@ -473,9 +434,6 @@
   },
   "filesSummary": {
     "message": "$1 · $2 份"
-  },
-  "filesFound": {
-    "message": "在展開的資料夾找到 $1 份"
   },
   "filesLoading": {
     "message": "讀取中…"
@@ -495,17 +453,11 @@
   "secFiles": {
     "message": "檔案清單"
   },
-  "secFilesNote": {
-    "message": "側邊欄的「檔案」"
-  },
   "fileIgnore": {
     "message": "不顯示的檔案和資料夾"
   },
   "fileIgnoreTitle": {
     "message": "用逗號分開。* 代表任意文字，.* 代表以 . 開頭的名稱"
-  },
-  "tocSearch": {
-    "message": "搜尋章節"
   },
   "tocResizeTitle": {
     "message": "拖拉調整寬度"
@@ -525,17 +477,11 @@
   "tabRecent": {
     "message": "最近"
   },
-  "recentSearch": {
-    "message": "搜尋最近與釘選的文件"
-  },
   "recentPinned": {
     "message": "釘選"
   },
   "recentRecent": {
     "message": "最近開過"
-  },
-  "recentNoMatch": {
-    "message": "沒有符合的文件"
   },
   "recentPinFull": {
     "message": "最多釘選 $1 份，請先取消一份"
@@ -573,9 +519,6 @@
   "recentEmpty": {
     "message": "開過的 Markdown 文件會列在這裡"
   },
-  "recentMore": {
-    "message": "還有 $1 份"
-  },
   "optRecentFiles": {
     "message": "記錄最近開過的文件"
   },
@@ -603,9 +546,6 @@
   "openSettings": {
     "message": "開啟設定頁"
   },
-  "secAppearance": {
-    "message": "外觀"
-  },
   "secAppearanceNote": {
     "message": "立刻套用到所有分頁"
   },
@@ -626,9 +566,6 @@
   },
   "lineHeight": {
     "message": "行高"
-  },
-  "secLayout": {
-    "message": "版面預設值"
   },
   "secLayoutNote": {
     "message": "重新整理分頁後套用"
@@ -699,9 +636,6 @@
   "secEditor": {
     "message": "編輯器"
   },
-  "secEditorNote": {
-    "message": "「用編輯器開啟」使用的程式"
-  },
   "editor": {
     "message": "使用的編輯器"
   },
@@ -728,9 +662,6 @@
   },
   "secTaskWrite": {
     "message": "勾選存檔"
-  },
-  "secTaskWriteNote": {
-    "message": "勾選任務後直接改原本的檔案"
   },
   "optTaskWrite": {
     "message": "勾選任務後直接存檔"
@@ -981,23 +912,11 @@
   "imageOpenNamed": {
     "message": "放大圖片：$1"
   },
-  "widthCustomItem": {
-    "message": "自訂：$1 px"
-  },
-  "widthMenu": {
-    "message": "文字寬度"
-  },
   "themeMenu": {
     "message": "主題"
   },
   "toolFontSize": {
     "message": "字體大小：$1"
-  },
-  "toolFontSizeTitle": {
-    "message": "字體大小（按 +、−、0 調整）"
-  },
-  "fontMenu": {
-    "message": "字體大小"
   },
   "fontLarger": {
     "message": "放大字體"
@@ -1007,12 +926,6 @@
   },
   "fontReset": {
     "message": "重設（$1）"
-  },
-  "fontSizeItem": {
-    "message": "$1 px（$2）"
-  },
-  "fontCustomItem": {
-    "message": "自訂：$1 px"
   },
   "palette": {
     "message": "配色"
@@ -1049,12 +962,6 @@
   },
   "colorHue": {
     "message": "色相"
-  },
-  "colorCancel": {
-    "message": "取消"
-  },
-  "colorDone": {
-    "message": "完成"
   },
   "colorName": {
     "message": "$1・$2"
@@ -1230,14 +1137,8 @@
   "pinSide": {
     "message": "固定在側邊（t）"
   },
-  "unpinSide": {
-    "message": "取消固定（t）"
-  },
   "tabDo": {
     "message": "功能"
-  },
-  "removedFromList": {
-    "message": "已從清單移除「$1」"
   },
   "searchAll": {
     "message": "搜尋章節、檔案或功能"
@@ -1269,9 +1170,6 @@
   "popupMain": {
     "message": "主題與配色"
   },
-  "popupDocs": {
-    "message": "文件"
-  },
   "popupShortcuts": {
     "message": "快捷鍵"
   },
@@ -1281,9 +1179,6 @@
   "popupBack": {
     "message": "返回"
   },
-  "popupFiles": {
-    "message": "檔案"
-  },
   "popupText": {
     "message": "文字"
   },
@@ -1292,12 +1187,6 @@
   },
   "popupCustomColors": {
     "message": "自訂配色"
-  },
-  "appliesNow": {
-    "message": "立刻套用到所有分頁"
-  },
-  "appliesLater": {
-    "message": "重新整理分頁後套用"
   },
   "colon": {
     "message": "："
@@ -1310,12 +1199,6 @@
   },
   "popupWeb": {
     "message": "網頁上的 .md 檔"
-  },
-  "recentCleared": {
-    "message": "已清除最近紀錄"
-  },
-  "colorAdjust": {
-    "message": "調整顏色"
   },
   "grantPathLater": {
     "message": "存檔一次後會顯示完整路徑"

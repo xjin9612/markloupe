@@ -13,6 +13,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     search: [['circle', { cx: 7, cy: 7, r: 4.5 }], 'M10.5 10.5 14 14'],
     close: ['M4 4l8 8', 'M12 4l-8 8'],
     'chevron-right': ['M6 3.5 10.5 8 6 12.5'],
+    'chevron-left': ['M10 3.5 5.5 8l4.5 4.5'],
     'chevron-down': ['M3.5 6 8 10.5 12.5 6'],
     check: ['M3 8.5 6.5 12 13 4.5'],
     'fold-all': ['M5 2.5 8 5.5l3-3', 'M5 13.5l3-3 3 3'],
@@ -39,6 +40,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     'arrow-down': ['M8 2.5v11', 'M4 9.5l4 4 4-4'],
     'arrow-left': ['M13.5 8h-11', 'M6.5 4l-4 4 4 4'],
     folder: ['M2 4.5a1 1 0 0 1 1-1h3.2l1.5 1.5H13a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z'],
+    globe: [['circle', { cx: 8, cy: 8, r: 5.8 }], 'M2.2 8h11.6', 'M8 2.2c2.2 2 2.2 9.6 0 11.6M8 2.2c-2.2 2-2.2 9.6 0 11.6'],
     help: [['circle', { cx: 8, cy: 8, r: 6 }], 'M6.2 6.3a1.8 1.8 0 1 1 2.6 1.6c-.5.25-.8.6-.8 1.1v.3', 'M8 11.4v.1'],
     keyboard: ['M1.5 4.5h13v7h-13z', 'M4 7h.01M6.67 7h.01M9.33 7h.01M12 7h.01', 'M5 9.5h6'],
     // 側邊欄：左邊一欄的面板

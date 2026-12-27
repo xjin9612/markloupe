@@ -275,6 +275,8 @@ export async function gotoPopup(pg, query = '') {
   await pg.goto(`chrome-extension://${extId}/src/popup/popup.html${query}`)
   await pg.waitForFunction(() => document.querySelector('[name=refreshInterval]').value)
 }
+/** 換到 popup 的分類：layout、reading、files、word、more */
+export const popupPage = (pg, name) => pg.$eval(`[data-go=${name}]`, el => el.click())
 /** 授權資料夾 dir，等同使用者在授權頁選擇它：資料夾選擇視窗無法自動化，改成拖放到授權頁取得同一種 handle */
 export async function grantFolder(dir) {
   const pg = await ctx.newPage()

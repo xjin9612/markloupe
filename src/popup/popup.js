@@ -10,17 +10,23 @@
   const customRow = $('#custom-width-row')
   const widthSel = form.querySelector('[name=textWidth]')
   const customInput = form.querySelector('[name=customWidth]')
+  const ask = $('#ask')
+
+  function node(tag, props, kids = []) {
+    const n = Object.assign(document.createElement(tag), props)
+    n.append(...kids)
+    return n
+  }
+  const iconButton = (name, label, fn) => {
+    const b = node('button', { type: 'button', className: 'ml-x ml-lit', title: label, onclick: fn }, [Markloupe.icon(name)])
+    b.setAttribute('aria-label', label)
+    return b
+  }
 
   /** action：{ label, fn }，在提示後面加一顆按鈕；滑鼠停在提示上或焦點在按鈕上時暫停倒數 */
   function say(text, ms = 1500, action = null) {
-    status.replaceChildren(text)
-    if (action) {
-      const btn = document.createElement('button')
-      btn.type = 'button'
-      btn.textContent = action.label
-      btn.addEventListener('click', action.fn)
-      status.append(' ', btn)
-    }
+    status.replaceChildren(Markloupe.icon('check'), node('span', { textContent: text }))
+    if (action) status.append(node('button', { type: 'button', className: 'ml-button', textContent: action.label, onclick: action.fn }))
     say.ms = ms
     clearTimeout(say.t)
     say.t = setTimeout(() => status.replaceChildren(), ms)
@@ -60,6 +66,7 @@
       const key = el.name
       if (!(key in s)) continue
       if (el.type === 'checkbox') el.checked = !!s[key]
+      else if (el.type === 'radio') el.checked = el.value === s[key]
       else el.value = String(s[key])
     }
     // 不在預設選項中的寬度視為自訂
@@ -68,8 +75,25 @@
     customRow.hidden = preset
     customInput.value = preset ? '' : String(s.textWidth)
     $('#editor-url-row').hidden = s.editor !== 'custom'
+    document.body.classList.toggle('off', !s.enabled)
+    theme?.set(s.theme)
+    shell?.set(s.shell)
     fillColors(s)
     fillFonts(s)
+    summarize(s)
+  }
+
+  /** 首頁每個分類下面的一行字：目前的設定 */
+  function summarize(s) {
+    const width = s.textWidth ? String(s.textWidth) : t('widthFull')
+    const text = {
+      layout: `${t({ entry: 'shellEntry', toolbar: 'shellToolbar', tabs: 'shellTabs' }[s.shell])}・${width}`,
+      reading: `${t('secRefresh')}${t('colon')}${t({ off: 'refreshOff', local: 'refreshLocalShort', all: 'refreshAllShort' }[s.autoRefresh])}`,
+      files: `${t('secEditor')}${t('colon')}${{ none: t('editorNone'), vscode: 'VS Code', custom: t('widthCustomShort') }[s.editor]}`,
+      word: `${s.docxPaper}・${s.docxFontSize} pt`,
+      more: `${t('uiLang')}・CSS`,
+    }
+    for (const [page, line] of Object.entries(text)) $(`[data-go=${page}] small`).textContent = line
   }
 
   /** 改用設定中的介面語言，並重寫由程式產生的文字 */
@@ -77,6 +101,9 @@
     await Markloupe.initI18n(setting)
     Markloupe.localize()
     labelColors()
+    buildChoices()
+    sizeSelects()
+    summarize(await Markloupe.loadSettings())
     renderRecent()
     showTemplate()
   }
@@ -137,20 +164,29 @@
   }
 
   function fillColors(s) {
-    if (picker.cc) {
-      hidePicker()
-      preview(null)
-    }
-    $('#custom-colors').hidden = s.palette !== 'custom'
+    preview(null)
     colors = { light: Markloupe.customColorsFor(s.customColors, 'light'), dark: Markloupe.customColorsFor(s.customColors, 'dark') }
     for (const el of form.querySelectorAll('input[data-cc]')) showColor(el.dataset.cc, colorOf(el.dataset.cc))
+    pickColor(picker.cc)
+    showPalettes()
     labelColors()
+  }
+
+  /** 配色選項上的小圖：每一組的底色、文字與強調色取自 tokens.css，自訂的取自設定 */
+  function showPalettes() {
+    const dark = document.documentElement.dataset.mlTheme === 'dark' ? 'dark' : 'light'
+    const rules = [...document.styleSheets].flatMap(sheet => [...sheet.cssRules]).filter(x => x.selectorText?.includes(`[data-ml-theme="${dark}"]`))
+    for (const el of form.querySelectorAll('.pal')) {
+      const name = el.dataset.palette
+      const of = selector => rules.find(x => x.selectorText.includes(selector) && x.style.getPropertyValue('--bg'))?.style
+      const css = name === 'custom' ? null : of(name === 'github' ? 'html.ml-ui' : `[data-ml-palette="${name}"]`)
+      for (const [v, key] of [['--b', 'bg'], ['--f', 'fg'], ['--a', 'accent']]) el.style.setProperty(v, css ? css.getPropertyValue(`--${key}`) : colors[dark][key])
+    }
   }
 
   /** 依介面語言寫入的文字；切換介面語言時要重寫 */
   function labelColors() {
     for (const el of form.querySelectorAll('[data-cc], [data-swatch]')) el.setAttribute('aria-label', colorName(el.dataset.cc || el.dataset.swatch))
-    if (picker.cc) $('#cc-picker-name').textContent = colorName(picker.cc)
     showContrast()
   }
 
@@ -163,7 +199,6 @@
         if (ratio < 4.5) low.push(`${colorName(`${theme}.${key}`)} ${ratio.toFixed(1)}:1`)
       }
     }
-    $('#cc-warning').hidden = !low.length
     $('#cc-warning').textContent = low.length ? t('colorLowContrast', low.join(' / ')) : ''
   }
 
@@ -181,11 +216,8 @@
       el.setAttribute('aria-invalid', 'true')
       return say(t('colorInvalid'))
     }
-    if (picker.cc === el.dataset.cc) {
-      Object.assign(picker, { original: value }, hexToHsv(value))
-      drawPicker()
-    }
     await setColor(el.dataset.cc, value)
+    pickColor(el.dataset.cc)
   }
 
   /**
@@ -203,8 +235,8 @@
     return run
   }
 
-  /* 調色區塊：拖動時只預覽，按「完成」才存檔；「取消」或關閉 popup 都回到原本的顏色 */
-  const picker = { cc: null, original: '', h: 0, s: 0, v: 0 }
+  /* 調色區塊：拖動時閱讀頁即時預覽，放開才存檔；拖到一半關閉 popup 時回到原本的顏色 */
+  const picker = { cc: 'light.bg', h: 0, s: 0, v: 0 }
   const sv = $('.cc-sv')
   const hue = $('.cc-hue')
   const clamp = x => Math.min(1, Math.max(0, x))
@@ -234,22 +266,11 @@
     hue.value = String(Math.round(picker.h))
   }
 
-  function openPicker(cc) {
-    if (picker.cc === cc) return
-    if (picker.cc) donePicker()
-    Object.assign(picker, { cc, original: colorOf(cc) }, hexToHsv(colorOf(cc)))
-    $('#cc-picker-name').textContent = colorName(cc)
-    $('#cc-picker').hidden = false
-    form.querySelector(`[data-swatch="${cc}"]`).setAttribute('aria-expanded', 'true')
+  /** 換成調整這個顏色 */
+  function pickColor(cc) {
+    Object.assign(picker, { cc }, hexToHsv(colorOf(cc)))
+    for (const el of form.querySelectorAll('[data-swatch]')) el.setAttribute('aria-pressed', String(el.dataset.swatch === cc))
     drawPicker()
-    sv.focus()
-  }
-
-  function hidePicker() {
-    cancelAnimationFrame(previewFrame)
-    form.querySelector(`[data-swatch="${picker.cc}"]`).setAttribute('aria-expanded', 'false')
-    picker.cc = null
-    $('#cc-picker').hidden = true
   }
 
   function pickerChanged() {
@@ -261,20 +282,10 @@
     schedulePreview()
   }
 
-  // 先存檔再結束預覽，閱讀頁不會閃回舊顏色
-  function donePicker() {
-    const { cc } = picker
-    hidePicker()
-    setColor(cc, colorOf(cc)).finally(() => preview(null))
-  }
-
-  function cancelPicker() {
-    const { cc, original } = picker
-    hidePicker()
-    colors = withColor(colors, cc, original)
-    showColor(cc, original)
-    showContrast()
-    preview(null)
+  /** 先存檔再結束預覽，閱讀頁不會閃回舊顏色 */
+  function commitColor() {
+    cancelAnimationFrame(previewFrame)
+    setColor(picker.cc, colorOf(picker.cc)).finally(() => preview(null))
   }
 
   function pickAt(e) {
@@ -290,6 +301,7 @@
   sv.addEventListener('pointermove', e => {
     if (sv.hasPointerCapture(e.pointerId)) pickAt(e)
   })
+  sv.addEventListener('lostpointercapture', commitColor)
   sv.addEventListener('keydown', e => {
     const step = e.shiftKey ? 0.1 : 0.02
     const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[e.key]
@@ -298,17 +310,21 @@
     picker.s = clamp(picker.s + d[0])
     picker.v = clamp(picker.v + d[1])
     pickerChanged()
+    commitColor()
   })
   hue.addEventListener('input', () => {
     picker.h = Number(hue.value)
+    if (picker.s < 0.02) picker.s = 0.3 // 灰階沒有色相，調了看不出變化
     pickerChanged()
   })
-  $('#cc-picker').addEventListener('keydown', e => {
-    if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') donePicker()
-  })
-  for (const el of form.querySelectorAll('[data-swatch]')) el.addEventListener('click', () => openPicker(el.dataset.swatch))
-  $('#cc-done').addEventListener('click', donePicker)
-  $('#cc-cancel').addEventListener('click', cancelPicker)
+  hue.addEventListener('change', commitColor)
+  for (const el of form.querySelectorAll('[data-swatch]')) {
+    el.addEventListener('click', () => {
+      pickColor(el.dataset.swatch)
+      sv.focus()
+    })
+  }
+  for (const el of form.querySelectorAll('input[data-cc]')) el.addEventListener('focus', () => pickColor(el.dataset.cc))
 
   /**
    * 預覽送到每個分頁的閱讀頁（null 表示結束預覽）；popup 關閉時連線中斷，閱讀頁回到設定中的顏色。
@@ -349,13 +365,6 @@
   }
 
   /* ---------- 釘選與最近開過的文件 ---------- */
-  const RECENT_SHOWN = 5 // 平常列出幾份釘選與幾份最近開過的文件，其餘按「還有 N 份」才列出
-  let recentAll = false
-  function node(tag, props, kids = []) {
-    const n = Object.assign(document.createElement(tag), props)
-    n.append(...kids)
-    return n
-  }
   /** 顯示用的名稱與位置：本機檔案為檔名與所在的上兩層資料夾，網頁為路徑最後一段與網站 */
   function describe(url) {
     try {
@@ -377,49 +386,35 @@
   const updateRecent = msg => chrome.runtime.sendMessage({ type: 'recent-update', ...msg }).catch(() => {})
   function recentRow(entry, pinned) {
     const { name, where, full } = describe(entry.url)
-    const open = node('button', { type: 'button', className: 'recent-open', title: full }, [
-      node('span', { className: 'recent-title', textContent: entry.title || name }),
-      node('span', { className: 'recent-where', textContent: where }),
-    ])
+    const title = entry.title || name
+    const open = node('button', { type: 'button', className: 'doc-open', title: full }, [node('b', { textContent: title }), node('small', { textContent: where })])
     open.addEventListener('click', () => {
       chrome.tabs.create({ url: entry.url })
       window.close()
     })
-    const label = t(pinned ? 'recentUnpin' : 'recentPin')
-    const pin = node('button', { type: 'button', className: 'icon-btn', title: label }, [Markloupe.icon('pin')])
-    pin.setAttribute('aria-pressed', String(pinned))
-    pin.setAttribute('aria-label', label)
-    pin.addEventListener('click', async () => {
+    const pin = iconButton('pin', t(pinned ? 'recentUnpin' : 'recentPin'), async () => {
       const res = await updateRecent({ action: pinned ? 'unpin' : 'pin', url: entry.url, title: entry.title })
       if (res?.status === 'full') say(t('recentPinFull', res.limit), 4000)
     })
-    const kids = [open, pin]
-    if (!pinned) {
-      const remove = node('button', { type: 'button', className: 'icon-btn', title: t('recentRemove') }, [Markloupe.icon('close')])
-      remove.setAttribute('aria-label', t('recentRemove'))
-      remove.addEventListener('click', () => updateRecent({ action: 'remove', url: entry.url }))
-      kids.push(remove)
-    }
-    return node('li', { className: 'recent-item' }, kids)
+    pin.setAttribute('aria-pressed', String(pinned))
+    const remove = pinned ? [] : [iconButton('close', t('recentRemove'), () => updateRecent({ action: 'remove', url: entry.url }))]
+    const li = node('li', { className: 'doc' }, [open, ...remove, pin])
+    li.dataset.words = `${title} ${where}`.toLowerCase()
+    return li
   }
   async function renderRecent() {
     const data = await chrome.storage.local.get([Markloupe.RECENT_KEY, Markloupe.PINNED_KEY])
     const pinned = data[Markloupe.PINNED_KEY] || []
     const pinnedUrls = new Set(pinned.map(e => e.url))
     const recent = (data[Markloupe.RECENT_KEY] || []).filter(e => !pinnedUrls.has(e.url))
-    const [pins, shown] = [pinned, recent].map(list => (recentAll ? list : list.slice(0, RECENT_SHOWN)))
-    $('#recent-list').replaceChildren(...pins.map(e => recentRow(e, true)), ...shown.map(e => recentRow(e, false)))
-    $('#recent-empty').hidden = pinned.length + recent.length > 0
-    const more = $('#recent-more')
-    const rest = pinned.length + recent.length - pins.length - shown.length
-    more.hidden = !rest
-    more.textContent = t('recentMore', rest)
+    const list = $('#recent-list')
+    list.replaceChildren(...pinned.map(e => recentRow(e, true)), ...recent.map(e => recentRow(e, false)))
+    list.hidden = !(pinned.length + recent.length)
+    $('#recent-empty').hidden = !list.hidden
     $('#recent-clear').disabled = !(data[Markloupe.RECENT_KEY] || []).length
+    if (ask.value) search()
   }
-  $('#recent-more').addEventListener('click', () => {
-    recentAll = true
-    renderRecent()
-  })
+  Markloupe.glide($('#recent-list'), '.doc')
   $('#recent-clear').addEventListener('click', () => updateRecent({ action: 'clear' }))
   $('#positions-clear').addEventListener('click', async () => {
     const res = await chrome.runtime.sendMessage({ type: 'clear-positions' }).catch(() => null)
@@ -430,6 +425,147 @@
   })
   renderRecent()
 
+  /* ---------- 頁面 ---------- */
+  const pages = $('#pages')
+  let at = 'home'
+  /** 換到另一頁；回到首頁時焦點回到剛才的分類 */
+  function go(page) {
+    const from = at
+    at = page
+    ask.value = ''
+    search()
+    const el = $(`[data-page=${page}]`)
+    el.classList.remove('fwd', 'back-in')
+    el.classList.add(page === 'home' ? 'back-in' : 'fwd')
+    pages.scrollTop = 0
+    const target = page === 'home' ? $(`[data-go=${from}]`) || $('.pal input:checked') : el.querySelector('.back')
+    target?.focus({ preventScroll: true })
+  }
+  for (const el of form.querySelectorAll('[data-go]')) el.addEventListener('click', () => go(el.dataset.go))
+  for (const el of form.querySelectorAll('.back')) {
+    el.append(Markloupe.icon('chevron-left'))
+    el.addEventListener('click', () => go('home'))
+  }
+  // 選「自訂」就進去調色；已經選了自訂時再按一次也會進去
+  $('.pal[data-palette=custom] input').addEventListener('click', () => go('colors'))
+
+  /* ---------- 搜尋：各頁符合的設定直接列出來改 ---------- */
+  let english = {} // 用英文名稱也找得到
+  fetch(chrome.runtime.getURL('_locales/en/messages.json')).then(async res => (english = await res.json()), () => {})
+  function wordsOf(el) {
+    const keys = [...el.querySelectorAll('[data-i18n]')].map(x => english[x.dataset.i18n]?.message)
+    const names = [...el.querySelectorAll('[name], [data-font]')].map(x => x.name || x.dataset.font)
+    const titles = [...el.querySelectorAll('[title]')].map(x => x.title)
+    const section = el.closest('.set')?.previousElementSibling
+    return [el.textContent, section?.matches('.sec') ? section.textContent : '', ...keys, ...names, ...titles].join(' ').toLowerCase()
+  }
+  function search() {
+    const q = ask.value.trim().toLowerCase()
+    document.body.classList.toggle('searching', !!q)
+    $('#ask-clear').classList.toggle('ml-gone', !ask.value)
+    let any = false
+    for (const page of form.querySelectorAll('.page')) {
+      let hits = 0
+      for (const el of page.querySelectorAll('.item, .doc, .look, .cc')) {
+        const words = el.matches('.doc') ? el.dataset.words : el.matches('.cc') ? '' : el.matches('.look') ? `${wordsOf(el)} ${t('popupMain')} ${t('theme')} ${t('fontSize')} theme palette color font size` : wordsOf(el)
+        const hit = !q || words.toLowerCase().includes(q)
+        el.classList.toggle('miss', !hit)
+        if (hit) hits++
+      }
+      for (const set of page.querySelectorAll('.set')) set.classList.toggle('miss', !!q && !set.querySelector('.item:not(.miss)'))
+      page.hidden = q ? !hits : page.dataset.page !== at
+      any ||= hits > 0
+    }
+    $('#no-hits').hidden = !q || any
+  }
+  ask.addEventListener('input', () => {
+    pages.scrollTop = 0
+    search()
+  })
+  $('#ask-clear').addEventListener('click', () => {
+    ask.value = ''
+    search()
+    ask.focus()
+  })
+  form.addEventListener('keydown', e => {
+    if (e.key === '/' && !e.target.closest('input, textarea, select')) {
+      e.preventDefault()
+      ask.focus()
+    } else if (e.key === 'Escape' && !e.defaultPrevented && (ask.value || at !== 'home')) {
+      e.preventDefault() // 先清除搜尋、再回首頁，最後一次才由瀏覽器關閉 popup
+      if (!ask.value) return go('home')
+      ask.value = ''
+      search()
+    }
+  })
+
+  /* ---------- 控制項 ---------- */
+  let theme = null
+  let shell = null
+  /** 主題與介面的選項：文字依介面語言，換語言時重建 */
+  function buildChoices() {
+    const pick = key => async value => {
+      await Markloupe.saveSettings({ [key]: value })
+      say(t('statusSaved'))
+      summarize(await Markloupe.loadSettings())
+    }
+    const now = { theme: theme?.value ?? 'auto', shell: shell?.value ?? Markloupe.DEFAULTS.shell }
+    const keep = (key, control) => ({
+      value: now[key],
+      set(v) {
+        this.value = v
+        control.set(v)
+      },
+    })
+    const save = { theme: pick('theme'), shell: pick('shell') }
+    const seg = Markloupe.segment([['auto', t('themeSystem')], ['light', t('themeLight')], ['dark', t('themeDark')]], { value: now.theme, pick: v => ((theme.value = v), save.theme(v)), label: t('theme') })
+    const picks = Markloupe.shellPicker({ value: now.shell, pick: v => ((shell.value = v), save.shell(v)) })
+    $('#theme').replaceChildren(seg.el)
+    $('#shell').replaceChildren(picks.el)
+    theme = keep('theme', seg)
+    shell = keep('shell', picks)
+  }
+  // 主題由 shared/theme.js 套用，配色選項的小圖跟著換
+  new MutationObserver(showPalettes).observe(document.documentElement, { attributeFilter: ['data-ml-theme'] })
+
+  /** 下拉選單照最長的選項留寬度，換選項時不變 */
+  function sizeSelects() {
+    const pen = new OffscreenCanvas(1, 1).getContext('2d')
+    pen.font = `600 14px ${getComputedStyle(document.body).fontFamily}`
+    for (const sel of form.querySelectorAll('select')) sel.style.width = `${Math.ceil(Math.max(...[...sel.options].map(o => pen.measureText(o.textContent).width))) + 48}px`
+  }
+
+  for (const input of form.querySelectorAll('input[type=number]')) {
+    input.id ||= `f-${input.name}`
+    const label = input.closest('label')
+    if (label) label.htmlFor = input.id // 標籤裡第一個控制項會變成減少鈕，要指名是輸入框
+    const letter = input.name === 'fontSize'
+    const step = (dir, icon) => {
+      const b = node('button', { type: 'button', className: 'ml-button', tabIndex: -1 }, [letter ? `A${dir < 0 ? '−' : '+'}` : Markloupe.icon(icon)])
+      b.setAttribute('aria-hidden', 'true') // 鍵盤與螢幕閱讀器直接操作輸入框
+      b.addEventListener('click', () => {
+        if (dir < 0) input.stepDown()
+        else input.stepUp()
+        input.dispatchEvent(new Event('change', { bubbles: true }))
+      })
+      return b
+    }
+    const box = node('span', { className: 'num' })
+    input.replaceWith(box)
+    box.append(step(-1, 'minus'), input, step(1, 'plus'))
+  }
+  for (const el of form.querySelectorAll('[data-icon]')) el.prepend(Markloupe.icon(el.dataset.icon))
+  for (const el of form.querySelectorAll('.cat')) el.append(Markloupe.icon('chevron-right'))
+  $('.ask').prepend(Markloupe.icon('search'))
+  $('#ask-clear').append(Markloupe.icon('close'))
+  $('#site-access-row .card-icon').append(Markloupe.icon('globe'))
+  $('#local-row .card-icon').append(Markloupe.icon('file'))
+  $('#local-row .card-ok').append(Markloupe.icon('check'))
+  Markloupe.glide($('.cats'), '.cat')
+  Markloupe.trackLight()
+
+  buildChoices()
+  sizeSelects()
   fill({ ...(await Markloupe.loadSettings()), syncEnabled: await Markloupe.isSyncEnabled() })
 
   // 外觀設定（LIVE_KEYS）以外，不必重新整理閱讀頁就生效的設定
@@ -439,10 +575,7 @@
     if (el.dataset.cc) return saveColor(el)
     if (el.dataset.font || el.dataset.fontCustom) return saveFont(el)
     if (!el.name) return
-    if (el.name === 'palette') {
-      if (picker.cc) cancelPicker()
-      $('#custom-colors').hidden = el.value !== 'custom'
-    }
+    if (el.name === 'enabled') document.body.classList.toggle('off', !el.checked)
     if (el.name === 'textWidth') {
       if (el.value === 'custom') {
         customRow.hidden = false
@@ -478,30 +611,11 @@
     }
     if (Markloupe.LIVE_KEYS.includes(el.name) || IMMEDIATE_KEYS.includes(el.name)) say(t('statusSaved'))
     else sayReload()
+    summarize(await Markloupe.loadSettings())
   })
 
-  // 可收合區塊的展開狀態：只是這台電腦上的介面偏好，存在 localStorage
-  const OPEN_KEY = 'markloupe:popup-open'
-  let opened = []
-  try {
-    opened = JSON.parse(localStorage.getItem(OPEN_KEY)) || []
-  } catch {
-    // 讀不到就全部收合
-  }
-  for (const d of document.querySelectorAll('details.sec')) {
-    d.open = opened.includes(d.dataset.sec)
-    d.addEventListener('toggle', () => {
-      const now = [...document.querySelectorAll('details.sec[open]')].map(x => x.dataset.sec)
-      try {
-        localStorage.setItem(OPEN_KEY, JSON.stringify(now))
-      } catch {
-        // 存不了就下次再收合
-      }
-    })
-  }
-
   $('#cc-reset').addEventListener('click', async () => {
-    fillColors({ palette: 'custom', customColors: Markloupe.DEFAULTS.customColors })
+    fillColors({ customColors: Markloupe.DEFAULTS.customColors })
     await storeColors(() => Markloupe.DEFAULTS.customColors)
     say(t('statusSaved'))
   })
@@ -570,6 +684,7 @@
   })
   if (importPage) {
     $('#settings-import-hint').hidden = false
+    go('more')
     $('#settings-import').scrollIntoView({ block: 'center' })
     $('#settings-import').focus()
   }
@@ -601,7 +716,7 @@
     else $('#docx-template-file').click()
   })
   if (templatePage) {
-    $('#docx-template-pick').closest('details').open = true
+    go('word')
     $('#docx-template-pick').scrollIntoView({ block: 'center' })
     $('#docx-template-pick').focus()
   }
@@ -637,7 +752,7 @@
   markdownTab().catch(() => null).then(tab => {
     chrome.storage.session.remove(Markloupe.GRANT_RELOAD_KEY) // 上次沒有回答權限對話框時留下的
     Markloupe.bindWebAccess($('#web-access'), tab)
-    Markloupe.bindSites({ row: $('#site-access-row'), box: $('#site-access'), text: $('#site-access-text'), list: $('#sites') }, tab)
+    Markloupe.bindSites({ row: $('#site-access-row'), box: $('#site-access'), text: $('#site-host'), list: $('#sites') }, tab)
   })
 
   // 本機檔案存取權限提示
@@ -650,8 +765,14 @@
   $('#manage-roots').addEventListener('click', () => {
     chrome.tabs.create({ url: chrome.runtime.getURL('src/grant/grant.html') })
   })
-  $('#help').append(Markloupe.icon('help'))
-  $('#shortcuts').append(Markloupe.icon('keyboard'))
+  // 目前的分頁是本機文件，而且讀得到網址：顯示檔名
+  chrome.tabs.getCurrent().then(async self => {
+    if (self) return
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
+    if (!tab?.url?.startsWith('file:') || !Markloupe.isMarkdownUrl(tab.url)) return
+    $('#local-name').textContent = $('#local-name').title = describe(tab.url).name
+    $('#local-row').hidden = false
+  })
   $('#help').addEventListener('click', () => {
     chrome.tabs.create({ url: chrome.runtime.getURL('src/welcome/welcome.html') })
   })
