@@ -14,6 +14,11 @@ await run(async () => {
     await pg.click(`.ml-menu-item:has-text("${item}")`)
     await pg.waitForSelector('.ml-toast.show')
   }
+  async function copyClick(pg, button) {
+    await pg.evaluate(() => document.querySelector('.ml-toast')?.classList.remove('show'))
+    await button.click()
+    await pg.waitForSelector('.ml-toast.show')
+  }
   async function copyAct(pg, id) {
     await pg.evaluate(() => document.querySelector('.ml-toast')?.classList.remove('show'))
     await act(pg, id)
@@ -70,14 +75,14 @@ await run(async () => {
         return (await item.getType('text/html')).text()
       })
       assert.ok(html.includes('<h1') && html.includes('任務清單'), 'HTML 含渲染後的內容')
-      assert.ok(!/ml-(fold|anchor|heading-copy|code-bar)|data-ml-line/.test(html), 'HTML 不含閱讀介面元件與行號屬性')
+      assert.ok(!/ml-(fold|heading-tools|tray)|data-ml-line/.test(html), 'HTML 不含閱讀介面元件與行號屬性')
 
       await copyAct(cp, 'copyLocation')
       assert.equal(await clip(cp), localMd, '整份文件的位置是檔案路徑')
 
       const heading = cp.locator('.markdown-body h2', { hasText: /^任務清單/ }).first()
       await heading.hover()
-      await copyVia(cp, heading.locator('.ml-heading-copy'), '複製這一節')
+      await copyClick(cp, heading.locator('.ml-heading-copy'))
       const section = await clip(cp)
       assert.ok(section.startsWith('## 任務清單\n'), JSON.stringify(section.slice(0, 40)))
       assert.ok(!section.includes('## 寬表格'), '不應包含下一節')
@@ -88,7 +93,7 @@ await run(async () => {
       let to = lines.indexOf('## 寬表格')
       while (!lines[to - 1].trim()) to--
       await heading.hover()
-      await copyVia(cp, heading.locator('.ml-heading-copy'), '複製檔案位置')
+      await copyVia(cp, heading.locator('.ml-heading-more'), '複製檔案位置')
       assert.equal(await clip(cp), `${localMd}:${from + 1}-${to} (任務清單)`)
     } finally {
       await cp.close()
@@ -105,14 +110,14 @@ await run(async () => {
       await np.bringToFront()
       const a = np.locator('.markdown-body > h2', { hasText: /^A/ })
       await a.hover()
-      await copyVia(np, a.locator('.ml-heading-copy'), '複製這一節')
+      await copyClick(np, a.locator('.ml-heading-copy'))
       assert.equal(await clip(np), '## A\n\n> ## 引用中的標題\n> 引用內容\n\nA 的後續段落\n\n[ref]: https://example.com\n')
       const q = np.locator('blockquote h2')
       await q.hover()
-      await copyVia(np, q.locator('.ml-heading-copy'), '複製這一節')
+      await copyClick(np, q.locator('.ml-heading-copy'))
       assert.equal(await clip(np), '> ## 引用中的標題\n> 引用內容\n')
       await q.hover()
-      await copyVia(np, q.locator('.ml-heading-copy'), '複製檔案位置')
+      await copyVia(np, q.locator('.ml-heading-more'), '複製檔案位置')
       assert.equal(await clip(np), `${nestedMd}:5-6 (引用中的標題)`)
     } finally {
       await np.close()

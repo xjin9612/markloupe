@@ -237,7 +237,7 @@ await run(async () => {
       await page2.setViewportSize({ width: 420, height: 800 })
     }
   })
-  await check('觸控裝置（hover: none）：標題、程式碼與表格的按鈕淡色常駐，表格工具列不蓋住上方內容', async () => {
+  await check('觸控裝置（hover: none）：標題、程式碼與表格的按鈕常駐，表格工具列不蓋住上方內容', async () => {
     const cdp = await ctx.newCDPSession(page2)
     // CDP 不能直接模擬 hover 媒體特性；開啟觸控模擬後 (hover: none) 成立
     await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 })
@@ -248,12 +248,12 @@ await run(async () => {
         const bar = document.querySelector('.ml-table-bar')
         const view = bar.parentElement.querySelector('.ml-table-view').getBoundingClientRect()
         return {
-          ops: [op('.ml-anchor'), op('.ml-heading-copy'), op('.ml-code-bar'), op('.ml-table-bar')],
+          ops: ['.ml-heading-tools', '.ml-code-bar', '.ml-table-bar'].map(op),
           clickable: getComputedStyle(bar).pointerEvents,
           barAboveTable: bar.getBoundingClientRect().bottom <= view.top + 1 && bar.getBoundingClientRect().top >= bar.parentElement.getBoundingClientRect().top - 1,
         }
       })
-      assert.deepEqual(r, { ops: ['0.6', '0.6', '0.6', '0.6'], clickable: 'auto', barAboveTable: true })
+      assert.deepEqual(r, { ops: ['1', '1', '1'], clickable: 'auto', barAboveTable: true })
     } finally {
       await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false })
       await cdp.detach()

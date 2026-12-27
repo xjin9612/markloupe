@@ -162,17 +162,6 @@ Markloupe.copyRich = async function (text, html) {
   }
 }
 
-/** 按鈕短暫顯示回饋文字 */
-Markloupe.flash = function (btn, text, ms = 1000) {
-  const old = btn.textContent
-  btn.textContent = text
-  btn.disabled = true
-  setTimeout(() => {
-    btn.textContent = old
-    btn.disabled = false
-  }, ms)
-}
-
 Markloupe.UNCHANGED = Symbol('unchanged')
 /**
  * fetchSource 讀到的內容不是合法的 UTF-8，也不是網站標明的編碼。

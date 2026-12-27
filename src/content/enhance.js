@@ -3,7 +3,7 @@
 var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
 ;(() => {
-  const { h } = Markloupe
+  const { h, t } = Markloupe
 
   /* ---------- 標題 id（GitHub 風格 slug，保留中日韓文字） ---------- */
   function slugify(text) {
@@ -46,7 +46,6 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       // 名稱只有標題的內容，螢幕閱讀器的標題清單才不會念出下面加上的摺疊、連結與複製按鈕。原文自己寫的 aria-label 已由 sanitize.js 移除
       const name = headingName(el)
       if (name) el.setAttribute('aria-label', name)
-      el.append(h('a', { class: 'ml-anchor', href: `#${encodeURIComponent(id)}`, text: '#', title: Markloupe.t('headingAnchor') }))
       // 只有文章直接子元素的標題才能摺疊（摺疊範圍以兄弟節點計算）
       if (el.parentElement === article) {
         el.prepend(
@@ -240,7 +239,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     }
   }
 
-  /* ---------- 程式碼區塊：語言標籤、複製、換行切換 ---------- */
+  /* ---------- 程式碼區塊：語言標籤、換行切換、複製 ---------- */
   Markloupe.processCodeBlocks = function (article) {
     for (const pre of article.querySelectorAll('pre')) {
       if (pre.closest('.ml-frontmatter')) continue
@@ -248,25 +247,22 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       const lang = (code.className.match(/language-(\S+)/) || [])[1] || ''
       const wrap = h('div', { class: 'ml-code' })
       pre.replaceWith(wrap)
-      const copyBtn = h('button', {
-        class: 'ml-btn',
-        text: Markloupe.t('copy'),
-        on: {
-          click: async () =>
-            Markloupe.flash(copyBtn, Markloupe.t((await Markloupe.copyText(code.textContent)) ? 'copied' : 'failed')),
-        },
+      const bar = h('div', { class: 'ml-tray ml-code-bar', attrs: { role: 'toolbar', 'aria-label': lang || t('codeBlock') } }, [h('span', { class: 'ml-tray-name ml-code-lang', text: lang }), h('span', { class: 'ml-tray-gap' })])
+      const copy = async () => Markloupe.toast(t((await Markloupe.copyText(code.textContent)) ? 'copied' : 'mdCopyFailed'))
+      const wrapped = () => document.documentElement.classList.contains('ml-code-wrap') !== wrap.classList.contains('ml-code-wrap-toggled')
+      Markloupe.tools.add(wrap, () => {
+        const wrapBtn = Markloupe.toolButton('wrap', t('wrap'), () => {
+          wrap.classList.toggle('ml-code-wrap-toggled')
+          wrapBtn.setAttribute('aria-pressed', String(wrapped()))
+        }, { title: t('codeWrapTitle'), cls: 'ml-code-wrap-btn' })
+        wrapBtn.setAttribute('aria-pressed', String(wrapped()))
+        const copyBtn = Markloupe.toolButton('copy', t('copy'), copy, { cls: 'ml-code-copy' })
+        const more = Markloupe.moreButton(() => [
+          { label: t('copy'), icon: 'copy', fn: copy },
+          { label: t('wrap'), icon: 'wrap', fn: () => wrapBtn.click() },
+        ])
+        bar.append(Markloupe.kit([wrapBtn, copyBtn, more]))
       })
-      const wrapBtn = h('button', {
-        class: 'ml-btn ml-code-wrap-btn',
-        text: Markloupe.t('wrap'),
-        title: Markloupe.t('codeWrapTitle'),
-        on: { click: () => wrap.classList.toggle('ml-code-wrap-toggled') },
-      })
-      const bar = h('div', { class: 'ml-code-bar' }, [
-        lang ? h('span', { class: 'ml-code-lang', text: lang }) : null,
-        wrapBtn,
-        copyBtn,
-      ])
       wrap.append(bar, pre)
     }
   }

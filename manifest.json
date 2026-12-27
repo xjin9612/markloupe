@@ -98,6 +98,7 @@
         "src/content/sanitize.js",
         "src/content/markdown.js",
         "src/content/fonts.js",
+        "src/content/tray.js",
         "src/content/enhance.js",
         "src/content/mermaid.js",
         "src/content/math.js",

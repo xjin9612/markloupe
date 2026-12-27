@@ -48,9 +48,9 @@ await run(async () => {
     await first.hover()
     await first.locator('.ml-mermaid-toggle').click()
     assert.equal(await first.locator(':scope > pre').isVisible(), true)
-    assert.equal(await first.locator('svg').isVisible(), false)
+    assert.equal(await first.locator('.ml-mermaid-view svg').isVisible(), false)
     await first.locator('.ml-mermaid-toggle').click()
-    assert.equal(await first.locator('svg').isVisible(), true)
+    assert.equal(await first.locator('.ml-mermaid-view svg').isVisible(), true)
   })
   await mp.screenshot({ path: join(shotDir, 'ml-mermaid.png'), fullPage: true })
   await check('Mermaid：圖表跟著字體大小等比縮放', async () => {
@@ -98,12 +98,12 @@ await run(async () => {
       assert.equal(parseFloat(xAfter) - parseFloat(xBefore), 120, `拖曳平移：${xBefore} → ${xAfter}`)
       await mp.mouse.dblclick(view.x + view.width / 2, view.y + view.height / 2)
       assert.deepEqual(await vars(), ['1', '0px', '0px'], '雙擊重設')
-      await wrap.locator('.ml-mermaid-zoom', { hasText: '+' }).click()
+      await wrap.locator('.ml-mermaid-zoom[aria-label=放大]').click()
       assert.ok(parseFloat((await vars())[0]) > 1, '放大按鈕')
       await mp.keyboard.press('Escape')
       assert.equal(await wrap.evaluate(el => el.classList.contains('ml-mermaid-full')), false)
       assert.equal(await mp.evaluate(() => document.documentElement.classList.contains('ml-noscroll')), false)
-      assert.equal(await mp.evaluate(() => document.activeElement?.className), 'ml-btn ml-mermaid-full-btn', '焦點回到全螢幕按鈕')
+      assert.equal(await mp.evaluate(() => document.activeElement?.className), 'ml-mermaid-full-btn', '焦點回到全螢幕按鈕')
       assert.equal(await wrap.locator('.ml-mermaid-zoom').first().isVisible(), false, '離開後隱藏縮放按鈕')
     } finally {
       // 失敗時也離開全螢幕，以免蓋住工具列影響後面的檢查

@@ -1340,5 +1340,8 @@
   },
   "orphanNotice": {
     "message": "Markloupe was updated. Reload this page"
+  },
+  "codeBlock": {
+    "message": "Code"
   }
 }

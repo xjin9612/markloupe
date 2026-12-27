@@ -15,7 +15,7 @@ await run(async () => {
     assert.ok(!/<script/i.test(html), '不應含 script')
     assert.ok(html.includes('http-equiv="Content-Security-Policy"'))
     const body = html.slice(html.indexOf('<body>'))
-    assert.ok(!/class="[^"]*\bml-(fold|anchor|code-bar|table-bar)\b/.test(body), '不應含閱讀頁的互動元件')
+    assert.ok(!/class="[^"]*\bml-(fold|heading-tools|tray)\b/.test(body), '不應含閱讀頁的互動元件')
     assert.ok(!/data-ml-fold="/.test(body) && !/ml-folded/.test(body), '應全部展開')
     assert.equal(await page.locator('.ml-toast.show').textContent(), '已匯出 sample.html', '提示')
     const xp = await ctx.newPage()
