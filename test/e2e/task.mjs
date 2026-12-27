@@ -3,7 +3,7 @@ import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, u
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-import { check, ctx, errors, grantFolder, inContentScript, localMd, notUtf8Notice, openDoc, port, resizeView, revokeFolders, root, run, shotDir, skip, sw, until, work } from './harness.mjs'
+import { act, check, ctx, errors, grantFolder, inContentScript, localMd, notUtf8Notice, openDoc, port, resizeView, revokeFolders, root, run, shotDir, skip, sw, until, work } from './harness.mjs'
 
 await run(async () => {
   /* ---------- 任務勾選寫回 ---------- */
@@ -67,7 +67,7 @@ await run(async () => {
     await box('第二項').click()
     await tp.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent.startsWith('已取消勾選'))
     assert.ok(files.read('tasks.md').includes('- [ ] 第二項'))
-    await tp.click('.ml-toast-btn:text("復原")')
+    await tp.click('.ml-toast button:text("復原")')
     await tp.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent.startsWith('已勾選'))
     assert.ok(files.read('tasks.md').includes('- [x] 第二項'))
   })
@@ -388,8 +388,7 @@ await run(async () => {
         addEventListener('beforeprint', () => (window.mlPrinted = [...document.querySelectorAll('input.ml-task-box')].map(el => el.checked)))
         for (const el of document.querySelectorAll('input.ml-task-box')) el.click()
       })
-      await pg.click('.ml-tool-print')
-      await pg.click('.ml-menu-item:has-text("列印全部")')
+      await act(pg, 'printAll')
       await pg.waitForFunction(() => window.mlPrinted, null, { timeout: 10000 })
       assert.deepEqual(await pg.evaluate(() => window.mlPrinted), [true, true, true])
       assert.equal(files.read('race.md'), src.replaceAll('[ ]', '[x]'))
@@ -432,11 +431,10 @@ await run(async () => {
         await pg.evaluate(() => addEventListener('beforeprint', () => (window.mlSnap = [document.querySelector('.markdown-body').textContent, document.querySelector('.ml-task-box').checked])))
         if (conflict) files.write('race.md', doc('\n第一次存檔\n'))
         await pg.locator('input.ml-task-box').click()
-        await pg.click('.ml-tool-print')
-        await pg.click('.ml-menu-item:has-text("列印全部")')
+        await act(pg, 'printAll')
         await pg.waitForTimeout(1500)
         if (conflict) files.write('race.md', doc('\n第二次存檔\n'))
-        await pg.waitForFunction(() => !document.querySelector('.ml-tool-print').disabled, null, { timeout: 12000 })
+        await pg.waitForFunction(() => document.querySelector('.ml-tool-output').ariaBusy !== 'true', null, { timeout: 12000 })
         const [text, checked] = await pg.evaluate(() => window.mlSnap)
         assert.ok(!text.includes('存檔'), `${name}：等待期間沒有重繪`)
         assert.equal(checked, !conflict, name)
@@ -461,8 +459,7 @@ await run(async () => {
     try {
       await pg.evaluate(() => addEventListener('beforeprint', () => (window.mlPrinted = true)))
       await pg.setViewportSize({ width: 420, height: 800 })
-      await pg.click('.ml-tool-print')
-      await pg.click('.ml-menu-item:has-text("列印全部")')
+      await act(pg, 'printAll')
       const warn = pg.locator('.ml-notice', { hasText: '長路徑' })
       const wait = pg.locator('.ml-notice', { hasText: '正在準備列印' })
       await wait.waitFor({ timeout: 5000 })
@@ -475,15 +472,14 @@ await run(async () => {
       }).map(el => el.textContent.slice(0, 20)))
       assert.deepEqual(out, [], '文字與按鈕都在視窗內')
       await wait.locator('button:text("取消")').click()
-      await pg.waitForFunction(() => !document.querySelector('.ml-tool-print').disabled)
+      await pg.waitForFunction(() => document.querySelector('.ml-tool-output').ariaBusy !== 'true')
       assert.equal(await pg.evaluate(() => window.mlPrinted), undefined, '取消後不列印')
       assert.equal(await warn.isVisible(), true, '取消列印後仍看得到另一則通知')
       await warn.locator('button:text("關閉")').click()
       assert.equal(await pg.locator('.ml-notice').count(), 0)
       // 短暫提示也要容得下長路徑
       await pg.evaluate(() => scrollTo(0, 0))
-      await pg.click('.ml-tool-copy')
-      await pg.click('.ml-menu-item:has-text("複製檔案位置")')
+      await act(pg, 'copyLocation')
       const fits = await pg.waitForFunction(() => {
         const el = document.querySelector('.ml-toast.show')
         return el && { fits: el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= innerWidth }
@@ -515,8 +511,7 @@ await run(async () => {
           if (warnFirst) await longNotice(pg, name)
           // 先把警告捲到最下面，之後出現的列印通知仍要看得到
           if (warnFirst) await pg.locator('.ml-notices').evaluate(el => (el.scrollTop = el.scrollHeight))
-          await pg.click('.ml-tool-print')
-          await pg.locator('.ml-menu-item').first().click()
+          await act(pg, 'printAll')
           await wait.waitFor()
           if (!warnFirst) await longNotice(pg, name)
           // 依畫面座標操作：Playwright 的 click 會自己捲動，測不出使用者按不按得到
@@ -551,7 +546,7 @@ await run(async () => {
             await pg.waitForTimeout(300)
             await pg.mouse.click(...cancelAt)
           }
-          await pg.waitForFunction(() => !document.querySelector('.ml-tool-print').disabled, null, { timeout: 1000 })
+          await pg.waitForFunction(() => document.querySelector('.ml-tool-output').ariaBusy !== 'true', null, { timeout: 1000 })
           assert.equal(await pg.evaluate(() => window.mlPrinted), undefined, `${label}：取消後不列印`)
           assert.equal(await pg.locator('.ml-notice').count(), 1, `${label}：警告保留`)
           await pg.mouse.move(210, 100)
@@ -716,7 +711,7 @@ await run(async () => {
         }
         if (name === '換掉原檔之前清空') {
           files.write('race.md', '# 重新載入後\n')
-          await pg.locator('.ml-toast-btn').click()
+          await pg.locator('.ml-toast button').click()
           await pg.waitForFunction(() => document.querySelector('.markdown-body')?.textContent.includes('重新載入後'))
         }
       } finally {
@@ -784,8 +779,7 @@ await run(async () => {
             await pg.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent.startsWith('已勾選'))
           }
           assert.deepEqual(await disk(), second ? [false, true] : [true, false], label)
-          await pg.click('.ml-tool-print')
-          await pg.click('.ml-menu-item:has-text("列印全部")')
+          await act(pg, 'printAll')
           await pg.waitForFunction(() => window.mlSnap)
           assert.deepEqual(await pg.evaluate(() => window.mlSnap), await disk(), `${label}：列印`)
         } finally {
@@ -1082,7 +1076,7 @@ await run(async () => {
     const before = files.read('tasks.md')
     await box('第一項').click()
     await tp.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent.includes('尚未授權'))
-    assert.equal(await tp.locator('.ml-toast-btn:text("授權資料夾")').count(), 1)
+    assert.equal(await tp.locator('.ml-toast button:text("授權資料夾")').count(), 1)
     assert.equal(files.read('tasks.md'), before)
   })
   await check('勾選寫回：授權的資料夾要重新確認權限（重開 Chrome 之後）時提示前往確認，確認後可寫入', async () => {

@@ -238,7 +238,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       .filter(p => p.startsWith('--ml-'))
       .map(p => `${p}: ${root.style.getPropertyValue(p)}`)
       .join('; ')
-    const classes = ['markloupe', 'ml-toc-hidden', 'ml-export']
+    const classes = ['markloupe', 'ml-export']
     for (const c of ['ml-wide-blocks', 'ml-code-wrap', 'ml-code-numbers']) if (root.classList.contains(c)) classes.push(c)
     const version = chrome.runtime.getManifest().version
 

@@ -77,7 +77,8 @@ src/
   shared/lines.js        原文切行（閱讀頁與 background 共用，行號與 markdown-it 一致）
   shared/web-access.js   網頁上 .md 的選用網站權限（popup、引導頁、background 共用）
   shared/tokens.css      閱讀頁與擴充功能頁面共用的設計變數（色彩、配色、面與陰影、字型、動態）
-  shared/ui.css          閱讀頁與擴充功能頁面共用的元件外觀（捲軸、按鈕）
+  shared/ui.css          閱讀頁與擴充功能頁面共用的元件外觀（捲軸、按鈕、分段選擇、介面選擇）
+  shared/feel.js         上述元件的操作：分段選擇、介面選擇、滑動的底、跟著游標的光
   shared/theme.js        讓 popup、引導頁、授權頁套用主題設定
   grant/                 資料夾授權頁
   welcome/               首次安裝引導頁
@@ -85,7 +86,7 @@ src/
     early.js             最早執行：換檔時保留舊畫面到新頁排好版、載入中的背景色
     util.js              小工具、讀取原始內容、提示、全螢幕的焦點管理
     icons.js             介面線條圖示（SVG）
-    menu.js              下拉選單（工具列寬度／主題／字級、檔案分頁資料夾選單）與鍵盤操作
+    menu.js              下拉選單（主題、複製、更多、檔案分頁資料夾選單）與鍵盤操作
     fonts.js             程式碼區塊中英字寬對齊
     sanitize.js          HTML 白名單過濾
     markdown.js          markdown-it 設定、==mark==、Alert 與 callout、wikilink、front matter、數學公式標記
@@ -97,16 +98,20 @@ src/
     zip.js               ZIP 產生器（.docx 的外層格式）；支援 deflate-raw 時壓縮
     omml.js              KaTeX 的 MathML 轉成 Word 原生公式（OMML）；不支援的寫法改用 LaTeX 原文
     table.js             表格拖拉欄寬、排序、篩選、複製、全螢幕、狀態保存與還原
-    toc.js               側邊欄：目錄／檔案／最近分頁、搜尋、目前章節高亮、任務完成數
+    toc.js               目錄：標題清單、目前章節高亮、任務完成數
     files.js             檔案分頁：資料夾清單、子資料夾依需讀取
     recent.js            最近分頁：釘選與最近開過的文件
     source.js            渲染結果對應回原文：區塊與章節的行號範圍、位置文字（複製位置、複製原文）
     changes.js           自動更新時逐行比對原文，標出改動的區塊、計算標記看過了沒、換算閱讀位置的行號
     position.js          畫面位置與原文行號互相換算（閱讀畫面與原始文字畫面）
     print.js             列印用的目錄、標出只印的那一節
-    toolbar.js           工具列按鈕與寬度、主題、字級選單
+    parts.js             各種介面共用的內容：動作清單、「版面」與「輸出」頁面、搜尋、目前位置
+    panel.js             面板：搜尋框、目錄／檔案／最近分頁、寬度拖拉；擺法由介面決定
+    shells.js            介面的登記與切換，把狀態變化轉給目前的介面
+    shell-toolbar.js     介面「工具列」
+    shell.css            面板、選單、提示與各種介面的樣式
     main.js              進入點：版面組裝、快捷鍵、分頁狀態、設定、自動更新、勾選寫回、匯出與列印的流程
-    content.css          所有樣式（限定在 html.markloupe 底下）
+    content.css          內文的樣式（限定在 html.markloupe 底下），匯出的 HTML 也使用
   popup/                 設定面板；docx-template.js 讀取 Word 範本的樣式與佈景主題
 vendor/                  第三方程式庫（版本見 VERSIONS.md，授權見 licenses/）
 scripts/

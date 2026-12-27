@@ -328,7 +328,8 @@ Markloupe.toast = function (text, actions = [], ms = 5000) {
   for (const a of actions) {
     el.append(
       Markloupe.h('button', {
-        class: 'ml-toast-btn',
+        class: 'ml-button ml-lit',
+        type: 'button',
         text: a.label,
         on: {
           click: () => {
@@ -378,7 +379,7 @@ Markloupe.notice = function (text, actions, { first = false } = {}) {
     el.remove()
     if (first && Markloupe.toast.deferred) Markloupe.toast.show()
   }
-  const buttons = actions.map(a => Markloupe.h('button', { class: 'ml-toast-btn', type: 'button', text: a.label, on: { click: () => a.fn(close) } }))
+  const buttons = actions.map(a => Markloupe.h('button', { class: 'ml-button ml-lit', type: 'button', text: a.label, on: { click: () => a.fn(close) } }))
   const el = Markloupe.h('div', { class: first ? 'ml-notice ml-notice-first' : 'ml-notice' }, [Markloupe.h('span', { text }), ...buttons])
   if (first) {
     box.prepend(el)

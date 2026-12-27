@@ -67,7 +67,7 @@ function measure() {
   if (tb) {
     if (tb.scrollWidth > tb.clientWidth + 1) out.push(['D 工具列溢出', `${tb.scrollWidth} > ${tb.clientWidth}`])
     const rows = new Set(
-      [...tb.querySelectorAll('.ml-tool')].filter(b => b.getBoundingClientRect().width).map(b => Math.round(b.getBoundingClientRect().top)),
+      [...tb.querySelectorAll('button')].map(b => b.getBoundingClientRect()).filter(r => r.width).map(r => Math.round((r.top + r.bottom) / 2)),
     )
     if (rows.size > 1) out.push(['D 工具列換行', `${rows.size} 行`])
   }

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { deflateRawSync, inflateRawSync } from 'node:zlib'
 import assert from 'node:assert/strict'
-import { check, ctx, gotoPopup, imgDir, openDoc, PNG, port, run, sw, until, work } from './harness.mjs'
+import { act, check, ctx, gotoPopup, imgDir, openDoc, PNG, port, run, sw, until, work } from './harness.mjs'
 
 await run(async () => {
   /* ---------- 匯出 Word ---------- */
@@ -28,11 +28,10 @@ await run(async () => {
     return out
   }
   async function exportDocx(pg) {
-    await pg.click('.ml-tool-export')
-    const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('.ml-menu-item:has-text("Word")')])
+    const [dl] = await Promise.all([pg.waitForEvent('download'), act(pg, 'exportDocx')])
     const file = join(work, `docx-${Date.now()}-${dl.suggestedFilename()}`)
     await dl.saveAs(file)
-    await pg.waitForFunction(() => !document.querySelector('.ml-tool-export').disabled)
+    await pg.waitForFunction(() => document.querySelector('.ml-tool-output').ariaBusy !== 'true')
     const toast = await pg.locator('.ml-toast.show').textContent()
     const parts = unzip(readFileSync(file))
     // 每個 XML 都要能解析

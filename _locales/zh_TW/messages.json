@@ -348,14 +348,8 @@
   "refreshFailedWeb": {
     "message": "連不上這個網站。畫面保留舊內容"
   },
-  "orphanBefore": {
-    "message": "Markloupe 已更新，請"
-  },
   "orphanReload": {
     "message": "重新整理"
-  },
-  "orphanAfter": {
-    "message": "這一頁"
   },
   "mermaidChart": {
     "message": "圖表"
@@ -1215,12 +1209,6 @@
   "widthCustomShort": {
     "message": "自訂"
   },
-  "widthOf": {
-    "message": "寬度：$1"
-  },
-  "themeOf": {
-    "message": "主題：$1"
-  },
   "shellOf": {
     "message": "介面：$1"
   },
@@ -1239,9 +1227,6 @@
   "focusName": {
     "message": "專注模式"
   },
-  "copyGroup": {
-    "message": "複製"
-  },
   "pinSide": {
     "message": "固定在側邊（t）"
   },
@@ -1256,9 +1241,6 @@
   },
   "searchAll": {
     "message": "搜尋章節、檔案或功能"
-  },
-  "searchAllTitle": {
-    "message": "搜尋（/）"
   },
   "searchHeadings": {
     "message": "章節"
@@ -1355,5 +1337,8 @@
   },
   "featShell": {
     "message": "<b>介面</b>：有三種可以選，在「版面」裡切換。"
+  },
+  "orphanNotice": {
+    "message": "Markloupe 已更新，請重新整理這一頁"
   }
 }

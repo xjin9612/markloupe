@@ -44,7 +44,7 @@ await run(async () => {
     writeFileSync(join(nav, '2-b.md'), '# B\n')
     const vp = await openDoc(pathToFileURL(join(nav, '1-a.md')).href)
     try {
-      await vp.click('.ml-side-tab:text("檔案")')
+      await vp.click('.ml-side-tabs button:text("檔案")')
       await vp.waitForSelector('.ml-files-file a[href$="2-b.md"]')
       // 新頁一開始就記錄：轉場物件、排版完成與轉場結束的時間、是否出現過「讀取中」
       await vp.addInitScript(() => {
@@ -145,7 +145,7 @@ await run(async () => {
     await page.mouse.wheel(0, 400)
     writeFileSync(localMd, readFileSync(fixture, 'utf8') + '\n\n重新載入後的修改\n')
     // 重新載入當下若有一個讀檔請求還在等背景程式回應，要等它失敗後下一輪才發現失聯，所以多給一點時間
-    await pageUntil(page, () => !!document.querySelector('.ml-orphan')?.checkVisibility(), 8000)
+    await pageUntil(page, () => !![...document.querySelectorAll('.ml-notice')].some(n => n.textContent.includes('已更新') && n.checkVisibility()), 8000)
     await page.waitForTimeout(800)
     assert.deepEqual(errors.slice(before), [])
     const wrap = page.locator('.ml-table').first()

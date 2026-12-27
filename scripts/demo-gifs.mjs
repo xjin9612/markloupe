@@ -269,9 +269,9 @@ const scenes = {
     await page.waitForTimeout(700)
     await clickOn(page, page.locator('.ml-toc-list a', { hasText: 'Risks' }))
     await page.waitForTimeout(700)
-    await clickOn(page, page.locator('.ml-tool-fold'))
+    await clickOn(page, page.locator('.ml-tool-layout'))
     await page.waitForTimeout(900)
-    await clickOn(page, page.locator('.ml-side-tab', { hasText: 'Files' }))
+    await clickOn(page, page.locator('.ml-side-tabs button', { hasText: 'Files' }))
     await page.waitForTimeout(1500)
     return { page, rec }
   },
