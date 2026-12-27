@@ -1128,6 +1128,9 @@
   "searchAll": {
     "message": "Find sections, files, tools"
   },
+  "searchHint": {
+    "message": "Sections, files, tools"
+  },
   "searchHeadings": {
     "message": "Sections"
   },

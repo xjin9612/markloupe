@@ -1128,6 +1128,9 @@
   "searchAll": {
     "message": "搜索章节、文件或功能"
   },
+  "searchHint": {
+    "message": "搜索章节、文件或功能"
+  },
   "searchHeadings": {
     "message": "章节"
   },
