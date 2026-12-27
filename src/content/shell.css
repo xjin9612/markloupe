@@ -34,6 +34,7 @@ html.markloupe .ml-skip { position: fixed; top: calc(var(--ml-t) + 12px); left: 
 html.markloupe .ml-skip:not(:focus) { opacity: 0; pointer-events: none; }
 
 /* ---------- 閱讀進度：由瀏覽器跟著捲動，不必每一格都執行程式 ---------- */
+/* 分 400 段前進：這條線只要有變化，瀏覽器就要重新走訪整份文件；大檔捲一格不到一段，大多數的影格就不必重畫 */
 html.markloupe .ml-bar {
   position: absolute;
   inset: auto 0 0;
@@ -42,7 +43,7 @@ html.markloupe .ml-bar {
   transform: scaleX(0);
   transform-origin: 0 50%;
   pointer-events: none;
-  animation: ml-read linear both;
+  animation: ml-read steps(400) both;
   animation-timeline: scroll(root);
 }
 @keyframes ml-read { to { transform: scale(1); } }
@@ -173,7 +174,8 @@ html.markloupe .ml-group b { color: var(--fg); font-weight: 600; }
 html.markloupe :is(.ml-hits, .ml-page, .ml-pop, .ml-files-list) > .ml-group:first-child { padding-top: 2px; }
 
 /* 目錄 */
-html.markloupe .ml-toc-list li { position: relative; }
+/* contain：目前的章節加粗時只重排這一列；目錄可能有上千列 */
+html.markloupe .ml-toc-list li { position: relative; height: 34px; contain: strict; }
 html.markloupe .ml-toc-list .ml-row { display: block; padding-block: 7px; overflow: hidden; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
 html.markloupe .ml-toc-list .ml-toc-has-tasks > .ml-row { padding-right: 52px; }
 html.markloupe .ml-toc-l1 > .ml-row { font-weight: 600; }
@@ -324,6 +326,8 @@ html.markloupe .ml-menu-item.checked { font-weight: 600; }
 /* 轉圈只動 transform：排版佔住主執行緒時，合成器仍會讓它繼續轉 */
 html.markloupe .ml-loading { position: fixed; inset: var(--ml-t) var(--ml-r) var(--ml-b) var(--ml-l); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: var(--muted); font: 14px/1.5 var(--ml-font); pointer-events: none; }
 html.markloupe .ml-loading > i { box-sizing: border-box; width: 30px; height: 30px; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: ml-spin .8s linear infinite; will-change: transform; }
+/* 還沒輪到排版的內文（main.js 的 showInParts） */
+html.markloupe .markdown-body.ml-later, html.markloupe .markdown-body > .ml-later { display: none !important; }
 @keyframes ml-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { html.markloupe .ml-loading > i { animation: none; } }
 
@@ -509,7 +513,7 @@ html.markloupe.ml-focus .ml-back { top: 60px; }
 /* ==================== 介面：搜尋框 ==================== */
 html.markloupe[data-ml-shell=entry]:not([data-ml-panel=side]) { --ml-t: 64px; }
 html.markloupe[data-ml-shell=entry]:not([data-ml-panel=side]) .ml-body { padding-top: 12px; }
-html.markloupe .ml-strip { position: sticky; top: 0; z-index: 30; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 560px) minmax(0, 1fr); align-items: center; gap: 10px; height: 64px; padding: 0 16px; background: var(--bg); }
+html.markloupe .ml-strip { position: sticky; top: 0; z-index: 30; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 560px) minmax(0, 1fr); align-items: center; gap: 10px; height: 64px; padding: 0 16px; background: var(--bg); contain: size layout style; }
 html.markloupe .ml-strip::after { content: ""; position: absolute; inset: 100% 0 auto; height: 16px; background: linear-gradient(var(--bg), transparent); pointer-events: none; }
 html.markloupe[data-ml-panel=side] .ml-strip { display: none; }
 html.markloupe .ml-cap {
@@ -583,6 +587,7 @@ html.markloupe .ml-toolbar {
   color: var(--fg);
   font: 14px/1.4 var(--ml-font);
   container-type: inline-size;
+  contain: size layout style; /* 換章節名稱時只重排這一列，不重排整份文件 */
 }
 html.markloupe .ml-toolbar-left { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; }
 html.markloupe .ml-toolbar-right { display: flex; flex: none; align-items: center; gap: 8px; }
@@ -715,6 +720,7 @@ html.markloupe .ml-rail > .ml-bar { inset: 0 auto 0 -1px; width: 2px; height: au
   html.markloupe .ml-x { width: 40px; }
   html.markloupe .ml-seg > button { min-height: 40px; }
   html.markloupe .ml-row { min-height: 42px; }
+  html.markloupe .ml-toc-list li { height: 42px; }
   html.markloupe .ml-toc-list .ml-row { padding-block: 11px; }
   html.markloupe .ml-toc-tasks { top: 11px; }
   html.markloupe .ml-tile { min-height: 44px; }

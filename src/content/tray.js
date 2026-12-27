@@ -84,7 +84,10 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
           else hi = mid
         }
         const out = []
-        for (let i = lo; i < order.length && order[i].getBoundingClientRect().top < innerHeight + reach; i++) if (this.jobs.has(order[i])) out.push(order[i])
+        for (let i = lo; i < order.length && order[i].getBoundingClientRect().top < innerHeight + reach; i++) {
+          if (order[i].closest('.ml-later')) break // 還沒顯示的大檔後段
+          if (this.jobs.has(order[i])) out.push(order[i])
+        }
         return out
       }
       if (pick(AHEAD).length) for (const el of pick(FILL)) this.fill(el)

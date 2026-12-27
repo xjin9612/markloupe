@@ -205,8 +205,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       } else this.seg?.set(tab)
 
       for (const k of LISTS) if (this[k]) this[k].el.hidden = paging || k !== tab
-      if (tab === 'files' && !this.files.started) this.files.init()
-      if (tab === 'recent' && !this.recent.started) this.recent.load()
+      if (tab === 'files' && !this.files.started) this.listReady = this.files.init()
+      if (tab === 'recent' && !this.recent.started) this.listReady = this.recent.load()
       const page = paging ? PAGES[tab] : two ? 'allPage' : ''
       if (page !== this.pageKey || this.pageDocked !== this.docked) {
         this.pageKey = page

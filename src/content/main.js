@@ -63,6 +63,26 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
   Markloupe.FAIL_NOTICE_MS = 10000
   const BIG_DOC = 150000 // 原文超過這個字數時，排版前先顯示「載入中」
 
+  /** 網址 #… 的部分；不合法的 % 編碼照原樣 */
+  function hashId() {
+    const id = location.hash.slice(1)
+    try {
+      return decodeURIComponent(id)
+    } catch {
+      return id
+    }
+  }
+
+  const LIST_WAIT_MS = 500 // 等側邊清單的上限
+  const PART_BLOCKS = 150 // 先顯示的段落數，足夠填滿很高的畫面
+  const PART_MS = 100 // 之後每批排版的時間；每批都有固定的重畫成本，太小反而拖長
+
+  /** 等到目前的畫面真的畫出來；背景分頁沒有影格，不等 */
+  function painted() {
+    const frame = () => new Promise(done => requestAnimationFrame(done))
+    return Promise.race([frame().then(frame), new Promise(done => setTimeout(done, document.hidden ? 0 : 500))])
+  }
+
   class App {
     /**
      * @param {null|'taskNotUtf8'|'taskUnreadable'} rawError raw 不是以 UTF-8 精確讀到的原文時的原因（語系鍵），此時不能勾選寫回
@@ -160,9 +180,11 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         this.ui.sync('section')
       })
 
-      if (this.raw.length > BIG_DOC) await this.showLoading()
+      const big = this.raw.length > BIG_DOC
+      if (big) await this.showLoading()
       this.render(this.raw)
       this.applyLive()
+      if (big) await this.showStart()
       this.startRefresh()
       // 記進 popup 的「最近開過的文件」；是否記錄由 background 依設定與無痕視窗判斷
       chrome.runtime.sendMessage({ type: 'record-visit', title: document.title }).catch(() => {})
@@ -221,23 +243,75 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.offerShells()
       Markloupe.tools.near()
 
-      if (location.hash) this.scrollToHash()
-      else if (this.settings.rememberScroll) this.restoreScroll()
-      this.doneLoading?.()
+      const restored = location.hash ? this.scrollToHash() : this.settings.rememberScroll && this.restoreScroll()
+      if (!big) return
+      await restored
+      this.main.querySelector('.ml-loading').remove()
+      this.showInParts()
     }
 
-    /** 大檔排版要一秒以上，期間畫面不會動：先換到新頁、畫出介面與「載入中」，再開始排版 */
+    /**
+     * 大檔排版要一秒以上，期間畫面不會動。分段進行，每一段先畫出來再往下：
+     * 介面與「載入中」→ 側邊的檔案清單 →（render）→ 目錄 → 內文的開頭 → 其餘內文（showInParts）
+     */
     async showLoading() {
       const loading = h('div', { class: 'ml-loading', attrs: { role: 'status' } }, [h('i', {}), h('span', { text: t('loading') })])
       this.main.append(loading)
+      this.toc.list.append(h('li', { class: 'ml-files-note', text: t('loading') }))
       this.applyLive()
+      this.doneLoading = () => {
+        loading.remove()
+        this.showAll()
+      }
       await Markloupe.revealPage?.()
-      // 等到真的畫出來；背景分頁沒有影格，不等
-      const frame = () => new Promise(done => requestAnimationFrame(done))
-      const painted = frame().then(frame)
-      await Promise.race([painted, new Promise(done => setTimeout(done, document.hidden ? 0 : 500))])
-      // 排版與第一次畫出內文在同一個影格裡完成，移除後不會先閃出空白
-      this.doneLoading = () => loading.remove()
+      await painted()
+      // 清單由背景程式讀取，回覆要等主執行緒空下來才收得到：排版前先等它
+      await Promise.race([this.panel.listReady, new Promise(done => setTimeout(done, LIST_WAIT_MS))])
+      await painted()
+      this.article.classList.add('ml-later') // 內文不顯示就不排版：目錄先出來
+      this.partial = true
+    }
+
+    /** 目錄畫出來之後，先只顯示內文的開頭，到上次讀到的位置或網址的 #標題 為止 */
+    async showStart() {
+      await painted()
+      const blocks = [...this.article.children]
+      let to = 0
+      const id = hashId()
+      const pos = !id && this.settings.rememberScroll && (await this.savedPosition().catch(() => null))
+      const target = id ? document.getElementById(id) : pos?.line ? Markloupe.blockAt(this.article, pos.line) : null
+      if (target) to = blocks.findIndex(b => b.contains(target))
+      else if (id || pos) to = blocks.length // 找不到是哪一段：全部顯示才捲得到
+      this.waiting = blocks.slice(to + PART_BLOCKS)
+      for (const b of this.waiting) b.classList.add('ml-later')
+      this.article.classList.remove('ml-later')
+      this.partial = this.waiting.length > 0
+      this.toc.update()
+      // 使用者要操作時一次補完：跳到章節、列印、切換原始文字都要量整份文件
+      for (const type of ['pointerdown', 'click', 'keydown', 'beforeprint']) addEventListener(type, () => this.showAll(), { capture: true, once: true })
+    }
+
+    /** 其餘的內文分批顯示，每批排版約 PART_MS；都接在下方，正在看的地方不會移動 */
+    async showInParts() {
+      let size = 300
+      for (;;) {
+        await painted()
+        if (!this.partial) return // 等待期間使用者操作，已經一次補完
+        const start = performance.now()
+        for (const b of this.waiting.splice(0, size)) b.classList.remove('ml-later')
+        this.article.getBoundingClientRect() // 現在就排版，才量得到這一批花多久
+        size = Math.max(300, Math.min(1500, Math.round((size * PART_MS) / Math.max(1, performance.now() - start))))
+        if (!this.waiting.length) this.showAll()
+      }
+    }
+
+    /** 立刻顯示全部的內文 */
+    showAll() {
+      if (!this.partial) return
+      this.partial = false
+      for (const b of [this.article, ...(this.waiting ?? [])]) b.classList.remove('ml-later')
+      this.waiting = null
+      this.onScroll()
     }
 
     /* ---------- 介面用到的狀態 ---------- */
@@ -273,6 +347,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
      * @param {boolean} [announce] 由快捷鍵觸發：寬度與主題切換後以提示顯示切到哪一個（按鍵時看不到選單）
      */
     runCommand(name, announce = false) {
+      this.showAll()
       if (Markloupe.currentFullscreen()) return // 全螢幕鎖住頁面捲動，切換後的畫面會捲不動
       switch (name) {
         case 'toggle-toc':
@@ -387,6 +462,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
     /* ---------- 渲染 ---------- */
     render(src) {
+      if (this.waiting) this.showAll()
       const { frontMatter, body } = Markloupe.splitFrontMatter(src)
       // 去掉 front matter 後的行號要加回偏移，才能對應原文
       // 換行與 Markloupe.splitLines 一致：CRLF、LF 與單獨的 CR
@@ -1167,12 +1243,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     }
 
     scrollToHash() {
-      let id
-      try {
-        id = decodeURIComponent(location.hash.slice(1))
-      } catch {
-        id = location.hash.slice(1)
-      }
+      const id = hashId()
       const el = id && document.getElementById(id)
       if (!el) return
       Markloupe.revealElement(this.article, el)
@@ -1196,12 +1267,16 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
     async restoreScroll() {
       try {
-        const data = (await chrome.storage.local.get(Markloupe.POS_KEY))[Markloupe.POS_KEY] || {}
-        const pos = data[this.posKey()]
+        const pos = await this.savedPosition()
         if (pos) this.holdPosition(pos)
       } catch {
         // 同上
       }
+    }
+
+    async savedPosition() {
+      const data = (await chrome.storage.local.get(Markloupe.POS_KEY))[Markloupe.POS_KEY] || {}
+      return data[this.posKey()]
     }
 
     /* ---------- 任務勾選寫回 ---------- */
