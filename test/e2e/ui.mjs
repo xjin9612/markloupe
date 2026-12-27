@@ -2,7 +2,7 @@
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-import { check, ctx, extId, gotoPopup, openDoc, popupPage, root, run, sw } from './harness.mjs'
+import { check, ctx, extId, gotoPopup, openDoc, popupPage, root, run, sw, until } from './harness.mjs'
 
 const demo = pathToFileURL(join(root, 'docs/demo.md')).href
 const LANGS = ['zh_TW', 'zh_CN', 'en']
@@ -158,6 +158,26 @@ await run(async () => {
       none(size)
     })
   }
+
+  await check('popup：按圖示開啟的彈出視窗照內容撐開，不會停在一開始很窄的寬度', async () => {
+    // Playwright 不一定列出彈出視窗：由擴充功能的另一個頁面量
+    const tab = await ctx.newPage()
+    try {
+      await tab.goto(`chrome-extension://${extId}/src/grant/grant.html`)
+      await tab.bringToFront()
+      await sw.evaluate(() => chrome.action.openPopup())
+      const size = () =>
+        tab.evaluate(() => {
+          const pop = chrome.extension.getViews({ type: 'popup' })[0]
+          return pop?.document.body && { body: pop.document.body.offsetWidth, width: pop.innerWidth, height: pop.innerHeight }
+        })
+      await until(async () => (await size())?.body === 380).catch(async () => assert.fail(JSON.stringify(await size())))
+      assert.ok((await size()).height >= 400, JSON.stringify(await size())) // 螢幕較矮時 Chrome 會縮短
+    } finally {
+      await tab.evaluate(() => chrome.extension.getViews({ type: 'popup' })[0]?.close())
+      await tab.close()
+    }
+  })
 
   await check('popup：按鈕不斷行、不截斷，換行不落單，滑過、按下與聚焦時尺寸不變', async () => {
     const text = []
