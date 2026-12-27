@@ -72,7 +72,7 @@ await run(async () => {
       await vp.close()
     }
   })
-  await check('大檔：先換到新頁，顯示介面與「載入中」，排好版後收起；小檔不出現', async () => {
+  await check('大檔：先換到新頁，顯示介面與「載入中」，側邊先有內容，內文分批補完；小檔不出現', async () => {
     const dir = join(work, 'big')
     mkdirSync(dir)
     writeFileSync(join(dir, 'small.md'), '# 小\n\n[大](big.md)\n')
@@ -83,7 +83,8 @@ await run(async () => {
       await pg.addInitScript(() => {
         const r = (window.__seen = [])
         const tick = () => {
-          const s = ['.ml-loading', '.ml-toolbar', '.markdown-body h1'].map(q => +!!document.querySelector(q)).join('')
+          const seen = q => +!!document.querySelector(q)?.checkVisibility()
+          const s = ['.ml-loading', '.ml-toolbar', '.ml-files-file', '.markdown-body h1'].map(seen).join('')
           if (r.at(-1) !== s) r.push(s)
           requestAnimationFrame(tick)
         }
@@ -91,15 +92,31 @@ await run(async () => {
       })
       const go = async (text, h1) => {
         await pg.evaluate(t => [...document.querySelectorAll('.markdown-body a')].find(a => a.textContent === t).click(), text)
-        await pg.waitForFunction(t => document.querySelector('.markdown-body h1') && document.title === t, h1, { timeout: 30000 })
+        await pg.waitForFunction(t => document.querySelector('.markdown-body h1')?.checkVisibility() && !document.querySelector('.ml-later') && document.title === t, h1, { timeout: 30000 })
         await pg.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
         return pg.evaluate(() => window.__seen)
       }
+      await pg.click('.ml-side-tabs button:text("檔案")')
       const big = await go('大', '大')
-      assert.ok(big.includes('110'), `排版前要先看到載入中與介面：${big}`)
-      assert.equal(big.at(-1), '011', `${big}`)
+      assert.ok(big.includes('1110'), `排版前要先看到載入中、介面與檔案清單：${big}`)
+      assert.equal(big.at(-1), '0111', `${big}`)
       const small = await go('小', '小')
       assert.ok(small.every(s => s[0] === '0'), `${small}`)
+      // 從網址的 #標題 打開：直接停在那一節
+      const url = pathToFileURL(join(dir, 'big.md')).href
+      await pg.goto(`${url}#${encodeURIComponent('節-3000')}`)
+      await pg.waitForFunction(() => document.querySelector('.markdown-body h1')?.checkVisibility() && !document.querySelector('.ml-loading'), null, { timeout: 30000 })
+      const top = () => pg.evaluate(() => Math.round(document.getElementById('節-3000').getBoundingClientRect().top))
+      const at = await top()
+      assert.ok(at >= 0 && at < 200, `標題在 ${at}px`)
+      await pg.waitForFunction(() => !document.querySelector('.ml-later'), null, { timeout: 30000 })
+      assert.equal(await top(), at, '補完後面的內文，畫面不移動')
+      // 還沒補完就操作：立刻補完，跳到最後一節
+      await pg.goto(url)
+      await pg.waitForFunction(() => document.querySelector('.ml-later:not(.markdown-body)'), null, { timeout: 30000, polling: 'raf' })
+      await pg.keyboard.press('End')
+      await pg.waitForFunction(() => !document.querySelector('.ml-later') && scrollY > 100000, null, { timeout: 30000 })
+      await pg.waitForTimeout(300) // 分批的那一輪結束，沒有錯誤（最後一項檢查）
     } finally {
       await pg.close()
     }

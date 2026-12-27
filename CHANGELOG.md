@@ -14,7 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The folder page shows the full path of each allowed folder, so you can tell folders with the same name apart. The path appears when you open the page from a document in the folder, or after the first saved task. Removing a folder can be undone
 
 ### Changed
-- Large documents open right away with the interface and a loading indicator, instead of leaving the previous page on screen until everything is laid out
+- Large documents open much faster: the interface, the file list or outline, and the part you read last appear first, and the rest is filled in below. Scrolling in them is smoother too
 - All pages have a new look: every button has a visible frame, scrollbars match the theme, and controls no longer change size or move when you use them
 - The tools for headings, tables, code blocks and diagrams are visible without moving the mouse over them
 - Copying, printing and exporting are together under **Output**. Text width, font size, theme and folding are under **Layout**

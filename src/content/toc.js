@@ -138,6 +138,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
     /** 標題在畫面上的位置；原始文字模式是它所在的行 */
     rectOf(heading) {
+      if (this.app.partial && heading.closest('.ml-later')) return { top: Infinity, bottom: Infinity } // 還沒排版，見 showInParts
       return (this.app.isRaw ? this.app.rawView.children[+heading.dataset.mlLine] : heading)?.getBoundingClientRect() ?? { top: Infinity, bottom: Infinity }
     }
 
