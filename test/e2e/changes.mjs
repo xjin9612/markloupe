@@ -241,6 +241,7 @@ await run(async () => {
     }, text)
 
   await check('自動更新標出改動：別處持續存檔時照常計時，同一處又改過就重新計時', async () => {
+    await cp.setViewportSize({ width: 1700, height: 1500 }) // 每一處改動都在畫面中
     await reset()
     await cp.evaluate(() => scrollTo(0, 0))
     const first = await watchMark('第一段 X')
@@ -257,6 +258,7 @@ await run(async () => {
     const [a, b] = [await first.jsonValue(), await other.jsonValue()]
     assert.ok(a.gone - a.shown >= 2900 && a.gone - a.shown < 4500, `沒再改過的：${a.gone - a.shown} ms`)
     assert.ok(b.gone - changedAt >= 2500, `最後一次改動後 ${b.gone - changedAt} ms`)
+    await cp.setViewportSize({ width: 1700, height: 950 })
   })
 
   await check('自動更新標出改動：連續刪除相鄰的段落，每次都重新標出並重新計時', async () => {

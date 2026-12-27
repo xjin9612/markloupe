@@ -40,6 +40,7 @@ const ctx = await chromium.launchPersistentContext(tempDir('ml-visual-'), {
 })
 const sw = ctx.serviceWorkers()[0] || (await ctx.waitForEvent('serviceworker'))
 const extId = sw.url().split('/')[2]
+const setShell = shell => sw.evaluate(s => Markloupe.saveSettings({ shell: s }), shell)
 const setTheme = theme => sw.evaluate(t => Markloupe.saveSettings({ theme: t }), theme)
 // 不記住閱讀位置：同一份文件在不同畫面中都從頂端開始
 await sw.evaluate(() => Markloupe.saveSettings({ rememberScroll: false }))
@@ -53,7 +54,7 @@ async function reader(url, { theme = 'light', palette = 'github', width = 1280, 
   await page.goto(url)
   await page.waitForSelector('#ml-root .markdown-body h1')
   await page.addStyleTag({ content: FREEZE })
-  await page.waitForFunction(() => !document.querySelector('.ml-mermaid-pending'), null, { timeout: 15000 })
+  await page.waitForFunction(() => !document.querySelector('.ml-mermaid-pending'), null, { timeout: 45000 }) // 第一次載入程式庫，磁碟忙碌時要十幾秒
   await page.evaluate(() => document.fonts.ready)
   await page.mouse.move(0, height - 1)
   await page.waitForTimeout(300)
@@ -94,7 +95,21 @@ const SCENES = {
     const p = await reader(doc('docs/demo.md'), { width: 420, height: 800 })
     return [p, await p.screenshot()]
   },
+  'shell-toolbar': async () => {
+    await setShell('toolbar')
+    const p = await reader(doc('docs/demo.md'))
+    return [p, await p.screenshot()]
+  },
+  'shell-tabs': async () => {
+    await setShell('tabs')
+    const p = await reader(doc('docs/demo.md'))
+    await p.click('.ml-rail-tab[data-tab=look]')
+    await p.mouse.move(0, 799)
+    await p.waitForTimeout(300)
+    return [p, await p.screenshot()]
+  },
   'sidebar-files': async () => {
+    await setShell('entry')
     const p = await reader(doc('test/fixtures/sample.md'))
     await p.click('.ml-side-tabs button:nth-of-type(2)')
     await p.waitForSelector('.ml-files-file.active')
@@ -123,15 +138,26 @@ const SCENES = {
     return [p, await p.screenshot()]
   },
   'popup-light': async () => {
-    const p = await extPage('popup', { width: 330, height: 640 })
+    const p = await extPage('popup', { width: 380, height: 600 })
     return [p, await p.screenshot()]
   },
   'popup-dark': async () => {
-    const p = await extPage('popup', { scheme: 'dark', width: 330, height: 640 })
+    const p = await extPage('popup', { scheme: 'dark', width: 380, height: 600 })
+    return [p, await p.screenshot()]
+  },
+  'popup-layout': async () => {
+    const p = await extPage('popup', { width: 380, height: 600 })
+    await p.click('[data-go=layout]')
+    await p.mouse.move(379, 599)
+    await p.waitForTimeout(200)
     return [p, await p.screenshot()]
   },
   'welcome-light': async () => {
-    const p = await extPage('welcome', { height: 1100 })
+    const p = await extPage('welcome', { width: 1280, height: 1160 })
+    return [p, await p.screenshot()]
+  },
+  'grant-dark': async () => {
+    const p = await extPage('grant', { scheme: 'dark', width: 1280, height: 500 })
     return [p, await p.screenshot()]
   },
 }
