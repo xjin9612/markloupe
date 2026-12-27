@@ -1,13 +1,18 @@
 /* 色彩與字型變數在 ../shared/tokens.css，按鈕、開關、分段選擇、介面選擇在 ../shared/ui.css */
 [hidden] { display: none !important; }
 html { height: 600px; }
+/*
+ * 按圖示開啟的彈出視窗（popup.js 加上 .in-popup）：大小由 html 決定。Chrome 從很小的視窗開始照內容撐開，
+ * body 的寬度受 100vw 限制，沒有這一條會停在一開始的寬度
+ */
+html.in-popup { width: 380px; overflow: hidden; }
 body {
   position: relative;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   width: 380px;
-  max-width: 100vw; /* 在比 380px 窄的視窗開啟時不溢出 */
+  max-width: 100vw; /* 以分頁開啟而且視窗比 380px 窄時不溢出 */
   height: 600px;
   max-height: 100vh;
   margin: 0;

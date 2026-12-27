@@ -1,5 +1,6 @@
 'use strict'
 // 設定面板：表單欄位名稱與設定鍵一一對應，變更即存
+if (chrome.extension.getViews({ type: 'popup' }).includes(window)) document.documentElement.classList.add('in-popup')
 ;(async () => {
   const { t } = Markloupe
   await Markloupe.initI18n()
