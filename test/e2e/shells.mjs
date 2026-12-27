@@ -200,6 +200,29 @@ await run(async () => {
     }
   })
 
+  await check('頁面的捲軸從上方的列底下開始，專注模式從最上面開始', async () => {
+    const pg = await openWith('entry', demo, { width: 1100, height: 800 })
+    // 頁面捲軸的樣式來自 body：body 有捲軸樣式時，Chrome 不看 html 的
+    const start = () => pg.evaluate(() => parseFloat(getComputedStyle(document.body, '::-webkit-scrollbar-track').marginTop))
+    const bar = () => pg.evaluate(() => [...document.querySelectorAll('.ml-strip, .ml-toolbar')].find(e => e.checkVisibility())?.offsetHeight ?? 0)
+    try {
+      for (const shell of SHELLS) {
+        await use(shell)
+        await pg.waitForFunction(s => document.documentElement.dataset.mlShell === s, shell)
+        const height = await bar()
+        assert.equal(height > 0, shell !== 'tabs', shell)
+        assert.equal(await start(), height, shell)
+      }
+      await use('toolbar')
+      await pageUntil(pg, () => document.documentElement.dataset.mlShell === 'toolbar', 5000)
+      await pg.keyboard.press('f')
+      await pageUntil(pg, () => document.documentElement.classList.contains('ml-focus'), 5000)
+      assert.equal(await start(), 0)
+    } finally {
+      await pg.close()
+    }
+  })
+
   await check('換介面：正在讀的那一行留在原處，不被上方的列蓋住；來回換很多次也不會越差越多；摺疊與篩選保留', async () => {
     const pg = await openWith('tabs', longUrl)
     /** 內容上緣那一行：原文行號與距離 */

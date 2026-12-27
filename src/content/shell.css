@@ -13,6 +13,8 @@ html.markloupe {
   scrollbar-gutter: stable;
 }
 html.markloupe.ml-noscroll { scrollbar-gutter: auto; } /* 全螢幕的表格與圖表填滿整個視窗 */
+/* 頁面的捲軸從上方的列底下開始；寫在 body：body 有捲軸樣式時，Chrome 不看 html 的 */
+@media (forced-colors: none) { html.markloupe > body::-webkit-scrollbar-track { margin-top: var(--ml-t); } }
 html.markloupe[data-ml-panel=side] { --ml-l: var(--ml-toc-width); }
 html.markloupe .ml-main { margin: 0 var(--ml-r) 0 var(--ml-l); }
 /*
@@ -570,6 +572,8 @@ html.markloupe[data-ml-shell=entry][data-ml-panel=side] .ml-foot-act { display: 
 
 /* ==================== 介面：工具列 ==================== */
 html.markloupe[data-ml-shell=toolbar] { --ml-t: 56px; }
+/* 工具列的底線畫到捲軸上方，接到視窗右緣 */
+@media (forced-colors: none) { html.markloupe[data-ml-shell=toolbar] > body::-webkit-scrollbar { background: linear-gradient(var(--line), var(--line)) 0 calc(var(--ml-t) - 1px) / 100% 1px no-repeat; } }
 html.markloupe .ml-toolbar {
   position: sticky;
   top: 0;
