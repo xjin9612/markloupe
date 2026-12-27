@@ -1205,5 +1205,8 @@
   },
   "codeBlock": {
     "message": "Code"
+  },
+  "loading": {
+    "message": "Loading…"
   }
 }

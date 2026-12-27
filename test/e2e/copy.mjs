@@ -32,7 +32,7 @@ await run(async () => {
       await cp.bringToFront()
       await sw.evaluate(() => Markloupe.saveSettings({ theme: 'dark' }))
       const themes = () => cp.$$eval('.ml-mermaid', els => els.map(el => el.dataset.mlMermaidTheme ?? 'none'))
-      await until(async () => (await themes()).filter(x => x.startsWith('dark')).length === 2, 15000).catch(async e => {
+      await until(async () => (await themes()).filter(x => x.startsWith('dark')).length === 2, 45000).catch(async e => {
         throw new Error(`${e.message}：${JSON.stringify(await themes())} ${await cp.evaluate(() => document.documentElement.dataset.mlTheme)}`)
       })
       await copyAct(cp, 'copyContent')

@@ -320,6 +320,13 @@ html.markloupe .ml-menu-item[aria-disabled=true] { color: var(--muted); cursor: 
 html.markloupe .ml-menu-check { display: grid; flex: none; place-items: center; width: 16px; color: var(--accent); }
 html.markloupe .ml-menu-item.checked { font-weight: 600; }
 
+/* ---------- 大檔排版前的「載入中」 ---------- */
+/* 轉圈只動 transform：排版佔住主執行緒時，合成器仍會讓它繼續轉 */
+html.markloupe .ml-loading { position: fixed; inset: var(--ml-t) var(--ml-r) var(--ml-b) var(--ml-l); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: var(--muted); font: 14px/1.5 var(--ml-font); pointer-events: none; }
+html.markloupe .ml-loading > i { box-sizing: border-box; width: 30px; height: 30px; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: ml-spin .8s linear infinite; will-change: transform; }
+@keyframes ml-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { html.markloupe .ml-loading > i { animation: none; } }
+
 /* ---------- 提示與通知 ---------- */
 /* 上方是通知（util.js 的 notice），底部是短暫提示（toast）。容器蓋在文件上，只有訊息本身接收滑鼠操作 */
 html.markloupe .ml-messages {

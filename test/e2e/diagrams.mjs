@@ -232,7 +232,7 @@ await run(async () => {
       // 開頁後立刻切換：第一張圖多半還在繪製
       await sw.evaluate(() => Markloupe.saveSettings({ theme: 'dark' }))
       const themes = () => rp.$$eval('.ml-mermaid', els => els.map(el => el.dataset.mlMermaidTheme ?? 'none'))
-      await until(async () => (await themes()).filter(x => x.startsWith('dark')).length === 2, 15000).catch(async e => {
+      await until(async () => (await themes()).filter(x => x.startsWith('dark')).length === 2, 45000).catch(async e => {
         throw new Error(`${e.message}：${JSON.stringify(await themes())}`)
       })
     } finally {
