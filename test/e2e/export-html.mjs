@@ -57,14 +57,14 @@ await run(async () => {
     )
     const ip = await openDoc(pathToFileURL(md).href)
     try {
-      const { html, file } = await exportFrom(ip, '單一檔（內嵌圖片）')
+      const { html, file } = await exportFrom(ip, 'HTML（含圖片）')
       // 測試環境已授予網站權限：不允許跨站讀取的網路圖片也能由背景程式讀到
       for (const alt of ['本機', '本機重複', '允許跨站', '不允許跨站']) assert.ok(imgSrc(html, alt)?.startsWith('data:image/png;base64,'), `${alt} 應內嵌`)
       // 單一檔不帶出本機路徑：沒有內嵌的本機圖片維持原文的相對路徑
       assert.equal(imgSrc(html, '不存在'), 'img/missing.png')
       assert.equal(imgSrc(html, '不是圖片'), 'img/fake.png')
       assert.ok(html.includes('<html class='), '沒有 front matter 的 lang 時不輸出 lang')
-      assert.equal(await ip.locator('.ml-toast.show').textContent(), '已匯出 images.html；2 張圖片無法內嵌，保留原網址')
+      assert.equal(await ip.locator('.ml-toast.show').textContent(), '已匯出 images.html。有 2 張圖片無法放進檔案，仍使用原網址')
       const xp = await ctx.newPage()
       await xp.goto(pathToFileURL(file).href)
       // 檢查前先等圖片解碼完：只等 load 事件時，偶爾還讀到寬度 0
@@ -175,7 +175,7 @@ await run(async () => {
     const lp = await openDoc(pathToFileURL(md).href)
     try {
       assert.equal(await lp.$eval('.markdown-body', el => el.lang), 'zh-TW', '閱讀頁套用 front matter 的 lang')
-      const { html } = await exportFrom(lp, '單一檔（內嵌圖片）')
+      const { html } = await exportFrom(lp, 'HTML（含圖片）')
       assert.ok(html.includes('<html lang="zh-TW" class='), '匯出檔的 lang')
       // Markdown 語法的連結由 markdown-it 編碼；原文 HTML 的網址照原文
       assert.equal(linkHref(html, '總覽'), encodeURI('seo-aeo-總覽.html#第一節'))
@@ -216,7 +216,7 @@ await run(async () => {
   await check('匯出 HTML：網路上的文件不能把本機圖片內嵌進匯出檔', async () => {
     const wp = await openDoc(`http://127.0.0.1:${port}/docs/local-image.md`)
     try {
-      const { html } = await exportFrom(wp, '單一檔（內嵌圖片）')
+      const { html } = await exportFrom(wp, 'HTML（含圖片）')
       assert.ok(imgSrc(html, '網路')?.startsWith('data:image/png;base64,'), '網路圖片應內嵌')
       // 渲染時已移除網路文件中的 file:// 圖片；背景程式的拒絕由下面直接驗證
       assert.ok(!imgSrc(html, '本機')?.startsWith('data:'), '本機圖片不應內嵌')

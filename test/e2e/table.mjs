@@ -57,7 +57,7 @@ await run(async () => {
       })
       assert.ok(edge.wider, '測試的前提：工具列比表格寬')
       assert.equal(edge.bar, edge.inner)
-      await pick('複製為 TSV')
+      await pick('複製到試算表（TSV）')
       await clipIs('項目\t金額\n粗體 連結\t1,200\n=1+1\t-5\n-2+3+cmd\t"引號"\n@SUM(A1)\ta,b\n其他\t0')
       // Markdown 取原文的列：保留格式，去掉引用的 >
       await pick('複製為 Markdown')

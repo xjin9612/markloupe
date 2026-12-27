@@ -7,25 +7,25 @@
     "message": "Markloupe – Markdown 阅读器"
   },
   "extDescription": {
-    "message": "让 Markdown 成为工作文档：表格可排序、筛选、调整列宽，勾选任务直接保存回文件，另有目录、Mermaid 与数学公式。"
+    "message": "在 Chrome 直接阅读 Markdown。表格可以排序和筛选，任务勾选后直接保存，也支持 Mermaid 图表和数学公式。"
   },
   "cmdToggleToc": {
-    "message": "显示／收起侧边栏（当前标签页）"
+    "message": "显示或隐藏侧边栏（这个标签页）"
   },
   "cmdCycleTheme": {
-    "message": "切换主题（自动 → 浅色 → 深色，所有标签页）"
+    "message": "切换主题（所有标签页）"
   },
   "cmdCycleWidth": {
-    "message": "切换文本宽度（当前标签页）"
+    "message": "切换文本宽度（这个标签页）"
   },
   "cmdToggleRaw": {
-    "message": "切换原始文本／渲染结果（当前标签页）"
+    "message": "切换原始文本（这个标签页）"
   },
   "headingAnchor": {
-    "message": "链接到此标题"
+    "message": "复制标题链接"
   },
   "foldSection": {
-    "message": "折叠／展开此段"
+    "message": "折叠或展开这一节"
   },
   "copy": {
     "message": "复制"
@@ -37,10 +37,10 @@
     "message": "失败"
   },
   "wrap": {
-    "message": "换行"
+    "message": "自动换行"
   },
   "codeWrapTitle": {
-    "message": "切换此区块自动换行"
+    "message": "这一块的长行自动换行"
   },
   "themeAuto": {
     "message": "自动"
@@ -52,13 +52,13 @@
     "message": "深色"
   },
   "toolTocTitle": {
-    "message": "显示／收起侧边栏（t）"
+    "message": "显示或隐藏侧边栏（t）"
   },
   "toolWidth": {
     "message": "宽度：$1"
   },
   "toolWidthTitle": {
-    "message": "文本宽度（w 键依序切换）"
+    "message": "文本宽度（按 w 切换）"
   },
   "widthFull": {
     "message": "全宽"
@@ -67,7 +67,7 @@
     "message": "主题：$1"
   },
   "toolThemeTitle": {
-    "message": "主题，所有标签页同步（d 键依序切换：自动 → 浅色 → 深色）"
+    "message": "主题，应用到所有标签页（按 d 切换）"
   },
   "toolRaw": {
     "message": "原始文本"
@@ -103,7 +103,7 @@
     "message": "复制"
   },
   "toolCopyMdTitle": {
-    "message": "复制整份文档的内容，或文件位置"
+    "message": "复制全文或文件位置"
   },
   "headingCopy": {
     "message": "复制这一节"
@@ -112,25 +112,25 @@
     "message": "复制"
   },
   "copyContent": {
-    "message": "复制内容（Markdown）"
+    "message": "复制全文（Markdown）"
   },
   "copyLocation": {
-    "message": "复制位置（路径与行号）"
+    "message": "复制文件位置（路径和行号）"
   },
   "locationCopied": {
     "message": "已复制 $1"
   },
   "locationUnknown": {
-    "message": "选中的内容无法对应到原文的行号"
+    "message": "找不到选中内容的行号"
   },
   "selectBar": {
     "message": "复制选中的内容"
   },
   "selectCopySource": {
-    "message": "复制原文"
+    "message": "复制 Markdown"
   },
   "selectCopyLocation": {
-    "message": "复制位置"
+    "message": "复制文件位置"
   },
   "mathCopyTitle": {
     "message": "点击复制 LaTeX"
@@ -148,13 +148,13 @@
     "message": "导出"
   },
   "toolExportTitle": {
-    "message": "把当前页面下载为 HTML 文件（不含代码）或 Word 文档"
+    "message": "下载为 HTML 或 Word 文件"
   },
   "toolPrint": {
     "message": "打印／PDF"
   },
   "toolPrintTitle": {
-    "message": "打印，或在打印对话框选“另存为 PDF”。折叠的段落会展开，并改用浅色以便印在纸上"
+    "message": "打印或另存为 PDF。折叠的章节会展开，并改用浅色"
   },
   "printMenu": {
     "message": "打印"
@@ -163,25 +163,25 @@
     "message": "打印全部"
   },
   "printWithToc": {
-    "message": "打印全部，开头加上目录"
+    "message": "打印全部（含目录）"
   },
   "printSection": {
     "message": "只打印这一节：$1"
   },
   "printSectionNone": {
-    "message": "只打印当前这一节"
+    "message": "只打印这一节"
   },
   "printSectionNoneTitle": {
-    "message": "先滚动到要打印的章节"
+    "message": "请先滚动到要打印的章节"
   },
   "printPreparing": {
-    "message": "正在准备打印，完成前暂停自动更新与任务勾选"
+    "message": "正在准备打印。完成前不会自动更新，也不能勾选任务"
   },
   "printTocTitle": {
     "message": "目录"
   },
   "printTocEmpty": {
-    "message": "这份文档没有可列入目录的标题"
+    "message": "这份文档没有标题，无法生成目录"
   },
   "exportDone": {
     "message": "已导出 $1"
@@ -193,22 +193,22 @@
     "message": "导出"
   },
   "exportEmbed": {
-    "message": "HTML 单一文件（内嵌图片）"
+    "message": "HTML（含图片）"
   },
   "exportDocx": {
-    "message": "Word 文档（.docx）"
+    "message": "Word（.docx）"
   },
   "secDocx": {
     "message": "导出 Word"
   },
   "secDocxNote": {
-    "message": "导出 .docx 的字体、字号与纸张"
+    "message": "字体、字体大小和纸张"
   },
   "docxCjkFont": {
     "message": "中文字体"
   },
   "docxLatinFont": {
-    "message": "西文字体"
+    "message": "英文字体"
   },
   "docxCodeFont": {
     "message": "代码字体"
@@ -232,10 +232,10 @@
     "message": "宋体"
   },
   "docxFontName": {
-    "message": "字体名称（与 Word 中显示的相同）"
+    "message": "字体名称（和 Word 里的一样）"
   },
   "docxFontSize": {
-    "message": "正文字号（pt）"
+    "message": "正文大小（pt）"
   },
   "docxPaper": {
     "message": "纸张"
@@ -250,22 +250,22 @@
     "message": "衬线（宋体）"
   },
   "bodyFontName": {
-    "message": "字体名称，可用逗号列出多个"
+    "message": "字体名称，多个用逗号分开"
   },
   "exportLinked": {
-    "message": "HTML（图片保留链接）"
+    "message": "HTML（图片链接）"
   },
   "exportMissed": {
-    "message": "已导出 $1；$2 张图片无法内嵌，保留原网址"
+    "message": "已导出 $1。有 $2 张图片无法放进文件，仍使用原网址"
   },
   "exportDocxMissed": {
-    "message": "已导出 $1；$2 张图片无法嵌入，改以替代文字表示"
+    "message": "已导出 $1。有 $2 张图片无法放进文件，改为显示替代文字"
   },
   "exportNeedsWebAccess": {
-    "message": "。其中的网络图片，若网址能在浏览器打开，可在 Markloupe 图标的设置中开启“$1”后再试一次"
+    "message": "。如果是网络图片，请点击 Markloupe 图标，开启“$1”后再导出一次"
   },
   "taskTitle": {
-    "message": "点击勾选／取消，并存回原文件"
+    "message": "点击勾选或取消，会直接保存"
   },
   "taskChecked": {
     "message": "已勾选并保存"
@@ -283,79 +283,79 @@
     "message": "关闭"
   },
   "taskNoRoot": {
-    "message": "此文件所在的文件夹尚未授权写回"
+    "message": "还不能保存：这个文件夹尚未授权"
   },
   "authorizeFolder": {
     "message": "授权文件夹"
   },
   "taskPermission": {
-    "message": "需要重新确认“$1”的访问权限"
+    "message": "请重新确认“$1”的权限，才能保存"
   },
   "goConfirm": {
-    "message": "前往确认"
+    "message": "确认权限"
   },
   "taskUnread": {
-    "message": "已保存，但暂时读不到文件，无法确认页面是不是最新的内容"
+    "message": "已保存，但读不到文件，页面可能不是最新内容"
   },
   "taskBadName": {
-    "message": "浏览器不允许扩展程序访问这个文件名或文件夹名称，无法写回。请改用不含 ?、*、: 等符号的名称"
+    "message": "无法保存：文件名或文件夹名称有 ?、*、: 等符号，请改名后再试"
   },
   "taskConflict": {
-    "message": "文件已在其他地方修改，已重新加载，请再点一次"
+    "message": "文件在别处改过，已重新加载，这次没有保存。请再勾选一次"
   },
   "taskConflictKept": {
-    "message": "文件已在其他地方修改，这次勾选未能保留。页面仍是修改前的内容"
+    "message": "文件在别处改过，这次没有保存。页面仍是旧内容"
   },
   "reloadPage": {
     "message": "重新加载"
   },
   "taskUndoStale": {
-    "message": "这一行已被修改，无法撤销"
+    "message": "无法撤销：这一行已经改过"
   },
   "taskReadonlyRemote": {
-    "message": "只有本机文件的任务可以勾选写回"
+    "message": "网页上的文件不能勾选保存，只有本机文件可以"
   },
   "taskReadonlyNetwork": {
-    "message": "WSL 与网络路径上的文件无法勾选写回"
+    "message": "网络路径和 WSL 上的文件，不能勾选保存"
   },
   "taskReadonlyOff": {
-    "message": "勾选写回已关闭，可在 Markloupe 图标的设置中开启"
+    "message": "勾选保存已关闭。请点击 Markloupe 图标开启"
   },
   "taskNotUtf8": {
-    "message": "此文件不是 UTF-8 编码，无法写回"
+    "message": "无法保存：文件不是 UTF-8 编码"
   },
   "taskUnreadable": {
-    "message": "暂时读不到这个文件，无法写回，请稍后再试"
+    "message": "无法保存：当前读不到文件，请稍后再试"
   },
   "taskReread": {
-    "message": "已重新读取文件，请确认后再点一次"
+    "message": "已重新读取文件。请确认内容后再勾选一次"
   },
   "taskError": {
-    "message": "写回失败：$1"
+    "message": "无法保存：$1"
   },
   "unknownError": {
     "message": "未知错误"
   },
   "refreshEmpty": {
-    "message": "这个文件当前是空的，页面保留之前的内容"
+    "message": "文件当前是空的，页面保留旧内容"
   },
   "refreshNotUtf8": {
-    "message": "这个文件当前不是 UTF-8 编码，页面保留之前的内容"
+    "message": "文件不是 UTF-8 编码，页面保留旧内容"
   },
   "refreshFailedFile": {
-    "message": "目前读不到这个文件，页面可能不是最新的内容。文件可能已移动或删除"
+    "message": "读不到这个文件，可能已移动或删除。页面保留旧内容"
   },
   "refreshFailedWeb": {
-    "message": "目前连不上这个网站，页面可能不是最新的内容"
+    "message": "连不上这个网站。页面保留旧内容"
   },
   "orphanBefore": {
-    "message": "扩展程序已更新，"
+    "message": "Markloupe 已更新，请"
   },
   "orphanReload": {
     "message": "刷新"
   },
   "orphanAfter": {
-    "message": "后应用"
+    "message": "这一页"
   },
   "mermaidChart": {
     "message": "图表"
@@ -364,22 +364,22 @@
     "message": "源代码"
   },
   "mermaidLoadError": {
-    "message": "图表库加载失败"
+    "message": "无法加载图表功能"
   },
   "mermaidError": {
     "message": "Mermaid 语法错误"
   },
   "mermaidPending": {
-    "message": "Mermaid 图表绘制中…"
+    "message": "正在画图表…"
   },
   "mermaidToggleTitle": {
-    "message": "切换图表／源代码"
+    "message": "切换图表和源代码"
   },
   "tableFilter": {
     "message": "筛选"
   },
   "tableCopyTsv": {
-    "message": "复制为 TSV（可直接粘贴到电子表格）"
+    "message": "复制到电子表格（TSV）"
   },
   "tableCopyMd": {
     "message": "复制为 Markdown"
@@ -388,7 +388,7 @@
     "message": "下载 CSV"
   },
   "tableCopyTitle": {
-    "message": "复制或下载表格，应用当前的排序与筛选"
+    "message": "复制表格，会应用当前的排序和筛选"
   },
   "tableRows": {
     "message": "$1 行"
@@ -397,19 +397,19 @@
     "message": "全屏"
   },
   "tableFullscreenTitle": {
-    "message": "全屏查看（Esc 离开）"
+    "message": "全屏（按 Esc 退出）"
   },
   "mermaidFullscreenTitle": {
-    "message": "全屏查看：滚轮缩放、拖动移动、双击重置（Esc 离开）"
+    "message": "全屏。滚轮缩放、拖动移动、双击重置，按 Esc 退出"
   },
   "mermaidDialog": {
     "message": "Mermaid 图表"
   },
   "mermaidImage": {
-    "message": "图片"
+    "message": "保存为图片"
   },
   "mermaidImageTitle": {
-    "message": "把图表复制或下载为图片（浅色）"
+    "message": "复制或下载图片，固定用浅色"
   },
   "imageCopyPng": {
     "message": "复制为 PNG"
@@ -427,7 +427,7 @@
     "message": "无法生成图片"
   },
   "imageCopyUnavailable": {
-    "message": "复制图片需要 https 网页或本地文件，请改用下载 PNG"
+    "message": "这个网页不能复制图片，请改用“下载 PNG”"
   },
   "zoomIn": {
     "message": "放大"
@@ -439,22 +439,22 @@
     "message": "重置"
   },
   "tableExitFullscreen": {
-    "message": "离开全屏"
+    "message": "退出全屏"
   },
   "tableReset": {
     "message": "重置"
   },
   "tableResetTitle": {
-    "message": "重置列宽、排序与筛选"
+    "message": "清除列宽、排序和筛选"
   },
   "tableWrapTitle": {
-    "message": "切换单元格换行"
+    "message": "单元格的长文字自动换行"
   },
   "tableSortTitle": {
-    "message": "点击排序（升序 → 降序 → 原顺序）"
+    "message": "点击排序：从小到大、从大到小、原来的顺序"
   },
   "tableResizeTitle": {
-    "message": "拖动调整列宽，双击自动适应"
+    "message": "拖动调整列宽，双击自动调整"
   },
   "tabToc": {
     "message": "目录"
@@ -475,25 +475,25 @@
     "message": "以此文件夹为起点"
   },
   "filesUp": {
-    "message": "上一层：$1"
+    "message": "到上一层“$1”"
   },
   "filesSummary": {
     "message": "$1 · $2 个"
   },
   "filesFound": {
-    "message": "已展开的文件夹中找到 $1 个"
+    "message": "在展开的文件夹找到 $1 份"
   },
   "filesLoading": {
     "message": "读取中…"
   },
   "filesError": {
-    "message": "无法读取此文件夹"
+    "message": "读不到这个文件夹"
   },
   "filesNetwork": {
-    "message": "WSL 与网络路径上的文件不支持文件列表、自动更新与勾选写回：Chrome 不允许扩展程序读取这类路径。"
+    "message": "网络路径和 WSL 上的文件不能用文件列表、自动更新和勾选保存，因为 Chrome 不允许读取。"
   },
   "filesEmpty": {
-    "message": "（没有 Markdown）"
+    "message": "这里没有 Markdown 文件"
   },
   "secReading": {
     "message": "阅读"
@@ -502,16 +502,16 @@
     "message": "文件列表"
   },
   "secFilesNote": {
-    "message": "侧边栏“文件”标签"
+    "message": "侧边栏的“文件”"
   },
   "fileIgnore": {
-    "message": "跳过的名称"
+    "message": "不显示的文件和文件夹"
   },
   "fileIgnoreTitle": {
-    "message": "以逗号分隔；* 代表任意字符，.* 代表以 . 开头的名称"
+    "message": "用逗号分开。* 代表任意文字，.* 代表以 . 开头的名称"
   },
   "tocSearch": {
-    "message": "搜索标题"
+    "message": "搜索章节"
   },
   "tocResizeTitle": {
     "message": "拖动调整宽度"
@@ -520,7 +520,7 @@
     "message": "侧边栏"
   },
   "tocTasks": {
-    "message": "已完成 $1／$2 项任务"
+    "message": "完成 $1／$2 项任务"
   },
   "tocStats": {
     "message": "约 $1 字 · $2 分钟"
@@ -544,7 +544,7 @@
     "message": "没有符合的文档"
   },
   "recentPinFull": {
-    "message": "固定已满 $1 份，请先取消一个"
+    "message": "最多固定 $1 份，请先取消一份"
   },
   "docxTemplate": {
     "message": "Word 模板"
@@ -559,25 +559,25 @@
     "message": "不使用模板"
   },
   "docxTemplateHint": {
-    "message": "套用模板中的样式（正文、标题、代码等的字体、大小、颜色与间距）。模板没有的样式按上方设置。模板只存在这台电脑，不同步。"
+    "message": "套用模板的样式，没有的部分用上面的设置。模板只存在这台电脑。"
   },
   "docxTemplateSaved": {
     "message": "已套用模板 $1"
   },
   "docxTemplateInvalid": {
-    "message": "无法读取：请选择 Word 文档（.docx）或模板（.dotx）"
+    "message": "读不到模板，请选 .docx 或 .dotx 文件"
   },
   "docxTemplateTooLarge": {
-    "message": "模板太大，无法读取"
+    "message": "文件太大，请换一个模板"
   },
   "docxTemplateNoStyles": {
-    "message": "这个文件没有 Word 样式"
+    "message": "这个文件没有 Word 样式，请换一个模板"
   },
   "secRecent": {
     "message": "固定与最近打开的文档"
   },
   "recentEmpty": {
-    "message": "打开 Markdown 文档后会列在这里"
+    "message": "打开过的 Markdown 文档会列在这里"
   },
   "recentMore": {
     "message": "还有 $1 份"
@@ -601,10 +601,10 @@
     "message": "启用"
   },
   "popupEnableTitle": {
-    "message": "禁用后页面恢复为纯文本"
+    "message": "关闭后，.md 会显示成纯文本"
   },
   "popupFileWarning": {
-    "message": "尚未允许访问本机文件。请到扩展程序“详情”打开<b>“允许访问文件网址”</b>。"
+    "message": "还不能阅读本机文件。请到设置页开启<b>“允许访问文件网址”</b>。"
   },
   "openSettings": {
     "message": "打开设置页"
@@ -613,7 +613,7 @@
     "message": "外观"
   },
   "secAppearanceNote": {
-    "message": "实时应用到所有标签页"
+    "message": "立刻应用到所有标签页"
   },
   "theme": {
     "message": "主题"
@@ -637,7 +637,7 @@
     "message": "布局默认值"
   },
   "secLayoutNote": {
-    "message": "新开或刷新标签页后应用"
+    "message": "刷新标签页后应用"
   },
   "textWidth": {
     "message": "文本宽度"
@@ -646,34 +646,34 @@
     "message": "自定义…"
   },
   "customWidth": {
-    "message": "自定义宽度 (px)"
+    "message": "自定义宽度（px）"
   },
   "tableWidth": {
-    "message": "表格／代码宽度"
+    "message": "表格和代码宽度"
   },
   "tableWidthFull": {
-    "message": "可超出文本列"
+    "message": "可以比文字宽"
   },
   "tableWidthText": {
-    "message": "跟随文本宽度"
+    "message": "和文字一样宽"
   },
   "tocDepth": {
-    "message": "目录层级"
+    "message": "目录显示到第几层"
   },
   "all": {
     "message": "全部"
   },
   "optTocHidden": {
-    "message": "默认隐藏侧边栏"
+    "message": "打开文档时隐藏侧边栏"
   },
   "optTableWrap": {
-    "message": "表格单元格换行"
+    "message": "表格文字自动换行"
   },
   "optCodeWrap": {
     "message": "代码自动换行"
   },
   "optCodeLineNumbers": {
-    "message": "代码块显示行号"
+    "message": "代码显示行号"
   },
   "optRememberScroll": {
     "message": "记住阅读位置"
@@ -685,19 +685,19 @@
     "message": "已清除阅读位置"
   },
   "optLinkNewTab": {
-    "message": "外部链接在新标签页打开"
+    "message": "网页链接在新标签页打开"
   },
   "optLinkCheck": {
-    "message": "标出指向不存在本地文件的链接"
+    "message": "标出打不开的本机链接"
   },
   "optSingleKeys": {
-    "message": "单键快捷键（t、r、/ 等）"
+    "message": "使用单键快捷键（t、r、/ 等）"
   },
   "linkBroken": {
     "message": "找不到这个文件"
   },
   "optMermaid": {
-    "message": "绘制 Mermaid 图表"
+    "message": "显示 Mermaid 图表"
   },
   "optMath": {
     "message": "显示数学公式（$$…$$）"
@@ -706,10 +706,10 @@
     "message": "编辑器"
   },
   "secEditorNote": {
-    "message": "工具栏的“编辑”打开原文件"
+    "message": "“用编辑器打开”使用的程序"
   },
   "editor": {
-    "message": "用编辑器打开"
+    "message": "使用的编辑器"
   },
   "editorNone": {
     "message": "不使用"
@@ -718,52 +718,52 @@
     "message": "自定义网址…"
   },
   "editorUrl": {
-    "message": "网址模板（{path} 路径、{line} 行号）"
+    "message": "网址（{path} 是路径、{line} 是行号）"
   },
   "editorHint": {
-    "message": "浏览器只能打开有注册网址协议的编辑器；记事本、Notepad++ 没有，因此无法支持。"
+    "message": "只支持能用网址打开的编辑器。记事本和 Notepad++ 不行。"
   },
   "editorInvalid": {
-    "message": "编辑器网址需以编辑器自己的协议开头（例如 vscode://），并包含 {path}"
+    "message": "网址要以编辑器的代号开头（例如 vscode://），并包含 {path}"
   },
   "toolEdit": {
     "message": "编辑"
   },
   "toolEditTitle": {
-    "message": "用编辑器打开此文件，并跳到当前阅读的章节"
+    "message": "用编辑器打开，并跳到当前的章节"
   },
   "secTaskWrite": {
-    "message": "勾选写回"
+    "message": "勾选保存"
   },
   "secTaskWriteNote": {
-    "message": "本机文件的任务清单直接勾选并保存"
+    "message": "勾选任务后直接改原来的文件"
   },
   "optTaskWrite": {
-    "message": "启用勾选写回"
+    "message": "勾选任务后直接保存"
   },
   "manageFolders": {
-    "message": "管理授权文件夹"
+    "message": "管理文件夹"
   },
   "secRefresh": {
     "message": "自动更新"
   },
   "mode": {
-    "message": "模式"
+    "message": "自动更新的文件"
   },
   "refreshOff": {
     "message": "关闭"
   },
   "refreshLocal": {
-    "message": "仅本机文件"
+    "message": "只有本机文件"
   },
   "refreshAll": {
     "message": "全部"
   },
   "refreshInterval": {
-    "message": "检查间隔 (ms)"
+    "message": "多久检查一次（毫秒）"
   },
   "optRefreshHighlight": {
-    "message": "自动更新后标出改动"
+    "message": "更新后标出改动"
   },
   "changesCount": {
     "message": "$1 处改动"
@@ -790,43 +790,43 @@
     "message": "刷新标签页"
   },
   "grantPageTitle": {
-    "message": "Markloupe：文件写回授权"
+    "message": "Markloupe：文件夹授权"
   },
   "grantH1": {
-    "message": "文件写回授权"
+    "message": "文件夹授权"
   },
   "grantIntro": {
-    "message": "在阅读页直接勾选任务清单时，Markloupe 需要这些文件夹的读写权限，才能把勾选结果存回原文件。授权只保存在扩展程序内部，一般网页（包括本机 HTML 文件）无法取得。"
+    "message": "加入文件夹后，勾选任务就会直接存到原来的文件。"
   },
   "grantBackNote": {
-    "message": "完成授权后，回到刚才的页面再勾选一次。"
+    "message": "加入文件夹后，回到文档再勾选一次。"
   },
   "grantBack": {
-    "message": "返回原标签页"
+    "message": "回到文档"
   },
   "grantFolders": {
     "message": "已授权的文件夹"
   },
   "grantAdd": {
-    "message": "＋ 添加文件夹"
+    "message": "添加文件夹"
   },
   "grantEmpty": {
-    "message": "尚未授权任何文件夹。"
+    "message": "还没有文件夹。请点击“添加文件夹”。"
   },
   "grantTips": {
     "message": "说明"
   },
   "grantTip1": {
-    "message": "建议授权较上层的文件夹（例如 <code>D:\\Projects</code>），底下所有 .md 都能写回。"
+    "message": "授权上层文件夹（如 <code>D:\\Projects</code>），里面的 .md 都能勾选保存。"
   },
   "grantTip2": {
-    "message": "Chrome 重新启动后可能需要再确认一次权限；在权限询问中选择<b>“每次访问时允许”</b>即可免除。"
+    "message": "重开 Chrome 后若再次询问，请选<b>“每次访问时允许”</b>。"
   },
   "grantTip3": {
-    "message": "只会修改被点击的那一行勾选框，写入前会比对文件内容，文件已被其他地方修改时不会写入。"
+    "message": "只改你勾选的那一行。文件若在别处改过，这次就不保存。"
   },
   "grantStateGranted": {
-    "message": "可写回"
+    "message": "可保存"
   },
   "grantStatePrompt": {
     "message": "需要确认"
@@ -838,64 +838,64 @@
     "message": "确认权限"
   },
   "grantAllowed": {
-    "message": "已允许：$1"
+    "message": "“$1”可以保存了"
   },
   "grantNotAllowed": {
-    "message": "未允许：$1"
+    "message": "“$1”没有授权，无法保存"
   },
   "grantRemove": {
     "message": "移除"
   },
   "grantRemoved": {
-    "message": "已移除：$1"
+    "message": "已移除“$1”，文件没有变动"
   },
   "grantError": {
     "message": "发生错误：$1"
   },
   "grantAdded": {
-    "message": "已授权：$1"
+    "message": "已加入“$1”"
   },
   "welcomeTitle": {
     "message": "欢迎使用 Markloupe"
   },
   "welcomeLead": {
-    "message": "在浏览器里直接阅读 Markdown：目录、折叠、可排序的表格、Mermaid 图表，还能直接勾选任务存回文件。"
+    "message": "在 Chrome 直接阅读 Markdown，勾选任务也能保存。"
   },
   "step1Title": {
-    "message": "允许访问本机文件"
+    "message": "允许阅读本机文件"
   },
   "step1Text": {
-    "message": "要阅读电脑里的 <code>.md</code>，Chrome 需要你手动打开一个开关（扩展程序无法自行打开）。"
+    "message": "这项权限要由你自己开启。"
   },
   "step1Li1": {
-    "message": "按下方按钮打开 Markloupe 的设置页"
+    "message": "点击“打开设置页”。"
   },
   "step1Li2": {
-    "message": "找到 <b>“允许访问文件网址”</b> 并打开"
+    "message": "开启<b>“允许访问文件网址”</b>。"
   },
   "step1Li3": {
-    "message": "回到这一页，状态会自动更新"
+    "message": "回到这一页，状态会自动更新。"
   },
   "checking": {
     "message": "检查中…"
   },
   "welcomeFileOk": {
-    "message": "✔ 已打开，可以阅读本机文件"
+    "message": "已开启，可以阅读本机文件"
   },
   "welcomeFileOff": {
-    "message": "尚未打开"
+    "message": "还没开启"
   },
   "openExtSettings": {
-    "message": "打开扩展程序设置"
+    "message": "打开设置页"
   },
   "step2Title": {
-    "message": "打开一份 Markdown"
+    "message": "打开 Markdown 文件"
   },
   "step2Text": {
-    "message": "把任一 <code>.md</code> 文件拖进 Chrome 窗口，或在地址栏输入它的路径（例如 <code>D:\\Projects\\README.md</code>）。要阅读网络上的 <code>.md</code>，请开启下方选项。"
+    "message": "把 .md 文件拖进 Chrome，或在地址栏输入路径，例如 <code>D:\\Projects\\README.md</code>。"
   },
   "step2Tip": {
-    "message": "建议把 Markloupe 固定在工具栏：按右上角拼图图标 → Markloupe 旁的图钉。点图标可以调整主题、字体与默认布局。"
+    "message": "点击 Chrome 右上角的拼图图标，把 Markloupe 固定到工具栏。之后点击图标就能改主题和布局。"
   },
   "step3Title": {
     "message": "常用操作"
@@ -907,25 +907,25 @@
     "message": "功能"
   },
   "keyToc": {
-    "message": "显示／收起侧边栏"
+    "message": "显示或隐藏侧边栏"
   },
   "keyRaw": {
-    "message": "原始文本／返回阅读"
+    "message": "切换原始文本"
   },
   "keyWidth": {
     "message": "切换文本宽度"
   },
   "keyTheme": {
-    "message": "切换主题：自动 → 浅色 → 深色"
+    "message": "切换主题"
   },
   "focusMode": {
     "message": "专注模式（f）"
   },
   "focusOn": {
-    "message": "专注模式：已隐藏工具栏与侧边栏，按 f 或右上角的按钮退出"
+    "message": "已进入专注模式。按 f 或右上角的按钮退出"
   },
   "focusOnButton": {
-    "message": "专注模式：已隐藏工具栏与侧边栏，按右上角的按钮退出"
+    "message": "已进入专注模式。按右上角的按钮退出"
   },
   "focusOff": {
     "message": "已退出专注模式"
@@ -937,37 +937,37 @@
     "message": "退出专注模式（f）"
   },
   "keyFocus": {
-    "message": "专注模式：隐藏工具栏与侧边栏"
+    "message": "专注模式，只留正文"
   },
   "keyHeading": {
-    "message": "下一个／上一个标题"
+    "message": "下一个、上一个标题"
   },
   "keyFold": {
-    "message": "全部折叠／全部展开"
+    "message": "全部折叠、全部展开"
   },
   "featTables": {
-    "message": "<b>表格</b>：拖动列宽、点表头排序、筛选、复制成电子表格格式"
+    "message": "<b>表格</b>：点击表头排序，也能筛选、调整列宽、复制到电子表格。"
   },
   "featTasks": {
-    "message": "<b>勾选任务</b>：本机文件的 <code>- [ ]</code> 可直接点击存回原文件（第一次会请你授权文件夹）"
+    "message": "<b>任务</b>：点击就勾选并保存。第一次要先授权文件夹。"
   },
   "featDiagrams": {
-    "message": "<b>图表与公式</b>：<code>```mermaid</code> 区块与 <code>$$…$$</code> 公式自动绘制"
+    "message": "<b>图表和公式</b>：自动显示 Mermaid 图表和 <code>$$…$$</code> 公式。"
   },
   "featReload": {
-    "message": "<b>自动更新</b>：用编辑器保存后，画面约一秒内更新，保留滚动位置与折叠"
+    "message": "<b>自动更新</b>：在编辑器保存后，画面约一秒内更新，滚动位置不变。"
   },
   "step4Title": {
-    "message": "可选：代码块中英对齐"
+    "message": "可选：让代码里的中文对齐"
   },
   "step4Text": {
-    "message": "代码中的中文与框线字符表格默认已自动调整宽度；想要最佳效果可安装免费的 <a href=\"https://github.com/be5invis/Sarasa-Gothic/releases\" target=\"_blank\" rel=\"noopener noreferrer\">更纱黑体 Sarasa Mono SC</a>，安装后完全重新启动 Chrome（地址栏输入 <code>chrome://restart</code>）。"
+    "message": "安装免费字体<a href=\"https://github.com/be5invis/Sarasa-Gothic/releases\" target=\"_blank\" rel=\"noopener noreferrer\">更纱黑体 Sarasa Mono SC</a>，再到地址栏输入 <code>chrome://restart</code> 重新启动 Chrome。"
   },
   "changelog": {
     "message": "更新日志"
   },
   "toggleSidebar": {
-    "message": "显示／收起侧边栏"
+    "message": "显示或隐藏侧边栏"
   },
   "skipToContent": {
     "message": "跳到内容"
@@ -997,19 +997,19 @@
     "message": "主题"
   },
   "toolFontSize": {
-    "message": "字号：$1"
+    "message": "字体大小：$1"
   },
   "toolFontSizeTitle": {
-    "message": "字体大小：整篇文档等比缩放（+／−／0 键）"
+    "message": "字体大小（按 +、−、0 调整）"
   },
   "fontMenu": {
     "message": "字体大小"
   },
   "fontLarger": {
-    "message": "放大"
+    "message": "放大字体"
   },
   "fontSmaller": {
-    "message": "缩小"
+    "message": "缩小字体"
   },
   "fontReset": {
     "message": "重置（$1）"
@@ -1033,10 +1033,10 @@
     "message": "高对比"
   },
   "paletteGreen": {
-    "message": "护眼绿"
+    "message": "绿色"
   },
   "paletteGraphite": {
-    "message": "石墨"
+    "message": "灰色"
   },
   "paletteCustom": {
     "message": "自定义"
@@ -1051,7 +1051,7 @@
     "message": "强调色"
   },
   "colorSv": {
-    "message": "饱和度与亮度（方向键调整）"
+    "message": "饱和度和亮度（用方向键调整）"
   },
   "colorHue": {
     "message": "色相"
@@ -1072,7 +1072,7 @@
     "message": "请输入色值，例如 #1e1e2e"
   },
   "colorLowContrast": {
-    "message": "对比度不足，文字不易阅读（建议 4.5:1 以上）：$1"
+    "message": "对比太低，不好阅读：$1"
   },
   "settingsExport": {
     "message": "导出设置"
@@ -1081,48 +1081,279 @@
     "message": "导入设置…"
   },
   "settingsImportHint": {
-    "message": "选择从 Markloupe 导出的设置文件。授权文件夹与阅读位置不在文件中。"
+    "message": "请选择导出的设置文件。不含文件夹授权、阅读位置。"
   },
   "importDone": {
     "message": "已导入 $1 项设置"
   },
   "importPartial": {
-    "message": "已导入 $1 项设置，跳过 $2 个不合法的值"
+    "message": "已导入 $1 项设置，有 $2 项格式不对，没有导入"
   },
   "importInvalid": {
     "message": "这不是 Markloupe 的设置文件"
   },
   "optWebAccess": {
-    "message": "也在网页上的 .md 文件启用"
+    "message": "允许在所有网站打开 .md 文件"
   },
   "optSiteAccess": {
-    "message": "在 $1 启用"
+    "message": "允许在 $1 打开 .md 文件"
   },
   "siteRemove": {
     "message": "移除 $1 的权限"
   },
   "optWebAccessNote": {
-    "message": "Chrome 会询问是否允许读取和更改所有网站上的数据。Markloupe 仍只在网址以 .md、.markdown、.mkd 或 .mdx 结尾时运行。已打开的标签页需要刷新。只想授权单个网站时，打开那个网站的 .md 后点击 Markloupe 图标。"
+    "message": "Chrome 会询问权限：读取和更改所有网站的数据。Markloupe 只在网址以 .md、.markdown、.mkd、.mdx 结尾时运行。"
   },
   "optWebAccessHint": {
-    "message": "授权前 Chrome 会先询问。Markloupe 只在网址以 .md、.markdown、.mkd 或 .mdx 结尾时运行。"
+    "message": "Chrome 会询问权限：读取和更改所有网站的数据。Markloupe 只在网址以 .md、.markdown、.mkd、.mdx 结尾时运行。"
   },
   "optSync": {
-    "message": "同步设置到我的其他电脑"
+    "message": "同步设置到其他电脑"
   },
   "optSyncNote": {
-    "message": "通过浏览器账号同步。授权文件夹、阅读位置与编辑器网址只留在这台电脑。"
+    "message": "使用 Chrome 账号同步。文件夹授权、阅读位置和编辑器网址不会同步。"
   },
   "secCustomCss": {
     "message": "自定义 CSS"
   },
   "secCustomCssNote": {
-    "message": "加在阅读页上"
+    "message": "应用到阅读页"
   },
   "customCssPlaceholder": {
     "message": ".markdown-body h1 { color: teal; }"
   },
   "customCssTooLarge": {
-    "message": "自定义 CSS 超过 8 KB：已保存在这台电脑，但不会同步"
+    "message": "自定义 CSS 超过 8 KB，只存在这台电脑，不会同步"
+  },
+  "foldThis": {
+    "message": "折叠这一节"
+  },
+  "unfoldThis": {
+    "message": "展开这一节"
+  },
+  "printThis": {
+    "message": "只打印这一节"
+  },
+  "more": {
+    "message": "更多"
+  },
+  "anchorCopied": {
+    "message": "已复制标题链接"
+  },
+  "sectionCopied": {
+    "message": "已复制这一节"
+  },
+  "tableRowsOf": {
+    "message": "$1／$2 行"
+  },
+  "tableFilterNamed": {
+    "message": "筛选“$1”表格"
+  },
+  "tableCopied": {
+    "message": "已复制，可以粘贴到电子表格"
+  },
+  "output": {
+    "message": "输出"
+  },
+  "outputTitle": {
+    "message": "复制、导出、打印"
+  },
+  "copyDoc": {
+    "message": "复制全文"
+  },
+  "copyDocTitle": {
+    "message": "复制整份文档的 Markdown"
+  },
+  "copyPathTitle": {
+    "message": "复制文件路径和当前的行号"
+  },
+  "exportEmbedTitle": {
+    "message": "图片一起存进文件，没有网络也能看到"
+  },
+  "exportLinkedTitle": {
+    "message": "文件较小，图片从原来的位置加载"
+  },
+  "printWithTocTitle": {
+    "message": "打印全部，开头加上目录"
+  },
+  "upgradeNotice": {
+    "message": "现在有三种界面可以选，在“布局”里随时能换。"
+  },
+  "upgradeLook": {
+    "message": "看看其他界面"
+  },
+  "shell": {
+    "message": "界面"
+  },
+  "shellEntry": {
+    "message": "搜索框"
+  },
+  "shellToolbar": {
+    "message": "工具栏"
+  },
+  "shellTabs": {
+    "message": "侧边标签"
+  },
+  "shellEntryNote": {
+    "message": "功能都收在上方的搜索框里"
+  },
+  "shellToolbarNote": {
+    "message": "按钮在上方，目录在左边"
+  },
+  "shellTabsNote": {
+    "message": "功能分成五个标签，在右边"
+  },
+  "layoutTab": {
+    "message": "布局"
+  },
+  "layoutTitle": {
+    "message": "界面、主题、宽度、字体大小"
+  },
+  "widthShort": {
+    "message": "宽度"
+  },
+  "widthCustomShort": {
+    "message": "自定义"
+  },
+  "widthOf": {
+    "message": "宽度：$1"
+  },
+  "themeOf": {
+    "message": "主题：$1"
+  },
+  "shellOf": {
+    "message": "界面：$1"
+  },
+  "fontResetShort": {
+    "message": "恢复原来大小"
+  },
+  "wholeDoc": {
+    "message": "整份文档"
+  },
+  "thisSection": {
+    "message": "这一节：$1"
+  },
+  "editorOpen": {
+    "message": "用编辑器打开"
+  },
+  "focusName": {
+    "message": "专注模式"
+  },
+  "copyGroup": {
+    "message": "复制"
+  },
+  "pinSide": {
+    "message": "固定在侧边（t）"
+  },
+  "unpinSide": {
+    "message": "取消固定（t）"
+  },
+  "tabDo": {
+    "message": "功能"
+  },
+  "removedFromList": {
+    "message": "已从列表移除“$1”"
+  },
+  "searchAll": {
+    "message": "搜索章节、文件或功能"
+  },
+  "searchAllTitle": {
+    "message": "搜索（/）"
+  },
+  "searchHeadings": {
+    "message": "章节"
+  },
+  "searchNone": {
+    "message": "找不到“$1”"
+  },
+  "clear": {
+    "message": "清除"
+  },
+  "popupLocalNow": {
+    "message": "这个标签页是本机文件"
+  },
+  "popupLocalOk": {
+    "message": "可以阅读本机文件"
+  },
+  "popupSiteNow": {
+    "message": "在这个网站打开 .md 文件"
+  },
+  "popupSearch": {
+    "message": "搜索设置或文档"
+  },
+  "popupNone": {
+    "message": "找不到相符的设置或文档"
+  },
+  "popupMain": {
+    "message": "主题与配色"
+  },
+  "popupDocs": {
+    "message": "文档"
+  },
+  "popupShortcuts": {
+    "message": "快捷键"
+  },
+  "popupMore": {
+    "message": "其他"
+  },
+  "popupBack": {
+    "message": "返回"
+  },
+  "popupFiles": {
+    "message": "文件"
+  },
+  "popupText": {
+    "message": "文字"
+  },
+  "popupSync": {
+    "message": "同步与备份"
+  },
+  "popupCustomColors": {
+    "message": "自定义配色"
+  },
+  "appliesNow": {
+    "message": "立刻应用到所有标签页"
+  },
+  "appliesLater": {
+    "message": "刷新标签页后应用"
+  },
+  "colon": {
+    "message": "："
+  },
+  "refreshLocalShort": {
+    "message": "本机"
+  },
+  "refreshAllShort": {
+    "message": "全部"
+  },
+  "popupWeb": {
+    "message": "网页上的 .md 文件"
+  },
+  "recentCleared": {
+    "message": "已清除最近记录"
+  },
+  "colorAdjust": {
+    "message": "调整颜色"
+  },
+  "grantPathLater": {
+    "message": "保存一次后会显示完整路径"
+  },
+  "grantTip4": {
+    "message": "Markloupe 可以读取和修改这些文件夹，其他网页不行。"
+  },
+  "webOneSite": {
+    "message": "只要允许一个网站时，先打开那个网站的 .md 文件，再点击 Markloupe 图标。"
+  },
+  "keysTitle": {
+    "message": "快捷键"
+  },
+  "keySearch": {
+    "message": "搜索章节、文件或功能"
+  },
+  "keyFont": {
+    "message": "放大、缩小字体"
+  },
+  "featShell": {
+    "message": "<b>界面</b>：有三种可以选，在“布局”里切换。"
   }
 }

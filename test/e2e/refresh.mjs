@@ -257,8 +257,8 @@ await run(async () => {
     })
     const port = await listen(server)
     const cases = [
-      { url: pathToFileURL(file).href, text: '目前讀不到這個檔案', fail: () => rmSync(file), back: () => writeFileSync(file, src) },
-      { url: `http://127.0.0.1:${port}/down.md`, text: '目前連不上這個網站', fail: () => (down = true), back: () => (down = false) },
+      { url: pathToFileURL(file).href, text: '讀不到這個檔案', fail: () => rmSync(file), back: () => writeFileSync(file, src) },
+      { url: `http://127.0.0.1:${port}/down.md`, text: '連不上這個網站', fail: () => (down = true), back: () => (down = false) },
     ]
     try {
       for (const { url, text, fail, back } of cases) {

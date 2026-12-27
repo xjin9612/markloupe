@@ -157,7 +157,7 @@ await run(async () => {
       await run(true, '失敗')
       assert.equal(await rp.locator('.ml-mermaid pre').first().isVisible(), true, '顯示原始碼')
       assert.equal(await rp.locator('.ml-mermaid-pending').count(), 0)
-      assert.equal(await rp.locator('.ml-mermaid-error strong').textContent(), '圖表程式庫載入失敗')
+      assert.equal(await rp.locator('.ml-mermaid-error strong').textContent(), '無法載入圖表功能')
       assert.equal(await rp.locator('.math-inline').textContent(), '$x^2$')
       await run(false, '重試')
       assert.equal(await rp.locator('.ml-mermaid-view svg').count(), 1, '重新載入後畫出圖表')
@@ -252,12 +252,12 @@ await run(async () => {
       // Playwright 不點 aria-disabled 的元素；用鍵盤選取，與使用者以鍵盤操作相同
       await item.focus()
       await hp.keyboard.press('Enter')
-      await hp.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent.includes('https'))
+      await hp.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent.includes('不能複製圖片'))
     } finally {
       await hp.close()
     }
   })
-  await check('配色：米色、高對比、護眼綠、石墨套用到閱讀頁，Mermaid 依配色重繪，GitHub 不設屬性', async () => {
+  await check('配色：米色、高對比、綠色、灰色套用到閱讀頁，Mermaid 依配色重繪，GitHub 不設屬性', async () => {
     const bg = () => mp.evaluate(() => getComputedStyle(document.body).backgroundColor)
     const apply = async (theme, palette) => {
       await sw.evaluate(s => Markloupe.saveSettings(s), { theme, palette })
@@ -277,7 +277,7 @@ await run(async () => {
       await apply('dark', 'graphite')
       assert.equal(await bg(), 'rgb(35, 36, 39)')
       await mermaidTheme('dark-graphite')
-      // 石墨連語法標示一起替換
+      // 灰色連語法標示一起替換
       const keyword = await mp.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--hl-keyword').trim())
       assert.equal(keyword, '#d99a78')
       await sw.evaluate(() => Markloupe.saveSettings({ palette: 'github' }))
@@ -566,7 +566,7 @@ await run(async () => {
     try {
       await sw.evaluate(() => Markloupe.saveSettings({ theme: 'auto', fontSize: 16 }))
       await mp.waitForFunction(
-        () => document.querySelector('.ml-tool-theme').textContent.includes('自動') && document.querySelector('.ml-tool-font').textContent === '字級：100%',
+        () => document.querySelector('.ml-tool-theme').textContent.includes('自動') && document.querySelector('.ml-tool-font').textContent === '字體大小：100%',
       )
       // 同一個工作內連按：每次寫入的通知一定晚於下一次按鍵
       await mp.evaluate(() => {
@@ -576,7 +576,7 @@ await run(async () => {
         for (const key of ['d', 'd', '=', '=']) document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
       })
       const font = await sw.evaluate(() => Markloupe.stepFontSize(Markloupe.stepFontSize(16, 1), 1))
-      const label = `字級：${await sw.evaluate(px => Markloupe.fontPercent(px), font)}`
+      const label = `字體大小：${await sw.evaluate(px => Markloupe.fontPercent(px), font)}`
       await until(async () => {
         const s = await sw.evaluate(() => Markloupe.loadSettings())
         return s.theme === 'dark' && s.fontSize === font
@@ -689,7 +689,7 @@ await run(async () => {
     assert.equal(r.code, '$x$')
     await mt.waitForFunction(() => document.fonts.check('16px KaTeX_Main') && [...document.fonts].some(f => f.family === 'KaTeX_Main' && f.status === 'loaded'), null, { timeout: 5000 })
   })
-  await check('數學公式：點一下複製 LaTeX 原文，選取文字時不複製', async () => {
+  await check('數學公式：按一下複製 LaTeX 原文，選取文字時不複製', async () => {
     await ctx.grantPermissions(['clipboard-read', 'clipboard-write'])
     const copied = async sel => {
       await mt.evaluate(() => document.querySelector('.ml-toast')?.classList.remove('show'))
@@ -702,7 +702,7 @@ await run(async () => {
     // 點公式看得到的部分；外框的中心點可能落在隱藏的 MathML 上
     assert.equal(await copied('.math-inline >> nth=0 >> .katex-html'), 'E = mc^2')
     assert.equal(await copied('.math-display >> nth=0 >> .katex-html'), '\\int_0^1 x^2\\,dx = \\frac{1}{3}')
-    assert.equal(await mt.getAttribute('.math-inline >> nth=0', 'title'), '點一下複製 LaTeX')
+    assert.equal(await mt.getAttribute('.math-inline >> nth=0', 'title'), '按一下複製 LaTeX')
     // 有選取文字時是在選字，不是要複製公式
     await mt.evaluate(() => navigator.clipboard.writeText('原本的內容'))
     await mt.evaluate(() => getSelection().selectAllChildren(document.querySelector('.math-inline')))

@@ -7,25 +7,25 @@
     "message": "Markloupe – Markdown 閱讀器"
   },
   "extDescription": {
-    "message": "讓 Markdown 成為工作文件：表格可排序、篩選、調整欄寬，勾選任務直接存回檔案，另有目錄、Mermaid 與數學公式。"
+    "message": "在 Chrome 直接閱讀 Markdown。表格可以排序和篩選，任務勾選後直接存檔，也支援 Mermaid 圖表和數學公式。"
   },
   "cmdToggleToc": {
-    "message": "顯示／收合側邊欄（目前分頁）"
+    "message": "顯示或隱藏側邊欄（這個分頁）"
   },
   "cmdCycleTheme": {
-    "message": "切換主題（自動 → 淺色 → 深色，所有分頁）"
+    "message": "切換主題（所有分頁）"
   },
   "cmdCycleWidth": {
-    "message": "切換文字寬度（目前分頁）"
+    "message": "切換文字寬度（這個分頁）"
   },
   "cmdToggleRaw": {
-    "message": "切換原始文字／渲染結果（目前分頁）"
+    "message": "切換原始文字（這個分頁）"
   },
   "headingAnchor": {
-    "message": "連結到此標題"
+    "message": "複製標題連結"
   },
   "foldSection": {
-    "message": "摺疊／展開此段"
+    "message": "摺疊或展開這一節"
   },
   "copy": {
     "message": "複製"
@@ -37,10 +37,10 @@
     "message": "失敗"
   },
   "wrap": {
-    "message": "換行"
+    "message": "自動換行"
   },
   "codeWrapTitle": {
-    "message": "切換此區塊自動換行"
+    "message": "這一塊的長行自動換行"
   },
   "themeAuto": {
     "message": "自動"
@@ -52,13 +52,13 @@
     "message": "深色"
   },
   "toolTocTitle": {
-    "message": "顯示／收合側邊欄（t）"
+    "message": "顯示或隱藏側邊欄（t）"
   },
   "toolWidth": {
     "message": "寬度：$1"
   },
   "toolWidthTitle": {
-    "message": "文字寬度（w 鍵依序切換）"
+    "message": "文字寬度（按 w 切換）"
   },
   "widthFull": {
     "message": "滿版"
@@ -67,7 +67,7 @@
     "message": "主題：$1"
   },
   "toolThemeTitle": {
-    "message": "主題，所有分頁同步（d 鍵依序切換：自動 → 淺色 → 深色）"
+    "message": "主題，套用到所有分頁（按 d 切換）"
   },
   "toolRaw": {
     "message": "原始文字"
@@ -76,7 +76,7 @@
     "message": "切換原始文字（r）"
   },
   "rawLineTitle": {
-    "message": "點行號複製該行的位置"
+    "message": "按行號複製該行的位置"
   },
   "toolBack": {
     "message": "返回閱讀"
@@ -103,7 +103,7 @@
     "message": "複製"
   },
   "toolCopyMdTitle": {
-    "message": "複製整份文件的內容，或檔案位置"
+    "message": "複製全文或檔案位置"
   },
   "headingCopy": {
     "message": "複製這一節"
@@ -112,28 +112,28 @@
     "message": "複製"
   },
   "copyContent": {
-    "message": "複製內容（Markdown）"
+    "message": "複製全文（Markdown）"
   },
   "copyLocation": {
-    "message": "複製位置（路徑與行號）"
+    "message": "複製檔案位置（路徑和行號）"
   },
   "locationCopied": {
     "message": "已複製 $1"
   },
   "locationUnknown": {
-    "message": "選取的內容無法對應到原文的行號"
+    "message": "找不到選取內容的行號"
   },
   "selectBar": {
     "message": "複製選取的內容"
   },
   "selectCopySource": {
-    "message": "複製原文"
+    "message": "複製 Markdown"
   },
   "selectCopyLocation": {
-    "message": "複製位置"
+    "message": "複製檔案位置"
   },
   "mathCopyTitle": {
-    "message": "點一下複製 LaTeX"
+    "message": "按一下複製 LaTeX"
   },
   "mathCopied": {
     "message": "已複製 LaTeX"
@@ -148,13 +148,13 @@
     "message": "匯出"
   },
   "toolExportTitle": {
-    "message": "把目前畫面下載成 HTML 檔（不含程式碼）或 Word 文件"
+    "message": "下載成 HTML 或 Word 檔"
   },
   "toolPrint": {
     "message": "列印／PDF"
   },
   "toolPrintTitle": {
-    "message": "列印，或在列印對話框選「另存為 PDF」。摺疊的段落會展開，並改用淺色以便印在紙上"
+    "message": "列印或另存 PDF。摺疊的章節會展開，並改用淺色"
   },
   "printMenu": {
     "message": "列印"
@@ -163,25 +163,25 @@
     "message": "列印全部"
   },
   "printWithToc": {
-    "message": "列印全部，開頭加上目錄"
+    "message": "列印全部（含目錄）"
   },
   "printSection": {
     "message": "只印這一節：$1"
   },
   "printSectionNone": {
-    "message": "只印目前這一節"
+    "message": "只印這一節"
   },
   "printSectionNoneTitle": {
-    "message": "先捲動到要列印的章節"
+    "message": "請先捲到要列印的章節"
   },
   "printPreparing": {
-    "message": "正在準備列印，完成前暫停自動更新與任務勾選"
+    "message": "正在準備列印。完成前不會自動更新，也不能勾選任務"
   },
   "printTocTitle": {
     "message": "目錄"
   },
   "printTocEmpty": {
-    "message": "這份文件沒有可列入目錄的標題"
+    "message": "這份文件沒有標題，無法產生目錄"
   },
   "exportDone": {
     "message": "已匯出 $1"
@@ -193,22 +193,22 @@
     "message": "匯出"
   },
   "exportEmbed": {
-    "message": "HTML 單一檔（內嵌圖片）"
+    "message": "HTML（含圖片）"
   },
   "exportDocx": {
-    "message": "Word 文件（.docx）"
+    "message": "Word（.docx）"
   },
   "secDocx": {
     "message": "匯出 Word"
   },
   "secDocxNote": {
-    "message": "匯出 .docx 的字型、字級與紙張"
+    "message": "字型、字體大小和紙張"
   },
   "docxCjkFont": {
     "message": "中文字型"
   },
   "docxLatinFont": {
-    "message": "西文字型"
+    "message": "英文字型"
   },
   "docxCodeFont": {
     "message": "程式碼字型"
@@ -232,10 +232,10 @@
     "message": "宋体"
   },
   "docxFontName": {
-    "message": "字型名稱（與 Word 中顯示的相同）"
+    "message": "字型名稱（和 Word 裡的一樣）"
   },
   "docxFontSize": {
-    "message": "內文字級（pt）"
+    "message": "內文大小（pt）"
   },
   "docxPaper": {
     "message": "紙張"
@@ -250,22 +250,22 @@
     "message": "襯線（明體）"
   },
   "bodyFontName": {
-    "message": "字型名稱，可用逗號列出多個"
+    "message": "字型名稱，多個用逗號分開"
   },
   "exportLinked": {
-    "message": "HTML（圖片保留連結）"
+    "message": "HTML（圖片連結）"
   },
   "exportMissed": {
-    "message": "已匯出 $1；$2 張圖片無法內嵌，保留原網址"
+    "message": "已匯出 $1。有 $2 張圖片無法放進檔案，仍使用原網址"
   },
   "exportDocxMissed": {
-    "message": "已匯出 $1；$2 張圖片無法嵌入，改以替代文字表示"
+    "message": "已匯出 $1。有 $2 張圖片無法放進檔案，改顯示替代文字"
   },
   "exportNeedsWebAccess": {
-    "message": "。其中的網路圖片，若網址能在瀏覽器開啟，可在 Markloupe 圖示的設定中開啟「$1」後再試一次"
+    "message": "。如果是網路圖片，請按 Markloupe 圖示，開啟「$1」後再匯出一次"
   },
   "taskTitle": {
-    "message": "點擊勾選／取消，並存回原檔"
+    "message": "按一下勾選或取消，會直接存檔"
   },
   "taskChecked": {
     "message": "已勾選並存檔"
@@ -283,79 +283,79 @@
     "message": "關閉"
   },
   "taskNoRoot": {
-    "message": "此檔案所在的資料夾尚未授權寫回"
+    "message": "還不能存檔：這個資料夾尚未授權"
   },
   "authorizeFolder": {
     "message": "授權資料夾"
   },
   "taskPermission": {
-    "message": "需要重新確認「$1」的存取權限"
+    "message": "請重新確認「$1」的權限，才能存檔"
   },
   "goConfirm": {
-    "message": "前往確認"
+    "message": "確認權限"
   },
   "taskUnread": {
-    "message": "已存檔，但暫時讀不到檔案，無法確認畫面是不是最新的內容"
+    "message": "已存檔，但讀不到檔案，畫面可能不是最新內容"
   },
   "taskBadName": {
-    "message": "瀏覽器不允許擴充功能存取這個檔名或資料夾名稱，無法寫回。請改用不含 ?、*、: 等符號的名稱"
+    "message": "無法存檔：檔名或資料夾名稱有 ?、*、: 等符號，請改名後再試"
   },
   "taskConflict": {
-    "message": "檔案已在其他地方修改，已重新載入，請再點一次"
+    "message": "檔案在別處改過，已重新載入，這次沒有存檔。請再勾選一次"
   },
   "taskConflictKept": {
-    "message": "檔案已在其他地方修改，這次勾選未能保留。畫面仍是修改前的內容"
+    "message": "檔案在別處改過，這次沒有存檔。畫面仍是舊內容"
   },
   "reloadPage": {
     "message": "重新載入"
   },
   "taskUndoStale": {
-    "message": "這一行已被修改，無法復原"
+    "message": "無法復原：這一行已經改過"
   },
   "taskReadonlyRemote": {
-    "message": "只有本機檔案的任務可以勾選寫回"
+    "message": "網頁上的檔案不能勾選存檔，只有本機檔案可以"
   },
   "taskReadonlyNetwork": {
-    "message": "WSL 與網路路徑上的檔案無法勾選寫回"
+    "message": "網路路徑和 WSL 上的檔案，不能勾選存檔"
   },
   "taskReadonlyOff": {
-    "message": "勾選寫回已關閉，可在 Markloupe 圖示的設定中開啟"
+    "message": "勾選存檔已關閉。請按 Markloupe 圖示開啟"
   },
   "taskNotUtf8": {
-    "message": "此檔案不是 UTF-8 編碼，無法寫回"
+    "message": "無法存檔：檔案不是 UTF-8 編碼"
   },
   "taskUnreadable": {
-    "message": "暫時讀不到這個檔案，無法寫回，請稍後再試"
+    "message": "無法存檔：目前讀不到檔案，請稍後再試"
   },
   "taskReread": {
-    "message": "已重新讀取檔案，請確認後再點一次"
+    "message": "已重新讀取檔案。請確認內容後再勾選一次"
   },
   "taskError": {
-    "message": "寫回失敗：$1"
+    "message": "無法存檔：$1"
   },
   "unknownError": {
     "message": "未知錯誤"
   },
   "refreshEmpty": {
-    "message": "這個檔案目前是空的，畫面保留先前的內容"
+    "message": "檔案目前是空的，畫面保留舊內容"
   },
   "refreshNotUtf8": {
-    "message": "這個檔案目前不是 UTF-8 編碼，畫面保留先前的內容"
+    "message": "檔案不是 UTF-8 編碼，畫面保留舊內容"
   },
   "refreshFailedFile": {
-    "message": "目前讀不到這個檔案，畫面可能不是最新的內容。檔案可能已移動或刪除"
+    "message": "讀不到這個檔案，可能已移動或刪除。畫面保留舊內容"
   },
   "refreshFailedWeb": {
-    "message": "目前連不上這個網站，畫面可能不是最新的內容"
+    "message": "連不上這個網站。畫面保留舊內容"
   },
   "orphanBefore": {
-    "message": "擴充功能已更新，"
+    "message": "Markloupe 已更新，請"
   },
   "orphanReload": {
     "message": "重新整理"
   },
   "orphanAfter": {
-    "message": "後套用"
+    "message": "這一頁"
   },
   "mermaidChart": {
     "message": "圖表"
@@ -364,22 +364,22 @@
     "message": "原始碼"
   },
   "mermaidLoadError": {
-    "message": "圖表程式庫載入失敗"
+    "message": "無法載入圖表功能"
   },
   "mermaidError": {
     "message": "Mermaid 語法錯誤"
   },
   "mermaidPending": {
-    "message": "Mermaid 圖表繪製中…"
+    "message": "正在畫圖表…"
   },
   "mermaidToggleTitle": {
-    "message": "切換圖表／原始碼"
+    "message": "切換圖表和原始碼"
   },
   "tableFilter": {
     "message": "篩選"
   },
   "tableCopyTsv": {
-    "message": "複製為 TSV（可直接貼到試算表）"
+    "message": "複製到試算表（TSV）"
   },
   "tableCopyMd": {
     "message": "複製為 Markdown"
@@ -388,7 +388,7 @@
     "message": "下載 CSV"
   },
   "tableCopyTitle": {
-    "message": "複製或下載表格，套用目前的排序與篩選"
+    "message": "複製表格，會套用目前的排序和篩選"
   },
   "tableRows": {
     "message": "$1 列"
@@ -397,19 +397,19 @@
     "message": "全螢幕"
   },
   "tableFullscreenTitle": {
-    "message": "全螢幕檢視（Esc 離開）"
+    "message": "全螢幕（按 Esc 離開）"
   },
   "mermaidFullscreenTitle": {
-    "message": "全螢幕檢視：滾輪縮放、拖曳移動、雙擊重設（Esc 離開）"
+    "message": "全螢幕。滾輪縮放、拖曳移動、按兩下重設，按 Esc 離開"
   },
   "mermaidDialog": {
     "message": "Mermaid 圖表"
   },
   "mermaidImage": {
-    "message": "圖片"
+    "message": "存成圖片"
   },
   "mermaidImageTitle": {
-    "message": "把圖表複製或下載成圖片（淺色）"
+    "message": "複製或下載圖片，固定用淺色"
   },
   "imageCopyPng": {
     "message": "複製為 PNG"
@@ -427,7 +427,7 @@
     "message": "無法產生圖片"
   },
   "imageCopyUnavailable": {
-    "message": "複製圖片需要 https 網頁或本機檔案，請改用下載 PNG"
+    "message": "這個網頁不能複製圖片，請改用「下載 PNG」"
   },
   "zoomIn": {
     "message": "放大"
@@ -445,16 +445,16 @@
     "message": "重設"
   },
   "tableResetTitle": {
-    "message": "重設欄寬、排序與篩選"
+    "message": "清除欄寬、排序和篩選"
   },
   "tableWrapTitle": {
-    "message": "切換儲存格換行"
+    "message": "儲存格的長文字自動換行"
   },
   "tableSortTitle": {
-    "message": "點擊排序（升冪 → 降冪 → 原順序）"
+    "message": "按一下排序：由小到大、由大到小、原本順序"
   },
   "tableResizeTitle": {
-    "message": "拖拉調整欄寬，雙擊自動適應"
+    "message": "拖拉調整欄寬，按兩下自動調整"
   },
   "tabToc": {
     "message": "目錄"
@@ -475,43 +475,43 @@
     "message": "以此資料夾為起點"
   },
   "filesUp": {
-    "message": "上一層：$1"
+    "message": "到上一層「$1」"
   },
   "filesSummary": {
     "message": "$1 · $2 份"
   },
   "filesFound": {
-    "message": "已展開的資料夾中找到 $1 份"
+    "message": "在展開的資料夾找到 $1 份"
   },
   "filesLoading": {
     "message": "讀取中…"
   },
   "filesError": {
-    "message": "無法讀取此資料夾"
+    "message": "讀不到這個資料夾"
   },
   "filesNetwork": {
-    "message": "WSL 與網路路徑上的檔案不支援檔案清單、自動更新與勾選寫回：Chrome 不允許擴充功能讀取這類路徑。"
+    "message": "網路路徑和 WSL 上的檔案不能用檔案清單、自動更新和勾選存檔，因為 Chrome 不允許讀取。"
   },
   "filesEmpty": {
-    "message": "（沒有 Markdown）"
+    "message": "這裡沒有 Markdown 檔"
   },
   "secReading": {
     "message": "閱讀"
   },
   "secFiles": {
-    "message": "檔案列表"
+    "message": "檔案清單"
   },
   "secFilesNote": {
-    "message": "側邊欄「檔案」分頁"
+    "message": "側邊欄的「檔案」"
   },
   "fileIgnore": {
-    "message": "略過的名稱"
+    "message": "不顯示的檔案和資料夾"
   },
   "fileIgnoreTitle": {
-    "message": "以逗號分隔；* 代表任意字元，.* 代表以 . 開頭的名稱"
+    "message": "用逗號分開。* 代表任意文字，.* 代表以 . 開頭的名稱"
   },
   "tocSearch": {
-    "message": "搜尋標題"
+    "message": "搜尋章節"
   },
   "tocResizeTitle": {
     "message": "拖拉調整寬度"
@@ -520,7 +520,7 @@
     "message": "側邊欄"
   },
   "tocTasks": {
-    "message": "已完成 $1／$2 項任務"
+    "message": "完成 $1／$2 項任務"
   },
   "tocStats": {
     "message": "約 $1 字 · $2 分鐘"
@@ -544,7 +544,7 @@
     "message": "沒有符合的文件"
   },
   "recentPinFull": {
-    "message": "釘選已滿 $1 份，請先取消一個"
+    "message": "最多釘選 $1 份，請先取消一份"
   },
   "docxTemplate": {
     "message": "Word 範本"
@@ -559,25 +559,25 @@
     "message": "不使用範本"
   },
   "docxTemplateHint": {
-    "message": "套用範本中的樣式（內文、標題、程式碼等的字型、大小、顏色與間距）。範本沒有的樣式照上方設定。範本只存在這台電腦，不同步。"
+    "message": "套用範本的樣式，沒有的部分用上面的設定。範本只存在這台電腦。"
   },
   "docxTemplateSaved": {
     "message": "已套用範本 $1"
   },
   "docxTemplateInvalid": {
-    "message": "無法讀取：請選擇 Word 文件（.docx）或範本（.dotx）"
+    "message": "讀不到範本，請選 .docx 或 .dotx 檔"
   },
   "docxTemplateTooLarge": {
-    "message": "範本太大，無法讀取"
+    "message": "檔案太大，請換一個範本"
   },
   "docxTemplateNoStyles": {
-    "message": "這個檔案沒有 Word 樣式"
+    "message": "這個檔案沒有 Word 樣式，請換一個範本"
   },
   "secRecent": {
     "message": "釘選與最近開過的文件"
   },
   "recentEmpty": {
-    "message": "開啟 Markdown 文件後會列在這裡"
+    "message": "開過的 Markdown 文件會列在這裡"
   },
   "recentMore": {
     "message": "還有 $1 份"
@@ -601,10 +601,10 @@
     "message": "啟用"
   },
   "popupEnableTitle": {
-    "message": "停用後頁面恢復為純文字"
+    "message": "關閉後，.md 會顯示成純文字"
   },
   "popupFileWarning": {
-    "message": "尚未允許存取本機檔案。請到擴充功能「詳細資料」開啟<b>「允許存取檔案網址」</b>。"
+    "message": "還不能閱讀本機檔案。請到設定頁開啟<b>「允許存取檔案網址」</b>。"
   },
   "openSettings": {
     "message": "開啟設定頁"
@@ -613,7 +613,7 @@
     "message": "外觀"
   },
   "secAppearanceNote": {
-    "message": "即時套用到所有分頁"
+    "message": "立刻套用到所有分頁"
   },
   "theme": {
     "message": "主題"
@@ -637,7 +637,7 @@
     "message": "版面預設值"
   },
   "secLayoutNote": {
-    "message": "新開或重新整理分頁後套用"
+    "message": "重新整理分頁後套用"
   },
   "textWidth": {
     "message": "文字寬度"
@@ -646,34 +646,34 @@
     "message": "自訂…"
   },
   "customWidth": {
-    "message": "自訂寬度 (px)"
+    "message": "自訂寬度（px）"
   },
   "tableWidth": {
-    "message": "表格／程式碼寬度"
+    "message": "表格和程式碼寬度"
   },
   "tableWidthFull": {
-    "message": "可超出文字欄"
+    "message": "可以比文字寬"
   },
   "tableWidthText": {
-    "message": "跟隨文字寬度"
+    "message": "和文字一樣寬"
   },
   "tocDepth": {
-    "message": "目錄層級"
+    "message": "目錄顯示到第幾層"
   },
   "all": {
     "message": "全部"
   },
   "optTocHidden": {
-    "message": "預設隱藏側邊欄"
+    "message": "開啟文件時隱藏側邊欄"
   },
   "optTableWrap": {
-    "message": "表格儲存格換行"
+    "message": "表格文字自動換行"
   },
   "optCodeWrap": {
     "message": "程式碼自動換行"
   },
   "optCodeLineNumbers": {
-    "message": "程式碼區塊顯示行號"
+    "message": "程式碼顯示行號"
   },
   "optRememberScroll": {
     "message": "記住閱讀位置"
@@ -685,19 +685,19 @@
     "message": "已清除閱讀位置"
   },
   "optLinkNewTab": {
-    "message": "外部連結在新分頁開啟"
+    "message": "網頁連結在新分頁開啟"
   },
   "optLinkCheck": {
-    "message": "標出指向不存在本機檔案的連結"
+    "message": "標出打不開的本機連結"
   },
   "optSingleKeys": {
-    "message": "單鍵快捷鍵（t、r、/ 等）"
+    "message": "使用單鍵快捷鍵（t、r、/ 等）"
   },
   "linkBroken": {
     "message": "找不到這個檔案"
   },
   "optMermaid": {
-    "message": "繪製 Mermaid 圖表"
+    "message": "顯示 Mermaid 圖表"
   },
   "optMath": {
     "message": "顯示數學公式（$$…$$）"
@@ -706,10 +706,10 @@
     "message": "編輯器"
   },
   "secEditorNote": {
-    "message": "工具列的「編輯」開啟原檔"
+    "message": "「用編輯器開啟」使用的程式"
   },
   "editor": {
-    "message": "用編輯器開啟"
+    "message": "使用的編輯器"
   },
   "editorNone": {
     "message": "不使用"
@@ -718,52 +718,52 @@
     "message": "自訂網址…"
   },
   "editorUrl": {
-    "message": "網址範本（{path} 路徑、{line} 行號）"
+    "message": "網址（{path} 是路徑、{line} 是行號）"
   },
   "editorHint": {
-    "message": "瀏覽器只能開啟有註冊網址協定的編輯器；記事本、Notepad++ 沒有，因此無法支援。"
+    "message": "只支援能用網址開啟的編輯器。記事本和 Notepad++ 不行。"
   },
   "editorInvalid": {
-    "message": "編輯器網址需以編輯器自己的協定開頭（例如 vscode://），並包含 {path}"
+    "message": "網址要以編輯器的代號開頭（例如 vscode://），並包含 {path}"
   },
   "toolEdit": {
     "message": "編輯"
   },
   "toolEditTitle": {
-    "message": "用編輯器開啟本檔，並跳到目前閱讀的章節"
+    "message": "用編輯器開啟，並跳到目前的章節"
   },
   "secTaskWrite": {
-    "message": "勾選寫回"
+    "message": "勾選存檔"
   },
   "secTaskWriteNote": {
-    "message": "本機檔案的任務清單直接勾選並存檔"
+    "message": "勾選任務後直接改原本的檔案"
   },
   "optTaskWrite": {
-    "message": "啟用勾選寫回"
+    "message": "勾選任務後直接存檔"
   },
   "manageFolders": {
-    "message": "管理授權資料夾"
+    "message": "管理資料夾"
   },
   "secRefresh": {
     "message": "自動更新"
   },
   "mode": {
-    "message": "模式"
+    "message": "自動更新的檔案"
   },
   "refreshOff": {
     "message": "關閉"
   },
   "refreshLocal": {
-    "message": "僅本機檔案"
+    "message": "只有本機檔案"
   },
   "refreshAll": {
     "message": "全部"
   },
   "refreshInterval": {
-    "message": "檢查間隔 (ms)"
+    "message": "多久檢查一次（毫秒）"
   },
   "optRefreshHighlight": {
-    "message": "自動更新後標出改動"
+    "message": "更新後標出改動"
   },
   "changesCount": {
     "message": "$1 處改動"
@@ -790,43 +790,43 @@
     "message": "重新整理分頁"
   },
   "grantPageTitle": {
-    "message": "Markloupe：檔案寫回授權"
+    "message": "Markloupe：資料夾授權"
   },
   "grantH1": {
-    "message": "檔案寫回授權"
+    "message": "資料夾授權"
   },
   "grantIntro": {
-    "message": "在閱讀頁直接勾選任務清單時，Markloupe 需要這些資料夾的讀寫權限，才能把勾選結果存回原檔。授權只保存在擴充功能內部，一般網頁（包括本機 HTML 檔）無法取得。"
+    "message": "加入資料夾後，勾選任務就會直接存到原本的檔案。"
   },
   "grantBackNote": {
-    "message": "完成授權後，回到剛才的頁面再勾選一次。"
+    "message": "加入資料夾後，回到文件再勾選一次。"
   },
   "grantBack": {
-    "message": "返回原分頁"
+    "message": "回到文件"
   },
   "grantFolders": {
     "message": "已授權的資料夾"
   },
   "grantAdd": {
-    "message": "＋ 新增資料夾"
+    "message": "新增資料夾"
   },
   "grantEmpty": {
-    "message": "尚未授權任何資料夾。"
+    "message": "還沒有資料夾。請按「新增資料夾」。"
   },
   "grantTips": {
     "message": "說明"
   },
   "grantTip1": {
-    "message": "建議授權較上層的資料夾（例如 <code>D:\\Projects</code>），底下所有 .md 都能寫回。"
+    "message": "授權上層資料夾（如 <code>D:\\Projects</code>），裡面的 .md 都能勾選存檔。"
   },
   "grantTip2": {
-    "message": "Chrome 重新啟動後可能需要再確認一次權限；在權限詢問中選擇<b>「每次造訪時允許」</b>即可免除。"
+    "message": "重開 Chrome 後若再次詢問，請選<b>「每次造訪時允許」</b>。"
   },
   "grantTip3": {
-    "message": "只會修改被點擊的那一行勾選框，寫入前會比對檔案內容，檔案已被其他地方修改時不會寫入。"
+    "message": "只改你勾選的那一行。檔案若在別處改過，這次就不存檔。"
   },
   "grantStateGranted": {
-    "message": "可寫回"
+    "message": "可存檔"
   },
   "grantStatePrompt": {
     "message": "需要確認"
@@ -838,64 +838,64 @@
     "message": "確認權限"
   },
   "grantAllowed": {
-    "message": "已允許：$1"
+    "message": "「$1」可以存檔了"
   },
   "grantNotAllowed": {
-    "message": "未允許：$1"
+    "message": "「$1」沒有授權，無法存檔"
   },
   "grantRemove": {
     "message": "移除"
   },
   "grantRemoved": {
-    "message": "已移除：$1"
+    "message": "已移除「$1」，檔案沒有變動"
   },
   "grantError": {
     "message": "發生錯誤：$1"
   },
   "grantAdded": {
-    "message": "已授權：$1"
+    "message": "已加入「$1」"
   },
   "welcomeTitle": {
     "message": "歡迎使用 Markloupe"
   },
   "welcomeLead": {
-    "message": "在瀏覽器裡直接閱讀 Markdown：目錄、摺疊、可排序的表格、Mermaid 圖表，還能直接勾選任務存回檔案。"
+    "message": "在 Chrome 直接閱讀 Markdown，勾選任務也能存檔。"
   },
   "step1Title": {
-    "message": "允許存取本機檔案"
+    "message": "允許閱讀本機檔案"
   },
   "step1Text": {
-    "message": "要閱讀電腦裡的 <code>.md</code>，Chrome 需要你手動開啟一個開關（擴充功能無法自行開啟）。"
+    "message": "這項權限要由你自己開啟。"
   },
   "step1Li1": {
-    "message": "按下方按鈕開啟 Markloupe 的設定頁"
+    "message": "按「開啟設定頁」。"
   },
   "step1Li2": {
-    "message": "找到 <b>「允許存取檔案網址」</b> 並開啟"
+    "message": "開啟<b>「允許存取檔案網址」</b>。"
   },
   "step1Li3": {
-    "message": "回到這一頁，狀態會自動更新"
+    "message": "回到這一頁，狀態會自動更新。"
   },
   "checking": {
     "message": "檢查中…"
   },
   "welcomeFileOk": {
-    "message": "✔ 已開啟，可以閱讀本機檔案"
+    "message": "已開啟，可以閱讀本機檔案"
   },
   "welcomeFileOff": {
-    "message": "尚未開啟"
+    "message": "還沒開啟"
   },
   "openExtSettings": {
-    "message": "開啟擴充功能設定"
+    "message": "開啟設定頁"
   },
   "step2Title": {
-    "message": "打開一份 Markdown"
+    "message": "開啟 Markdown 檔"
   },
   "step2Text": {
-    "message": "把任一 <code>.md</code> 檔拖進 Chrome 視窗，或在網址列輸入它的路徑（例如 <code>D:\\Projects\\README.md</code>）。要閱讀網路上的 <code>.md</code>，請開啟下方選項。"
+    "message": "把 .md 檔拖進 Chrome，或在網址列輸入路徑，例如 <code>D:\\Projects\\README.md</code>。"
   },
   "step2Tip": {
-    "message": "建議把 Markloupe 釘選在工具列：按右上角拼圖圖示 → Markloupe 旁的圖釘。點圖示可以調整主題、字體與預設版面。"
+    "message": "按 Chrome 右上角的拼圖圖示，把 Markloupe 釘選到工具列。之後按圖示就能改主題和版面。"
   },
   "step3Title": {
     "message": "常用操作"
@@ -907,25 +907,25 @@
     "message": "功能"
   },
   "keyToc": {
-    "message": "顯示／收合側邊欄"
+    "message": "顯示或隱藏側邊欄"
   },
   "keyRaw": {
-    "message": "原始文字／返回閱讀"
+    "message": "切換原始文字"
   },
   "keyWidth": {
     "message": "切換文字寬度"
   },
   "keyTheme": {
-    "message": "切換主題：自動 → 淺色 → 深色"
+    "message": "切換主題"
   },
   "focusMode": {
     "message": "專注模式（f）"
   },
   "focusOn": {
-    "message": "專注模式：已隱藏工具列與側邊欄，按 f 或右上角的按鈕離開"
+    "message": "已進入專注模式。按 f 或右上角的按鈕離開"
   },
   "focusOnButton": {
-    "message": "專注模式：已隱藏工具列與側邊欄，按右上角的按鈕離開"
+    "message": "已進入專注模式。按右上角的按鈕離開"
   },
   "focusOff": {
     "message": "已離開專注模式"
@@ -937,37 +937,37 @@
     "message": "離開專注模式（f）"
   },
   "keyFocus": {
-    "message": "專注模式：隱藏工具列與側邊欄"
+    "message": "專注模式，只留內文"
   },
   "keyHeading": {
-    "message": "下一個／上一個標題"
+    "message": "下一個、上一個標題"
   },
   "keyFold": {
-    "message": "全部摺疊／全部展開"
+    "message": "全部摺疊、全部展開"
   },
   "featTables": {
-    "message": "<b>表格</b>：拖拉欄寬、點表頭排序、篩選、複製成試算表格式"
+    "message": "<b>表格</b>：按表頭排序，也能篩選、調整欄寬、複製到試算表。"
   },
   "featTasks": {
-    "message": "<b>勾選任務</b>：本機檔案的 <code>- [ ]</code> 可直接點擊存回原檔（第一次會請你授權資料夾）"
+    "message": "<b>任務</b>：按一下就勾選並存檔。第一次要先授權資料夾。"
   },
   "featDiagrams": {
-    "message": "<b>圖表與公式</b>：<code>```mermaid</code> 區塊與 <code>$$…$$</code> 數學式自動繪製"
+    "message": "<b>圖表和公式</b>：自動顯示 Mermaid 圖表和 <code>$$…$$</code> 公式。"
   },
   "featReload": {
-    "message": "<b>自動更新</b>：用編輯器存檔後，畫面約一秒內更新，保留捲動位置與摺疊"
+    "message": "<b>自動更新</b>：在編輯器存檔後，畫面約一秒內更新，捲動位置不變。"
   },
   "step4Title": {
-    "message": "選用：程式碼區塊中英對齊"
+    "message": "選用：讓程式碼裡的中文對齊"
   },
   "step4Text": {
-    "message": "程式碼中的中文與框線字元表格預設已自動調整寬度；想要最佳效果可安裝免費的 <a href=\"https://github.com/be5invis/Sarasa-Gothic/releases\" target=\"_blank\" rel=\"noopener noreferrer\">更紗黑體 Sarasa Mono TC</a>，安裝後完全重新啟動 Chrome（網址列輸入 <code>chrome://restart</code>）。"
+    "message": "安裝免費字型<a href=\"https://github.com/be5invis/Sarasa-Gothic/releases\" target=\"_blank\" rel=\"noopener noreferrer\">更紗黑體 Sarasa Mono TC</a>，再到網址列輸入 <code>chrome://restart</code> 重新啟動 Chrome。"
   },
   "changelog": {
     "message": "更新紀錄"
   },
   "toggleSidebar": {
-    "message": "顯示／收合側邊欄"
+    "message": "顯示或隱藏側邊欄"
   },
   "skipToContent": {
     "message": "跳到內容"
@@ -997,19 +997,19 @@
     "message": "主題"
   },
   "toolFontSize": {
-    "message": "字級：$1"
+    "message": "字體大小：$1"
   },
   "toolFontSizeTitle": {
-    "message": "字體大小：整篇文件等比縮放（+／−／0 鍵）"
+    "message": "字體大小（按 +、−、0 調整）"
   },
   "fontMenu": {
     "message": "字體大小"
   },
   "fontLarger": {
-    "message": "放大"
+    "message": "放大字體"
   },
   "fontSmaller": {
-    "message": "縮小"
+    "message": "縮小字體"
   },
   "fontReset": {
     "message": "重設（$1）"
@@ -1033,10 +1033,10 @@
     "message": "高對比"
   },
   "paletteGreen": {
-    "message": "護眼綠"
+    "message": "綠色"
   },
   "paletteGraphite": {
-    "message": "石墨"
+    "message": "灰色"
   },
   "paletteCustom": {
     "message": "自訂"
@@ -1051,7 +1051,7 @@
     "message": "強調色"
   },
   "colorSv": {
-    "message": "飽和度與亮度（方向鍵調整）"
+    "message": "飽和度和亮度（用方向鍵調整）"
   },
   "colorHue": {
     "message": "色相"
@@ -1072,7 +1072,7 @@
     "message": "請輸入色碼，例如 #1e1e2e"
   },
   "colorLowContrast": {
-    "message": "對比不足，文字不易閱讀（建議 4.5:1 以上）：$1"
+    "message": "對比太低，不好閱讀：$1"
   },
   "settingsExport": {
     "message": "匯出設定"
@@ -1081,48 +1081,279 @@
     "message": "匯入設定…"
   },
   "settingsImportHint": {
-    "message": "選擇從 Markloupe 匯出的設定檔。授權資料夾與閱讀位置不在檔案中。"
+    "message": "請選擇匯出的設定檔。不含資料夾授權、閱讀位置。"
   },
   "importDone": {
     "message": "已匯入 $1 項設定"
   },
   "importPartial": {
-    "message": "已匯入 $1 項設定，略過 $2 個不合法的值"
+    "message": "已匯入 $1 項設定，有 $2 項格式不對，沒有匯入"
   },
   "importInvalid": {
     "message": "這不是 Markloupe 的設定檔"
   },
   "optWebAccess": {
-    "message": "也在網頁上的 .md 檔案啟用"
+    "message": "允許在所有網站開啟 .md 檔"
   },
   "optSiteAccess": {
-    "message": "在 $1 啟用"
+    "message": "允許在 $1 開啟 .md 檔"
   },
   "siteRemove": {
     "message": "移除 $1 的權限"
   },
   "optWebAccessNote": {
-    "message": "Chrome 會詢問是否允許讀取及變更所有網站上的資料。Markloupe 仍只在網址以 .md、.markdown、.mkd 或 .mdx 結尾時執行。已開啟的分頁要重新整理。只想授權單一網站時，開啟那個網站的 .md 後點 Markloupe 圖示。"
+    "message": "Chrome 會詢問權限：讀取和變更所有網站的資料。Markloupe 只在網址以 .md、.markdown、.mkd、.mdx 結尾時執行。"
   },
   "optWebAccessHint": {
-    "message": "授權前 Chrome 會先詢問。Markloupe 只在網址以 .md、.markdown、.mkd 或 .mdx 結尾時執行。"
+    "message": "Chrome 會詢問權限：讀取和變更所有網站的資料。Markloupe 只在網址以 .md、.markdown、.mkd、.mdx 結尾時執行。"
   },
   "optSync": {
-    "message": "同步設定到我的其他電腦"
+    "message": "同步設定到其他電腦"
   },
   "optSyncNote": {
-    "message": "透過瀏覽器帳號同步。授權資料夾、閱讀位置與編輯器網址只留在這台電腦。"
+    "message": "使用 Chrome 帳號同步。資料夾授權、閱讀位置和編輯器網址不會同步。"
   },
   "secCustomCss": {
     "message": "自訂 CSS"
   },
   "secCustomCssNote": {
-    "message": "加在閱讀頁上"
+    "message": "套用到閱讀頁"
   },
   "customCssPlaceholder": {
     "message": ".markdown-body h1 { color: teal; }"
   },
   "customCssTooLarge": {
-    "message": "自訂 CSS 超過 8 KB：已存在這台電腦，但不會同步"
+    "message": "自訂 CSS 超過 8 KB，只存在這台電腦，不會同步"
+  },
+  "foldThis": {
+    "message": "摺疊這一節"
+  },
+  "unfoldThis": {
+    "message": "展開這一節"
+  },
+  "printThis": {
+    "message": "只印這一節"
+  },
+  "more": {
+    "message": "更多"
+  },
+  "anchorCopied": {
+    "message": "已複製標題連結"
+  },
+  "sectionCopied": {
+    "message": "已複製這一節"
+  },
+  "tableRowsOf": {
+    "message": "$1／$2 列"
+  },
+  "tableFilterNamed": {
+    "message": "篩選「$1」表格"
+  },
+  "tableCopied": {
+    "message": "已複製，可以貼到試算表"
+  },
+  "output": {
+    "message": "輸出"
+  },
+  "outputTitle": {
+    "message": "複製、匯出、列印"
+  },
+  "copyDoc": {
+    "message": "複製全文"
+  },
+  "copyDocTitle": {
+    "message": "複製整份文件的 Markdown"
+  },
+  "copyPathTitle": {
+    "message": "複製檔案路徑和目前的行號"
+  },
+  "exportEmbedTitle": {
+    "message": "圖片一起存進檔案，沒有網路也看得到"
+  },
+  "exportLinkedTitle": {
+    "message": "檔案較小，圖片從原本的位置載入"
+  },
+  "printWithTocTitle": {
+    "message": "列印全部，開頭加上目錄"
+  },
+  "upgradeNotice": {
+    "message": "現在有三種介面可以選，在「版面」裡隨時能換。"
+  },
+  "upgradeLook": {
+    "message": "看看其他介面"
+  },
+  "shell": {
+    "message": "介面"
+  },
+  "shellEntry": {
+    "message": "搜尋框"
+  },
+  "shellToolbar": {
+    "message": "工具列"
+  },
+  "shellTabs": {
+    "message": "側邊標籤"
+  },
+  "shellEntryNote": {
+    "message": "功能都收在上方的搜尋框裡"
+  },
+  "shellToolbarNote": {
+    "message": "按鈕在上方，目錄在左邊"
+  },
+  "shellTabsNote": {
+    "message": "功能分成五個標籤，在右邊"
+  },
+  "layoutTab": {
+    "message": "版面"
+  },
+  "layoutTitle": {
+    "message": "介面、主題、寬度、字體大小"
+  },
+  "widthShort": {
+    "message": "寬度"
+  },
+  "widthCustomShort": {
+    "message": "自訂"
+  },
+  "widthOf": {
+    "message": "寬度：$1"
+  },
+  "themeOf": {
+    "message": "主題：$1"
+  },
+  "shellOf": {
+    "message": "介面：$1"
+  },
+  "fontResetShort": {
+    "message": "恢復原本大小"
+  },
+  "wholeDoc": {
+    "message": "整份文件"
+  },
+  "thisSection": {
+    "message": "這一節：$1"
+  },
+  "editorOpen": {
+    "message": "用編輯器開啟"
+  },
+  "focusName": {
+    "message": "專注模式"
+  },
+  "copyGroup": {
+    "message": "複製"
+  },
+  "pinSide": {
+    "message": "固定在側邊（t）"
+  },
+  "unpinSide": {
+    "message": "取消固定（t）"
+  },
+  "tabDo": {
+    "message": "功能"
+  },
+  "removedFromList": {
+    "message": "已從清單移除「$1」"
+  },
+  "searchAll": {
+    "message": "搜尋章節、檔案或功能"
+  },
+  "searchAllTitle": {
+    "message": "搜尋（/）"
+  },
+  "searchHeadings": {
+    "message": "章節"
+  },
+  "searchNone": {
+    "message": "找不到「$1」"
+  },
+  "clear": {
+    "message": "清除"
+  },
+  "popupLocalNow": {
+    "message": "這個分頁是本機檔案"
+  },
+  "popupLocalOk": {
+    "message": "可以閱讀本機檔案"
+  },
+  "popupSiteNow": {
+    "message": "在這個網站開啟 .md 檔"
+  },
+  "popupSearch": {
+    "message": "搜尋設定或文件"
+  },
+  "popupNone": {
+    "message": "找不到相符的設定或文件"
+  },
+  "popupMain": {
+    "message": "主題與配色"
+  },
+  "popupDocs": {
+    "message": "文件"
+  },
+  "popupShortcuts": {
+    "message": "快捷鍵"
+  },
+  "popupMore": {
+    "message": "其他"
+  },
+  "popupBack": {
+    "message": "返回"
+  },
+  "popupFiles": {
+    "message": "檔案"
+  },
+  "popupText": {
+    "message": "文字"
+  },
+  "popupSync": {
+    "message": "同步與備份"
+  },
+  "popupCustomColors": {
+    "message": "自訂配色"
+  },
+  "appliesNow": {
+    "message": "立刻套用到所有分頁"
+  },
+  "appliesLater": {
+    "message": "重新整理分頁後套用"
+  },
+  "colon": {
+    "message": "："
+  },
+  "refreshLocalShort": {
+    "message": "本機"
+  },
+  "refreshAllShort": {
+    "message": "全部"
+  },
+  "popupWeb": {
+    "message": "網頁上的 .md 檔"
+  },
+  "recentCleared": {
+    "message": "已清除最近紀錄"
+  },
+  "colorAdjust": {
+    "message": "調整顏色"
+  },
+  "grantPathLater": {
+    "message": "存檔一次後會顯示完整路徑"
+  },
+  "grantTip4": {
+    "message": "Markloupe 可以讀取和修改這些資料夾，其他網頁不行。"
+  },
+  "webOneSite": {
+    "message": "只要允許一個網站時，先開啟那個網站的 .md 檔，再按 Markloupe 圖示。"
+  },
+  "keysTitle": {
+    "message": "快捷鍵"
+  },
+  "keySearch": {
+    "message": "搜尋章節、檔案或功能"
+  },
+  "keyFont": {
+    "message": "放大、縮小字體"
+  },
+  "featShell": {
+    "message": "<b>介面</b>：有三種可以選，在「版面」裡切換。"
   }
 }

@@ -239,7 +239,7 @@ await run(async () => {
       writeFileSync(file, '# 缺圖\n\n![甲](img/none.png) ![甲](img/none.png) ![乙](img/fake.png) ![丙](img/pic.png)\n')
       await dp.reload()
       await dp.waitForSelector('#ml-root .markdown-body h1')
-      assert.equal((await exportDocx(dp)).toast, '已匯出 docx-svg.docx；2 張圖片無法嵌入，改以替代文字表示')
+      assert.equal((await exportDocx(dp)).toast, '已匯出 docx-svg.docx。有 2 張圖片無法放進檔案，改顯示替代文字')
     } finally {
       await dp.close()
     }
@@ -443,7 +443,7 @@ await run(async () => {
     try {
       await gotoPopup(pop)
       await pop.waitForFunction(() => document.querySelector('#docx-template-name').textContent === '未使用')
-      for (const [f, msg] of [['not-docx.docx', '無法讀取'], ['no-styles.docx', '這個檔案沒有 Word 樣式']]) {
+      for (const [f, msg] of [['not-docx.docx', '讀不到範本'], ['no-styles.docx', '這個檔案沒有 Word 樣式']]) {
         await pop.setInputFiles('#docx-template-file', join(dir, f))
         await pop.waitForFunction(m => document.querySelector('#status').textContent.startsWith(m), msg)
       }

@@ -242,8 +242,8 @@ export const sw = ctx.serviceWorkers()[0] || (await ctx.waitForEvent('servicewor
 export const extId = sw.url().split('/')[2]
 // macOS 的 CI 上，第一份文件常超過 5 秒才渲染完成
 export const page = await openDoc(localUrl, 30000)
-export const notUtf8Text = '這個檔案目前不是 UTF-8 編碼，畫面保留先前的內容'
-export const emptyText = '這個檔案目前是空的，畫面保留先前的內容'
+export const notUtf8Text = '檔案不是 UTF-8 編碼，畫面保留舊內容'
+export const emptyText = '檔案目前是空的，畫面保留舊內容'
 /**
  * 這一頁內容是 text 的通知。shown：目前有幾則；appeared：出現過幾次，很快又收起的也算；
  * after(since, what)：等到通知出現，since 是檔案變成那種狀態之前的時間，通知要從那之後滿 2 秒才出現
@@ -304,7 +304,7 @@ export const revokeFolders = () =>
     for (const r of await Markloupe.Roots.list()) await Markloupe.Roots.remove(r.id)
   })
 /** 按工具列的匯出並選擇模式，回傳下載的 HTML 內容與存檔路徑 */
-export async function exportFrom(pg, mode = '圖片保留連結') {
+export async function exportFrom(pg, mode = '圖片連結') {
   await pg.click('.ml-tool-export')
   const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click(`.ml-menu-item:has-text("${mode}")`)])
   const file = join(work, `export-${Date.now()}-${dl.suggestedFilename()}`)
