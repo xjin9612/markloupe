@@ -5,16 +5,26 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
 ;(() => {
   const { h } = Markloupe
-  let current = null // { el, anchor, cleanup }
+  let current = null // { el, anchor, cleanup, title }
 
   Markloupe.closeMenu = function ({ restoreFocus = false } = {}) {
     if (!current) return
-    const { el, anchor, cleanup } = current
+    const { el, anchor, cleanup, title } = current
     current = null
     cleanup()
     el.remove()
+    if (title) anchor.title = title
     anchor?.setAttribute('aria-expanded', 'false')
     if (restoreFocus) anchor?.focus()
+  }
+
+  /** 展開的東西 el 對齊按鈕 anchor：左緣對齊，右邊放不下就改為右緣對齊，都放不下時往視窗內收。動畫從按鈕的位置展開 */
+  Markloupe.alignTo = function (el, anchor) {
+    const r = anchor.getBoundingClientRect()
+    const room = document.documentElement.clientWidth - 8 - el.offsetWidth
+    const x = Math.max(8, r.left <= room ? r.left : Math.min(r.right - el.offsetWidth, room))
+    el.style.left = `${x}px`
+    el.style.transformOrigin = `${r.left + r.width / 2 - x}px 0`
   }
 
   /** 選單是否正由這個按鈕開著（再按一次按鈕＝關閉） */
@@ -64,12 +74,13 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     document.body.append(el)
     Markloupe.glide(el, '.ml-menu-item')
 
-    // 位置：預設貼在按鈕下方靠右對齊，下方放不下就放到上方；超出視窗時往內收
+    // 位置：貼在按鈕下方，放不下就放到上方；超出視窗時往內收
     const r = anchor.getBoundingClientRect()
     const above = r.bottom + 6 + el.offsetHeight > innerHeight - 8 && r.top > el.offsetHeight + 14
-    const pos = at || { x: r.right - el.offsetWidth, y: above ? r.top - el.offsetHeight - 6 : r.bottom + 6 }
-    el.style.left = `${Math.max(8, Math.min(pos.x, innerWidth - el.offsetWidth - 8))}px`
-    el.style.top = `${Math.max(8, Math.min(pos.y, innerHeight - el.offsetHeight - 8))}px`
+    if (at) el.style.left = `${Math.max(8, Math.min(at.x, innerWidth - el.offsetWidth - 8))}px`
+    else Markloupe.alignTo(el, anchor)
+    const y = at ? at.y : above ? r.top - el.offsetHeight - 6 : r.bottom + 6
+    el.style.top = `${Math.max(8, Math.min(y, innerHeight - el.offsetHeight - 8))}px`
 
     const onKey = e => {
       const i = buttons.indexOf(document.activeElement)
@@ -106,6 +117,10 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       },
     }
     anchor.setAttribute('aria-expanded', 'true')
+    // 滑鼠停在按鈕上時瀏覽器的說明框會蓋住選單：開著時先拿掉
+    const { title } = anchor
+    anchor.removeAttribute('title')
+    current.title = title
     ;(buttons.find(b => b.classList.contains('checked')) || buttons[0]).focus()
   }
 })()
