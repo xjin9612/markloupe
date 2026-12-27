@@ -258,8 +258,8 @@ await run(async () => {
       await ctx.grantPermissions(['clipboard-read', 'clipboard-write'])
       await mp.waitForSelector('.ml-mermaid-view svg')
       const cases = {
-        '複製這一節': async () => (await mp.locator('.markdown-body h3').first().hover(), mp.locator('.markdown-body h3 .ml-heading-copy').first().click()),
-        表格複製: async () => (await mp.locator('.ml-table table').hover(), mp.locator('.ml-table-bar [aria-haspopup=menu]').click()),
+        標題的更多: async () => (await mp.locator('.markdown-body h3').first().hover(), mp.locator('.markdown-body h3 .ml-heading-more').first().click()),
+        表格複製: async () => (await mp.locator('.ml-table table').hover(), mp.locator('.ml-table-copy').click()),
         圖表圖片: async () => (await mp.locator('.ml-mermaid').hover(), mp.locator('.ml-mermaid-image').click()),
         主題: () => mp.click('.ml-tool-theme'),
       }
@@ -278,7 +278,7 @@ await run(async () => {
       // 第二個「狀態」：前面有 n 段（各兩行）、大標題與甲節
       const twin = mp.locator('.markdown-body h3').nth(1)
       await twin.hover()
-      await twin.locator('.ml-heading-copy').click()
+      await twin.locator('.ml-heading-more').click()
       await mp.click('.ml-menu-item:has-text("複製檔案位置")')
       await mp.waitForSelector('.ml-toast.show')
       const line = readFileSync(file, 'utf8').split('\n').lastIndexOf('### 狀態') + 1

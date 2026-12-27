@@ -1340,5 +1340,8 @@
   },
   "orphanNotice": {
     "message": "Markloupe 已更新，請重新整理這一頁"
+  },
+  "codeBlock": {
+    "message": "程式碼"
   }
 }

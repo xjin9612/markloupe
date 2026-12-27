@@ -92,23 +92,6 @@
   :is(html.markloupe, html.ml-ui) .ml-lk:hover { background: var(--well-2); }
 }
 :is(html.markloupe, html.ml-ui) :is(.ml-button, .ml-x, .ml-lk):active { box-shadow: var(--press); }
-/* 區塊工具的小按鈕 */
-html.markloupe .ml-btn {
-  box-sizing: border-box;
-  min-height: 24px;
-  padding: 5px 8px;
-  border: 1px solid var(--frame);
-  border-radius: var(--ml-radius-sm);
-  background: var(--sheen);
-  box-shadow: var(--rim), 0 1px 2px rgb(18 28 56 / .1);
-  color: var(--fg);
-  font: 12px/1 var(--ml-font);
-  white-space: nowrap;
-  cursor: pointer;
-}
-html.markloupe .ml-btn:hover { background: var(--well-2); }
-html.markloupe .ml-btn:active { box-shadow: var(--press); }
-html.markloupe .ml-btn:disabled { color: var(--accent); cursor: default; }
 /* 按鍵 */
 :is(html.markloupe, html.ml-ui) .ml-key {
   display: inline-grid;

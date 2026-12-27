@@ -1340,5 +1340,8 @@
   },
   "orphanNotice": {
     "message": "Markloupe 已更新，请刷新这一页"
+  },
+  "codeBlock": {
+    "message": "代码"
   }
 }

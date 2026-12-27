@@ -85,8 +85,8 @@ await run(async () => {
   await check('刪除線與表格對齊', async () => {
     assert.equal(await page.textContent('.markdown-body s'), '刪除線')
     assert.equal(await page.$eval('.ml-table td:nth-child(2)', el => getComputedStyle(el).textAlign), 'right')
-    // 文件內容不保留 style；表格工具列的寬度上限由 table.js 寫入，不算
-    assert.equal(await page.locator('.markdown-body [style]:not(td):not(th):not(table):not(.ml-table-bar)').count(), 0)
+    // 文件內容不保留 style
+    assert.equal(await page.locator('.markdown-body [style]:not(td):not(th):not(table)').count(), 0)
   })
   await check('==mark== 與 Alert', async () => {
     assert.equal(await page.textContent('.markdown-body mark'), '螢光標記')
@@ -279,7 +279,7 @@ await run(async () => {
       return `${s.outlineStyle} ${s.outlineWidth}`
     })
     assert.equal(outline, 'solid 2px')
-    const small = await page.$$eval('#ml-root :is(button:not(.ml-heading-copy), .ml-row, .ml-table-filter)', els =>
+    const small = await page.$$eval('#ml-root :is(button, .ml-row, .ml-table-filter)', els =>
       els
         .filter(el => el.offsetParent)
         .map(el => {
@@ -796,7 +796,7 @@ await run(async () => {
     assert.equal(await attrs(page, '.markdown-body a[href="https://example.com"]'), '_blank|noopener noreferrer')
     assert.equal(await attrs(p4, '.markdown-body a[href="https://example.com"]'), '_blank|noopener noreferrer')
     assert.equal(await attrs(p4, '.markdown-body a[href="./other.md"]'), '|')
-    assert.equal(await page.locator('.markdown-body a[target]:is(.ml-anchor, [href^="#"])').count(), 0)
+    assert.equal(await page.locator('.markdown-body a[target][href^="#"]').count(), 0)
   })
   await check('非 .md 網址不接管', async () => {
     await p4.goto(`http://127.0.0.1:${port}/notes.txt`)
@@ -959,7 +959,7 @@ await run(async () => {
     writeFileSync(join(dir, 'pic.png'), PNG)
     const op = await openDoc(pathToFileURL(join(dir, 'obsidian.md')).href)
     try {
-      const links = await op.$$eval('.markdown-body :is(p, td) > a:not(.ml-anchor)', els => els.map(a => [a.getAttribute('href'), a.textContent]))
+      const links = await op.$$eval('.markdown-body :is(p, td) > a', els => els.map(a => [a.getAttribute('href'), a.textContent]))
       assert.deepEqual(links, [
         ['Other%20Note.md', 'Other Note'],
         ['Folder/Sub%20Note.md', '別名'],
@@ -1025,7 +1025,7 @@ await run(async () => {
       assert.ok(await lp.$eval('.markdown-body .ml-code:last-of-type code', c => c.classList.contains('code-digits-4')))
       await ctx.grantPermissions(['clipboard-read', 'clipboard-write'])
       await lp.bringToFront()
-      await lp.click('.ml-code >> nth=0 >> .ml-btn:has-text("複製")')
+      await lp.click('.ml-code >> nth=0 >> .ml-code-copy')
       await until(async () => (await lp.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n') === 'const a = 1\nconst b = 2\n/* 跨行\n註解 */\nconst c = 3\n')
     } finally {
       await lp.close()

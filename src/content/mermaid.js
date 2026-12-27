@@ -149,16 +149,16 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       y = 0
       apply()
     }
-    const btn = (cls, text, title, fn) => h('button', { class: `ml-btn ${cls}`, text, title, on: { click: fn } })
-    const zoomBtns = [
-      btn('ml-mermaid-zoom', '+', t('zoomIn'), () => zoomCenter(1.25)),
-      btn('ml-mermaid-zoom', '−', t('zoomOut'), () => zoomCenter(0.8)),
-      btn('ml-mermaid-zoom', t('zoomReset'), t('zoomReset'), reset),
-    ]
-    const fullBtn = btn('ml-mermaid-full-btn', t('tableFullscreen'), t('mermaidFullscreenTitle'), () => toggle())
+    const zoomBtn = (icon, key, fn) => Markloupe.toolButton(icon, t(key), fn, { iconOnly: true, cls: 'ml-mermaid-zoom' })
+    let fullBtn = null
+    const fill = () => {
+      fullBtn = Markloupe.toolButton('expand', t('tableFullscreen'), () => toggle(), { title: t('mermaidFullscreenTitle'), iconOnly: true, cls: 'ml-mermaid-full-btn' })
+      return { zoom: [zoomBtn('plus', 'zoomIn', () => zoomCenter(1.25)), zoomBtn('minus', 'zoomOut', () => zoomCenter(0.8)), zoomBtn('reset', 'zoomReset', reset)], full: fullBtn }
+    }
     const toggle = force => {
+      Markloupe.tools.fill(wrap)
       const on = wrap.classList.toggle('ml-mermaid-full', typeof force === 'boolean' ? force : undefined)
-      fullBtn.textContent = t(on ? 'tableExitFullscreen' : 'tableFullscreen')
+      Markloupe.setToolButton(fullBtn, on ? 'close' : 'expand', t(on ? 'tableExitFullscreen' : 'tableFullscreen'), { title: t(on ? 'tableExitFullscreen' : 'mermaidFullscreenTitle') })
       document.documentElement.classList.toggle('ml-noscroll', on)
       reset()
       Markloupe.fullscreenChanged(wrap, on, t('mermaidDialog'), fullBtn)
@@ -198,7 +198,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       v.addEventListener('pointerup', up)
       v.addEventListener('pointercancel', up)
     })
-    return [fullBtn, ...zoomBtns]
+    return { fill, toggle }
   }
 
   /** 圖表的大小（CSS px）：取自 viewBox，沒有時取 width／height 屬性 */
@@ -286,7 +286,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     })
   }
 
-  function imageMenu(wrap) {
+  /** 圖片選單的項目 */
+  function imageItems(wrap) {
     const name = () => Markloupe.sectionTitle(wrap) || Markloupe.docBaseName()
     const download = async kind => {
       try {
@@ -304,35 +305,27 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         Markloupe.toast(t('imageFailed'))
       }
     }
-    const btn = h('button', {
-      class: 'ml-btn ml-mermaid-image',
-      text: t('mermaidImage'),
-      title: t('mermaidImageTitle'),
-      attrs: { 'aria-haspopup': 'menu', 'aria-expanded': 'false' },
-      on: {
-        click: () => {
-          if (Markloupe.menuOpenFor(btn)) return Markloupe.closeMenu()
-          // 一般 http 網頁沒有剪貼簿 API，無法寫入圖片
-          const canCopy = !!navigator.clipboard?.write && typeof ClipboardItem === 'function'
-          Markloupe.openMenu({
-            anchor: btn,
-            label: t('mermaidImage'),
-            items: [
-              { label: t('imageCopyPng'), fn: copy, disabled: canCopy ? undefined : t('imageCopyUnavailable') },
-              { label: t('imageDownloadPng'), fn: () => download('png') },
-              { label: t('imageDownloadSvg'), fn: () => download('svg') },
-            ],
-          })
-        },
-      },
-    })
-    return btn
+    return () => {
+      // 一般 http 網頁沒有剪貼簿 API，無法寫入圖片
+      const canCopy = !!navigator.clipboard?.write && typeof ClipboardItem === 'function'
+      return [
+        { label: t('imageCopyPng'), icon: 'copy', fn: copy, disabled: canCopy ? undefined : t('imageCopyUnavailable') },
+        { label: t('imageDownloadPng'), icon: 'download', fn: () => download('png') },
+        { label: t('imageDownloadSvg'), icon: 'download', fn: () => download('svg') },
+      ]
+    }
+  }
+
+  function syncSource(wrap) {
+    const b = wrap.querySelector('.ml-mermaid-toggle')
+    const on = wrap.classList.contains('ml-mermaid-source')
+    if (b) Markloupe.setToolButton(b, on ? 'image' : 'code', t(on ? 'mermaidChart' : 'mermaidSource'), { title: t('mermaidToggleTitle'), others: [t('mermaidChart'), t('mermaidSource')] })
   }
 
   /** 顯示圖或原始碼 */
   function showSource(wrap, on) {
     wrap.classList.toggle('ml-mermaid-source', on)
-    wrap.querySelector('.ml-mermaid-toggle').textContent = t(on ? 'mermaidChart' : 'mermaidSource')
+    syncSource(wrap)
   }
 
   function setSvg(wrap, svg, theme) {
@@ -415,15 +408,32 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       wrap.classList.add('ml-mermaid')
       wrap.dataset.mlMermaidCode = code.textContent
       const view = h('div', { class: 'ml-mermaid-view ml-mermaid-pending', text: t('mermaidPending') })
-      const toggle = h('button', {
-        class: 'ml-btn ml-mermaid-toggle',
-        title: t('mermaidToggleTitle'),
-        on: { click: () => showSource(wrap, !wrap.classList.contains('ml-mermaid-source')) },
+      wrap.querySelector('.ml-code-lang').textContent = t('mermaidChart')
+      const full = fullscreenControls(wrap)
+      const images = imageItems(wrap)
+      const flip = () => showSource(wrap, !wrap.classList.contains('ml-mermaid-source'))
+      const copy = async () => Markloupe.toast(t((await Markloupe.copyText(wrap.dataset.mlMermaidCode)) ? 'copied' : 'mdCopyFailed'))
+      // 蓋掉 processCodeBlocks 排定的程式碼按鈕
+      Markloupe.tools.add(wrap, () => {
+        const { zoom, full: fullBtn } = full.fill()
+        const drawn = () => !!wrap.dataset.mlMermaidTheme
+        const more = Markloupe.moreButton(() => [
+          { label: t(wrap.classList.contains('ml-mermaid-source') ? 'mermaidChart' : 'mermaidSource'), icon: 'code', fn: flip },
+          { label: t('copy'), icon: 'copy', fn: copy },
+          ...(drawn() ? [{ label: t('tableFullscreen'), icon: 'expand', fn: () => full.toggle(true) }, ...images()] : []),
+        ])
+        wrap.querySelector('.ml-code-bar').append(
+          Markloupe.kit([
+            Markloupe.toolButton('code', '', flip, { cls: 'ml-mermaid-toggle' }),
+            ...zoom,
+            Markloupe.toolButton('image', t('mermaidImage'), null, { title: t('mermaidImageTitle'), cls: 'ml-mermaid-image', menu: images }),
+            Markloupe.toolButton('copy', t('copy'), copy, { cls: 'ml-code-copy' }),
+            more,
+            fullBtn,
+          ]),
+        )
+        syncSource(wrap)
       })
-      const lang = wrap.querySelector('.ml-code-lang')
-      if (lang) lang.after(toggle)
-      else wrap.querySelector('.ml-code-bar').prepend(toggle)
-      toggle.after(...fullscreenControls(wrap), imageMenu(wrap))
       wrap.insertBefore(view, wrap.querySelector('pre'))
       showSource(wrap, false)
       const key = `${themeNow()}\n${wrap.dataset.mlMermaidCode}`

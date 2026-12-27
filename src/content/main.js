@@ -217,6 +217,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       })
 
       this.offerShells()
+      Markloupe.tools.near()
 
       if (location.hash) this.scrollToHash()
       else if (this.settings.rememberScroll) this.restoreScroll()
@@ -393,15 +394,18 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
       Markloupe.applyLineRanges(this.article, this.md.markloupeNonce)
       const headings = Markloupe.processHeadings(this.article)
+      Markloupe.tools.reset()
       for (const el of headings) {
-        if (el.dataset.mlLine == null) continue // 原文中以 HTML 寫的標題沒有行號，無法切出章節
-        const copyBtn = h('button', {
-          class: 'ml-heading-copy',
-          title: t('headingCopy'),
-          attrs: { 'aria-label': t('headingCopy'), 'aria-haspopup': 'menu', 'aria-expanded': 'false' },
-          on: { click: e => (e.preventDefault(), Markloupe.menuOpenFor(copyBtn) ? Markloupe.closeMenu() : this.copyMenu(copyBtn, el)) },
-        }, [Markloupe.icon('copy')])
-        el.querySelector('.ml-anchor').after(copyBtn)
+        const hasLine = el.dataset.mlLine != null // 原文中以 HTML 寫的標題沒有行號，無法切出章節
+        Markloupe.tools.add(el, () =>
+          Markloupe.addHeadingTools(el, {
+            fold: el.parentElement === this.article ? () => this.foldSection(el) : undefined,
+            link: () => this.copyAnchor(el),
+            copy: hasLine ? () => this.copyContent(el) : undefined,
+            location: hasLine ? () => this.copyLocation(el) : undefined,
+            print: () => this.print({ section: el }),
+          }),
+        )
       }
       Markloupe.processTaskLists(this.article, this.md.markloupeNonce)
       this.panel.setStats(Markloupe.readingStats(this.article)) // 在加上程式碼、表格等按鈕之前，按鈕文字才不會算進字數
@@ -452,6 +456,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       else this.holdPosition(target)
       this.tables.forEach((t, i) => tableStates[i]?.full && t.setState(tableStates[i]))
       if (mermaidFull) this.restoreMermaidFull(mermaidFull.dataset.mlMermaidCode, mermaidIndex)
+      Markloupe.tools.near()
     }
 
     /** 自動更新前全螢幕的 Mermaid 圖表：找原文相同、位置最接近的一張重新開啟 */
@@ -751,21 +756,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       return this.linesCache
     }
 
-    /**
-     * 複製選單：內容（分享，Markdown 原文並附上 HTML 格式）或位置（給 AI，路徑與行號）
-     * @param {HTMLElement} [heading] 只複製這一節；省略時為整份文件
-     */
-    copyMenu(anchor, heading) {
-      Markloupe.openMenu({
-        anchor,
-        label: t('copyMenu'),
-        items: [
-          { label: t(heading ? 'headingCopy' : 'copyContent'), icon: 'copy', fn: () => this.copyContent(heading) },
-          { label: t('copyLocation'), icon: 'file', fn: () => this.copyLocation(heading) },
-        ],
-      })
-    }
-
+    /** 複製 Markdown 原文並附上 HTML 格式；heading 省略時為整份文件 */
     async copyContent(heading) {
       let text = this.raw
       let nodes = Array.from(this.article.childNodes)
@@ -777,7 +768,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       // 有剪貼簿 API 時圖表換成圖片；一般 http 網頁只能同步複製，等不了轉圖，維持原樣
       const canWait = !!navigator.clipboard?.write && typeof ClipboardItem === 'function'
       const ok = await Markloupe.copyRich(text, canWait ? Markloupe.clipboardHtml(nodes) : Markloupe.staticHtml(nodes))
-      Markloupe.toast(t(ok ? 'mdCopied' : 'mdCopyFailed'))
+      Markloupe.toast(t(!ok ? 'mdCopyFailed' : heading ? 'sectionCopied' : 'mdCopied'))
     }
 
     async copyLocation(heading) {
@@ -1153,6 +1144,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     onScroll() {
       this.checkHeld()
       this.ui.onScroll()
+      if (!this.isRaw) Markloupe.tools.near()
       this.toc.update()
       if (this.settings.rememberScroll && this.saveScroll) this.saveScroll()
     }
