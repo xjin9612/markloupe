@@ -280,15 +280,15 @@ await run(async () => {
       await sw.evaluate(() => self.mlRestoreFetch())
     }
   })
-  await check('窄視窗的中文表格：短的文字與日期不拆行，長的文字一行至少 6 個字；列印與拖拉欄寬時不受限', async () => {
+  await check('窄視窗的中文表格：短的文字、日期與數值不拆行，長的文字一行至少 6 個字；列印與拖拉欄寬時不受限', async () => {
     const file = join(work, 'cjk-table.md')
     writeFileSync(file, `# 表格
 
-| 項目 | 負責人 | 狀態 | 期限 | 說明 |
-|---|---|---|---|---|
-| 登入頁改版 | 林雅婷 | 進行中 | 2026-12-31 | 需要與設計團隊確認登入流程的細節，並補上錯誤訊息的文案 |
-| 報表 | 𠮷𠮷田𠮷𠮷𠮷 | 未開始 | 2027-01-15 | 匯出格式支援 CSV 與 Excel，並保留欄位順序與篩選條件 |
-| 一二三四五六 | 王小明 | 完成 | 2027-02-01 | 一二三四五六七 |
+| 項目 | 負責人 | 狀態 | 期限 | 說明 | 延遲 |
+|---|---|---|---|---|---|
+| 登入頁改版 | 林雅婷 | 進行中 | 2026-12-31 | 需要與設計團隊確認登入流程的細節，並補上錯誤訊息的文案 | 1,147 ms |
+| 報表 | 𠮷𠮷田𠮷𠮷𠮷 | 未開始 | 2027-01-15 | 匯出格式支援 CSV 與 Excel，並保留欄位順序與篩選條件 | 1h 30m |
+| 一二三四五六 | 王小明 | 完成 | 2027-02-01 | 一二三四五六七 | 5 min |
 `)
     const np = await openDoc(pathToFileURL(file).href)
     try {
@@ -308,7 +308,7 @@ await run(async () => {
           ),
         )
       const rows = await cells()
-      for (const row of rows) for (const i of [0, 1, 2, 3]) assert.equal(row[i].lines, 1, `第 ${i + 1} 欄：${JSON.stringify(rows)}`)
+      for (const row of rows) for (const i of [0, 1, 2, 3, 5]) assert.equal(row[i].lines, 1, `第 ${i + 1} 欄：${JSON.stringify(rows)}`)
       assert.ok(rows[1][4].em >= 5.9, `說明欄寬 ${rows[1][4].em} 個字`)
       const wrap = await np.$$eval('.markdown-body td', els => Object.fromEntries(els.map(el => [el.textContent, getComputedStyle(el).whiteSpace])))
       assert.deepEqual([wrap['一二三四五六'], wrap['𠮷𠮷田𠮷𠮷𠮷'], wrap['一二三四五六七']], ['nowrap', 'nowrap', 'normal'], '6 個字以內不折行，罕用字算一個字')
