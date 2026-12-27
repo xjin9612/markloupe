@@ -1246,6 +1246,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       const id = hashId()
       const el = id && document.getElementById(id)
       if (!el) return
+      if (el.closest('.ml-later')) this.showAll()
       Markloupe.revealElement(this.article, el)
       el.scrollIntoView({ block: 'start' })
       this.toc.setTarget(el)
