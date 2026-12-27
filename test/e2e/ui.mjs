@@ -97,19 +97,25 @@ async function moved(pg, states) {
   }
 }
 
+/** 改變寬度或打開面板後，版面在下一個影格才排好 */
+const settled = pg => pg.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
+
 /** 逐一檢查每種寬度；place 是目前打開的畫面，open 在每次改變寬度後重新打開它 */
 async function look(pg, place, found, widths = WIDTHS, open) {
   for (const width of widths) {
     await pg.setViewportSize({ width, height: 900 })
     await open?.(pg)
-    await pg.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
+    await settled(pg)
     for (const s of await pg.evaluate(scan)) found.push(`${place} ${width}px：${s}`)
   }
 }
 async function still(pg, place, found) {
   for (const states of [['hover'], ['active'], ['focus', 'focus-visible']]) for (const s of await moved(pg, states)) found.push(`${place} ${states[0]}：${s}`)
 }
-const none = found => assert.deepEqual([...new Set(found)].slice(0, 12), [], `共 ${found.length} 處`)
+const none = found => {
+  const list = [...new Set(found)]
+  assert.equal(list.length, 0, `共 ${list.length} 處：${list.slice(0, 20).join('；')}`)
+}
 
 /** 收起目前打開的，再打開第 i 個 sel；key 是面板收起時打開它的快捷鍵 */
 const opener = (sel, i = 0, key) => async pg => {
@@ -147,6 +153,7 @@ await run(async () => {
             for (const width of [1440, 360]) {
               await pg.setViewportSize({ width, height: 900 })
               await open(pg)
+              await settled(pg)
               await still(pg, `${view} ${width}px`, size)
             }
           }
