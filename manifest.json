@@ -116,7 +116,9 @@
         "src/content/parts.js",
         "src/content/panel.js",
         "src/content/shells.js",
+        "src/content/shell-entry.js",
         "src/content/shell-toolbar.js",
+        "src/content/shell-tabs.js",
         "src/content/main.js"
       ],
       "css": [

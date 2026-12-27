@@ -678,6 +678,7 @@ await run(async () => {
     setMacLanguage('zh-TW')
     try {
       const enSw = enCtx.serviceWorkers()[0] || (await enCtx.waitForEvent('serviceworker'))
+      await enSw.evaluate(() => Markloupe.saveSettings({ shell: 'toolbar' }))
       const ep = await enCtx.newPage()
       await ep.goto(localUrl)
       await ep.waitForSelector('#ml-root .markdown-body h1')

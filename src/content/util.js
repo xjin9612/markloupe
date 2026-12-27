@@ -293,8 +293,37 @@ function deferToast() {
   const el = document.querySelector('.ml-toast.show')
   if (!el || !document.querySelector('.ml-notice-first') || el.scrollHeight <= el.clientHeight + 1) return
   clearTimeout(Markloupe.toast.timer)
-  el.classList.remove('show')
+  hideToast()
   Markloupe.toast.deferred = true
+}
+
+function hideToast() {
+  document.querySelector('.ml-toast')?.classList.remove('show')
+  Markloupe.placeToast()
+}
+
+/** 重新計時，時間到就收起；提示下緣的線跟著縮短 */
+function countDown(el) {
+  const { toast } = Markloupe
+  clearTimeout(toast.timer)
+  toast.timer = setTimeout(hideToast, toast.ms)
+  el.style.setProperty('--ms', `${toast.ms}ms`)
+  el.classList.remove('ml-counting')
+  el.getBoundingClientRect() // 動畫從頭開始
+  el.classList.add('ml-counting')
+}
+
+/** 介面可以指定短暫提示顯示在哪個元素的位置：{ el, ready() 現在能不能用 }；為 null 時顯示在底部 */
+Markloupe.toastHost = null
+/** 放得進介面指定的位置（一行、最多一個按鈕）就顯示在那裡，否則在底部；介面的樣子變了也要重新決定 */
+Markloupe.placeToast = function () {
+  const el = document.querySelector('.ml-toast')
+  if (!el) return
+  const host = Markloupe.toastHost
+  const inside = !!host?.ready() && el.classList.contains('show') && el.querySelectorAll('button').length < 2
+  el.classList.toggle('ml-in-host', inside)
+  if (inside && el.scrollWidth > el.clientWidth) el.classList.remove('ml-in-host')
+  host?.el.classList.toggle('ml-talk', el.classList.contains('ml-in-host'))
 }
 
 /**
@@ -310,11 +339,11 @@ Markloupe.toast = function (text, actions = [], ms = 5000) {
   if (!el) {
     el = Markloupe.h('div', { class: 'ml-toast', attrs: { role: 'status' } })
     // 滑鼠停在提示上或焦點在提示的按鈕上時暫停倒數，離開後重新計時，才來得及按「復原」
-    const pause = () => clearTimeout(toast.timer)
-    const resume = () => {
+    const pause = () => {
       clearTimeout(toast.timer)
-      toast.timer = setTimeout(() => el.classList.remove('show'), toast.ms)
+      el.classList.remove('ml-counting')
     }
+    const resume = () => countDown(el)
     el.addEventListener('mouseenter', pause)
     el.addEventListener('focusin', pause)
     el.addEventListener('mouseleave', () => el.contains(document.activeElement) || resume())
@@ -333,18 +362,19 @@ Markloupe.toast = function (text, actions = [], ms = 5000) {
         text: a.label,
         on: {
           click: () => {
-            el.classList.remove('show')
+            hideToast()
             a.fn()
           },
         },
       }),
     )
   }
+  el.append(Markloupe.h('i', { class: 'ml-toast-time' }))
   toast.show = () => {
     toast.deferred = false
     el.classList.add('show')
-    clearTimeout(toast.timer)
-    toast.timer = setTimeout(() => el.classList.remove('show'), toast.ms)
+    Markloupe.placeToast()
+    countDown(el)
   }
   toast.show()
   deferToast()
@@ -353,7 +383,7 @@ Markloupe.toast = function (text, actions = [], ms = 5000) {
     close() {
       if (toast.current !== id) return
       toast.deferred = false
-      el.classList.remove('show')
+      hideToast()
     },
     dropActions() {
       if (toast.current !== id || el.matches(':hover') || el.contains(document.activeElement)) return

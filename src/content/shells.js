@@ -3,7 +3,7 @@
 var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
 ;(() => {
-  const { h } = Markloupe
+  const { h, t, icon, keyTitle } = Markloupe
   const root = document.documentElement
   const FAR = 300 // 捲動超過這個距離才顯示「回到頂部」（px）
 
@@ -27,6 +27,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.made = {}
       this.now = null
       this.fab = h('div', { class: 'ml-fab' }, [app.parts.changesButton(), app.parts.topButton('ml-button')])
+      // 原始文字模式的返回按鈕；工具列介面的按鈕自己會換成「返回閱讀」
+      this.back = h('button', { class: 'ml-button ml-lit ml-back', type: 'button', title: keyTitle('toolRawTitle'), on: { click: () => app.toggleRaw() } }, [icon('arrow-left'), h('span', { text: t('toolBack') })])
     }
 
     use(name) {
