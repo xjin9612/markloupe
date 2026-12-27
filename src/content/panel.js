@@ -130,6 +130,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.shutBtn.setAttribute('aria-label', left ? t('toggleSidebar') : label)
       this.clear()
       this.draw()
+      Markloupe.placeToast()
     }
 
     onShut() {
@@ -151,8 +152,9 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         clearTimeout(this.outTimer)
         this.outTimer = setTimeout(() => this.mode || this.hide(), 130)
       } else this.hide()
+      this.app.ui.panelClosed() // 打開面板的按鈕可能要先恢復顯示，才能取得焦點
       if (focus && inside) this.back?.()?.focus({ preventScroll: true })
-      this.app.ui.panelClosed()
+      Markloupe.placeToast()
     }
 
     hide() {
@@ -181,7 +183,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.wasSingle = this.single
       const two = !this.single
       let { tab } = this
-      if (!this.tabs.includes(tab)) tab = PAGES[tab] && this.tabs.includes('do') ? 'do' : 'toc'
+      if (!this.tabs.includes(tab)) tab = !PAGES[tab] ? 'toc' : this.tabs.includes('do') ? 'do' : this.tabs.includes('look') ? 'look' : 'toc'
       if (two && PAGES[tab]) tab = 'toc'
       if (tab !== this.tab) this.app.setView({ sideTab: tab })
       const paging = !two && !!PAGES[tab]

@@ -7,6 +7,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
   const CONTENT_TYPES = ['text/plain', 'text/markdown', 'text/x-markdown']
   const VIEW_KEY = 'markloupe:view' // 分頁狀態，存在 sessionStorage
   const NARROW = 900
+  const WIDE = 1200
   const NEAR_LINE = 40 // 標題頂端在基準線下方這個距離內，視為目前的標題（px）
   const JUMP_GAP = 14 // 跳到標題時與內容上緣的距離（px），與 shell.css 的 scroll-margin-top 一致
 
@@ -111,7 +112,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       // 分頁狀態：以全域預設值為底，套上本分頁先前的調整
       const saved = readView()
       this.view = {
-        tocHidden: saved.tocHidden ?? settings.tocHidden,
+        // 工具列以外的介面，視窗夠寬才一開始就把側邊拉開
+        tocHidden: saved.tocHidden ?? (settings.tocHidden || (settings.shell !== 'toolbar' && innerWidth < WIDE)),
         tocWidth: Math.max(Markloupe.SIDE_MIN, saved.tocWidth ?? settings.tocWidth),
         textWidth: saved.textWidth ?? settings.textWidth,
         focus: saved.focus ?? false, // 專注模式：只留內文
@@ -141,7 +143,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       // 平常看不到，按 Tab 移到時才出現：鍵盤使用者不必逐一經過側邊欄與工具列
       const skip = h('button', { class: 'ml-button ml-skip', type: 'button', text: t('skipToContent'), on: { click: () => this.focusContent() } })
       this.ui = new Markloupe.Shells(this)
-      this.root = h('div', { id: 'ml-root' }, [skip, this.panel.el, this.panel.shade, this.main, this.ui.fab, focusExit])
+      this.root = h('div', { id: 'ml-root' }, [skip, this.panel.el, this.panel.shade, this.main, this.ui.fab, this.ui.back, focusExit])
       document.body.append(this.root)
       this.applyView()
       this.ui.use(this.settings.shell)
@@ -213,6 +215,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
           this.applyLive()
         })
       })
+
+      this.offerShells()
 
       if (location.hash) this.scrollToHash()
       else if (this.settings.rememberScroll) this.restoreScroll()
@@ -670,6 +674,20 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       if (shell === this.settings.shell) return
       this.saveLive({ shell })
       this.useShell()
+    }
+
+    /** 從 2.0 以前的版本更新後，第一次開啟文件時提示可以換介面；只提示一次 */
+    async offerShells() {
+      const res = await chrome.runtime.sendMessage({ type: 'take-shell-notice' }).catch(() => null)
+      if (!res?.show) return
+      const close = Markloupe.notice(t('upgradeNotice'), [
+        { label: t('upgradeLook'), fn: () => {
+          close()
+          if (this.view.focus) this.toggleFocus(false)
+          this.ui.now.showLook()
+        } },
+        { label: t('close'), fn: () => close() },
+      ])
     }
 
     /** 換成設定的介面；正在讀的那一行留在原處，被上方的列蓋住時移到它的下緣 */

@@ -240,6 +240,8 @@ export const visible = (page, sel) => page.locator(sel).first().isVisible()
 
 export const sw = ctx.serviceWorkers()[0] || (await ctx.waitForEvent('serviceworker'))
 export const extId = sw.url().split('/')[2]
+// 各檔的操作以工具列介面為準；三種介面各自的操作在 shells.mjs
+await sw.evaluate(() => Markloupe.saveSettings({ shell: 'toolbar' }))
 // macOS 的 CI 上，第一份文件常超過 5 秒才渲染完成
 export const page = await openDoc(localUrl, 30000)
 export const notUtf8Text = '檔案不是 UTF-8 編碼，畫面保留舊內容'

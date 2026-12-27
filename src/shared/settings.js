@@ -16,7 +16,7 @@ Markloupe.DEFAULTS = Object.freeze({
     dark: Object.freeze({ bg: '#0d1117', fg: '#e6edf3', accent: '#4493f8' }),
   }),
   customCss: '', // 使用者自訂的 CSS，套用在閱讀頁
-  shell: 'toolbar', // 閱讀頁的介面，見 SHELLS
+  shell: 'entry', // 閱讀頁的介面：entry 搜尋框 | toolbar 工具列 | tabs 側邊標籤
   fontSize: 16,
   lineHeight: 1.7,
   bodyFont: 'sans', // 內文字型：sans（系統預設）| serif | 其他字串為使用者輸入的字型名稱
@@ -53,7 +53,7 @@ Markloupe.DEFAULTS = Object.freeze({
 
 // 會即時同步到所有已開分頁的設定
 Markloupe.LIVE_KEYS = ['theme', 'palette', 'customColors', 'customCss', 'shell', 'fontSize', 'lineHeight', 'bodyFont']
-Markloupe.SHELLS = ['toolbar']
+Markloupe.SHELLS = ['entry', 'toolbar', 'tabs']
 
 // 文字寬度循環順序（快捷鍵與工具列使用）
 Markloupe.WIDTH_PRESETS = [0, 1600, 1200, 960]
@@ -110,6 +110,7 @@ Markloupe.SYNC_KEYS = [
 Markloupe.SYNC_CSS_KEY = 'markloupe:customCss'
 Markloupe.CUSTOM_CSS_MAX_BYTES = 8000
 Markloupe.POS_KEY = 'markloupe:scroll' // 各文件的閱讀位置：網址 → { line, gap }（見 position.js 的 readingPosition）或像素值
+Markloupe.SHELL_NOTICE_KEY = 'markloupe:shell-notice' // 從 2.0 以前的版本更新後為 true，提示過就移除
 Markloupe.RECENT_KEY = 'markloupe:recent' // 最近開過的文件：[{ url, title, at }]，新的在前
 Markloupe.PINNED_KEY = 'markloupe:pinned' // 釘選的文件：[{ url, title }]
 Markloupe.DOCX_TEMPLATE_KEY = 'markloupe:docx-template' // 匯出 Word 套用的範本：{ name, styles, theme }（styles.xml 與 theme1.xml 的內容）
