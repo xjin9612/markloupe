@@ -468,7 +468,7 @@ if (chrome.extension.getViews({ type: 'popup' }).includes(window)) document.docu
     for (const page of form.querySelectorAll('.page')) {
       let hits = 0
       for (const el of page.querySelectorAll('.item, .doc, .look, .cc')) {
-        const words = el.matches('.doc') ? el.dataset.words : el.matches('.cc') ? '' : el.matches('.look') ? `${wordsOf(el)} ${t('popupMain')} ${t('theme')} ${t('fontSize')} theme palette color font size` : wordsOf(el)
+        const words = el.matches('.doc') ? el.dataset.words : el.matches('.cc') ? '' : el.matches('.look') ? `${wordsOf(el)} ${wordsOf($('.cc-grid'))} ${t('popupMain')} ${t('theme')} ${t('fontSize')} theme palette color font size` : wordsOf(el)
         const hit = !q || words.toLowerCase().includes(q)
         el.classList.toggle('miss', !hit)
         if (hit) hits++

@@ -249,8 +249,10 @@ await run(async () => {
       await until(async () => (await sw.evaluate(() => Markloupe.loadSettings())).codeLineNumbers === true)
       await pp.fill('#ask', 'line numbers')
       assert.deepEqual(await shown(), ['程式碼顯示行號'])
-      await pp.fill('#ask', '配色')
-      assert.equal(await pp.locator('.pals').isVisible(), true)
+      for (const q of ['配色', '背景', 'accent']) {
+        await pp.fill('#ask', q)
+        assert.equal(await pp.locator('.pals').isVisible(), true, q)
+      }
       await pp.fill('#ask', '沒有這種設定')
       assert.equal(await pp.locator('#no-hits').isVisible(), true)
       await popupPage(pp, 'reading')
