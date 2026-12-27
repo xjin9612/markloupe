@@ -469,7 +469,7 @@
     "message": "$1 of $2 tasks done"
   },
   "tocStats": {
-    "message": "About $1 words · $2 min"
+    "message": "$1 words · $2 min"
   },
   "popupTitle": {
     "message": "Markloupe settings"
@@ -1126,7 +1126,7 @@
     "message": "Tools"
   },
   "searchAll": {
-    "message": "Search sections, files or tools"
+    "message": "Find sections, files, tools"
   },
   "searchHeadings": {
     "message": "Sections"

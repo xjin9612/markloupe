@@ -99,7 +99,9 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     }
 
     setStats({ chars, minutes }) {
-      this.stats.textContent = t('tocStats', chars.toLocaleString(), minutes)
+      const text = t('tocStats', chars.toLocaleString(), minutes)
+      const at = text.indexOf('·')
+      this.stats.replaceChildren(h('span', { text: text.slice(0, at) }), h('span', { text: text.slice(at) }))
     }
 
     /* ---------- 開、關、擺法 ---------- */
