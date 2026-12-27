@@ -187,14 +187,18 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
   const CJK_CHAR = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}ー]/u
   const CJK_SHORT = 6 // 不超過這個字數的不折行
 
-  /** 中日韓文字每個字之間都能換行，欄位太窄時會一字一行：標出短的與長的儲存格（content.css 的 .ml-cjk-*）。含圖片的一律算長的，圖片與文字之間才能換行 */
-  function markCjkCells(table) {
+  /**
+   * 標出不折行與至少留幾個字寬的儲存格（content.css 的 .ml-cell-*）：
+   * 中日韓文字每個字之間都能換行，欄位太窄時會一字一行；日期會在 - 後面折行。含圖片的一律算長的，圖片與文字之間才能換行
+   */
+  function markCells(table) {
     for (const row of table.rows) {
       for (const cell of row.cells) {
         const text = cell.textContent.trim()
+        if (/^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}$/.test(text)) cell.classList.add('ml-cell-short')
         if (!CJK_CHAR.test(text)) continue
         const n = [...text.slice(0, 2 * CJK_SHORT + 2)].length // 罕用字在字串裡占兩個單位
-        if (n > 1) cell.classList.add(n <= CJK_SHORT && !cell.querySelector('img') ? 'ml-cjk-short' : 'ml-cjk-long')
+        if (n > 1) cell.classList.add(n <= CJK_SHORT && !cell.querySelector('img') ? 'ml-cell-short' : 'ml-cell-long')
       }
     }
   }
@@ -210,7 +214,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     const simple = ths.length > 0 && ths.every(c => c.colSpan === 1) && !table.querySelector('td[colspan], td[rowspan], th[rowspan]')
     const headerKey = ths.map(th => th.textContent.trim()).join('\u0001')
 
-    markCjkCells(table)
+    markCells(table)
     const scroller = h('div', { class: 'ml-table-scroll' })
     const view = h('div', { class: 'ml-table-view' }, [scroller])
     const wrap = h('div', { class: 'ml-table' })

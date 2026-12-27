@@ -280,7 +280,7 @@ await run(async () => {
       await sw.evaluate(() => self.mlRestoreFetch())
     }
   })
-  await check('窄視窗的中文表格：短的文字不拆行，長的文字一行至少 6 個字；列印與拖拉欄寬時不受限', async () => {
+  await check('窄視窗的中文表格：短的文字與日期不拆行，長的文字一行至少 6 個字；列印與拖拉欄寬時不受限', async () => {
     const file = join(work, 'cjk-table.md')
     writeFileSync(file, `# 表格
 
@@ -308,7 +308,7 @@ await run(async () => {
           ),
         )
       const rows = await cells()
-      for (const row of rows) for (const i of [0, 1, 2]) assert.equal(row[i].lines, 1, `第 ${i + 1} 欄：${JSON.stringify(rows)}`)
+      for (const row of rows) for (const i of [0, 1, 2, 3]) assert.equal(row[i].lines, 1, `第 ${i + 1} 欄：${JSON.stringify(rows)}`)
       assert.ok(rows[1][4].em >= 5.9, `說明欄寬 ${rows[1][4].em} 個字`)
       const wrap = await np.$$eval('.markdown-body td', els => Object.fromEntries(els.map(el => [el.textContent, getComputedStyle(el).whiteSpace])))
       assert.deepEqual([wrap['一二三四五六'], wrap['𠮷𠮷田𠮷𠮷𠮷'], wrap['一二三四五六七']], ['nowrap', 'nowrap', 'normal'], '6 個字以內不折行，罕用字算一個字')

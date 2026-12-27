@@ -398,10 +398,10 @@ html.markloupe .markdown-body td {
   overflow-wrap: break-word;
   max-width: 40em;
 }
-/* 中日韓文字的最小欄寬（table.js 的 markCjkCells）：短的文字排成一行，長的一行約 6 個字，放不下就橫向捲動。
+/* 中日韓文字與日期的最小欄寬（table.js 的 markCells）：短的文字與日期排成一行，長的一行約 6 個字，放不下就橫向捲動。
    短的不以 em 設寬度：macOS 的中文字略寬於 1em，剛好的寬度仍會折行 */
-html.markloupe .markdown-body table:not(.ml-sized) .ml-cjk-short { white-space: nowrap; }
-html.markloupe .markdown-body table:not(.ml-sized) .ml-cjk-long { min-width: 6em; }
+html.markloupe .markdown-body table:not(.ml-sized) .ml-cell-short { white-space: nowrap; }
+html.markloupe .markdown-body table:not(.ml-sized) .ml-cell-long { min-width: 6em; }
 html.markloupe .markdown-body th { font-weight: 600; background: var(--subtle); position: relative; }
 html.markloupe .markdown-body tr:nth-child(2n) td { background: var(--subtle); }
 html.markloupe .markdown-body tbody tr:hover td { background: var(--hover); }
