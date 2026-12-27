@@ -669,7 +669,7 @@ await run(async () => {
   })
 
   /* ---------- 介面多語系 ---------- */
-  await check('語系檔：各語系的鍵與 $1 參數都與 en 一致，程式與頁面用到的鍵都存在', async () => {
+  await check('語系檔：各語系的鍵與 $1 參數都與 en 一致，程式與頁面用到的鍵都存在，沒有用不到的鍵', async () => {
     const load = loc => JSON.parse(readFileSync(join(root, `_locales/${loc}/messages.json`), 'utf8'))
     const en = load('en')
     const locales = readdirSync(join(root, '_locales')).filter(l => l !== 'en')
@@ -693,6 +693,9 @@ await run(async () => {
     }
     const missing = [...used].filter(k => !(k in en))
     assert.deepEqual(missing, [])
+    // 鍵也會放在物件或陣列裡再交給 t()：整個字串等於鍵名就算用到
+    const strings = new Set(files.filter(f => /\.(js|html|json)$/.test(f)).flatMap(f => readFileSync(join(root, f), 'utf8').match(/(?<=["'`])\w+(?=["'`])/g) || []))
+    assert.deepEqual(Object.keys(en).filter(k => !strings.has(k) && !used.has(k)), [], '沒有用到的鍵')
   })
   await check('介面語言設定：指定简体中文，閱讀頁與 popup 改為簡體中文', async () => {
     await sw.evaluate(() => Markloupe.saveSettings({ uiLang: 'zh_CN' }))

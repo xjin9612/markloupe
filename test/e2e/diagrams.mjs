@@ -14,7 +14,8 @@ await run(async () => {
   await mp.bringToFront()
   const mermaidThemes = () => mp.$$eval('.ml-mermaid', els => els.map(el => el.dataset.mlMermaidTheme ?? 'none'))
   await check('Mermaid：本機檔案繪製成圖表', async () => {
-    await mp.waitForFunction(() => document.querySelectorAll('.ml-mermaid-view svg').length === 2, null, { timeout: 15000 })
+    // 第一次載入 5.5MB 的程式庫，磁碟忙碌時要十幾秒
+    await mp.waitForFunction(() => document.querySelectorAll('.ml-mermaid-view svg').length === 2, null, { timeout: 45000 })
     assert.equal(await mp.evaluate(() => document.documentElement.dataset.mlMermaid), 'loaded')
     assert.ok((await mp.textContent('.ml-mermaid-view svg')).includes('載入程式庫'))
     assert.equal(await mp.locator('.ml-code:not(.ml-mermaid) pre').count(), 1, '一般程式碼區塊不受影響')
@@ -291,9 +292,15 @@ await run(async () => {
     pg.evaluate(([combos, extraPairs]) => {
       const root = document.documentElement
       const saved = { theme: root.dataset.mlTheme, palette: root.dataset.mlPalette }
-      const rgb = hex => {
-        const m = /^#([0-9a-f]{6})$/i.exec(hex)
-        return m && [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16) / 255)
+      const canvas = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })
+      // 由瀏覽器算出顏色，color-mix() 也可以；不是不透明的顏色時回傳 null
+      const rgb = value => {
+        canvas.clearRect(0, 0, 1, 1)
+        canvas.fillStyle = 'transparent'
+        canvas.fillStyle = value
+        canvas.fillRect(0, 0, 1, 1)
+        const [r, g, b, a] = canvas.getImageData(0, 0, 1, 1).data
+        return a === 255 ? [r, g, b].map(x => x / 255) : null
       }
       const lum = c => {
         const [r, g, b] = c.map(x => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4))
@@ -322,7 +329,7 @@ await run(async () => {
           const css = getComputedStyle(root)
           for (const [f, b] of pairs) {
             const [fc, bc] = [f, b].map(v => rgb(css.getPropertyValue(v).trim()))
-            if (!fc || !bc) out.push(`${palette}/${theme} ${f} 或 ${b} 不是 #rrggbb`)
+            if (!fc || !bc) out.push(`${palette}/${theme} ${f} 或 ${b} 不是不透明的顏色`)
             else if (ratio(fc, bc) < 4.5) out.push(`${palette}/${theme} ${f} on ${b} = ${ratio(fc, bc).toFixed(2)}`)
           }
         }
@@ -333,9 +340,11 @@ await run(async () => {
       }
       return out
     }, [combos, extraPairs])
-  await check('配色對比：每組配色的文字、連結、語法標示與提示框標題都至少 4.5:1', async () => {
+  await check('配色對比：每組配色的文字、連結、語法標示、提示框標題與按鈕上的文字都至少 4.5:1', async () => {
     const palettes = (await sw.evaluate(() => Markloupe.PALETTES)).filter(p => p !== 'custom')
-    const failures = await contrastFailures(mp, palettes.flatMap(p => [[p, 'light'], [p, 'dark']]))
+    // 按鈕、輸入框與浮在頁面上的面板
+    const surfaces = [['--fg', '--well'], ['--muted', '--well'], ['--fg', '--pane'], ['--muted', '--pane'], ['--fg', '--well-2']]
+    const failures = await contrastFailures(mp, palettes.flatMap(p => [[p, 'light'], [p, 'dark']]), surfaces)
     assert.deepEqual(failures, [], failures.join('\n'))
   })
   await check('自訂配色：由三色推算其餘顏色並維持 4.5:1，改色時 Mermaid 重繪，不合法的色碼改用預設值', async () => {
