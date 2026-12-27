@@ -24,7 +24,7 @@ label.check { justify-content: flex-start; }
 select, input[type=number] {
   /* 下拉選單與數字欄位預設的寬度計算方式不同，統一以外框計算才會對齊 */
   box-sizing: border-box;
-  width: 140px;
+  width: 166px;
   padding: 3px 6px;
   border: 1px solid var(--border);
   border-radius: 6px;

@@ -704,7 +704,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         anchor,
         label: t('copyMenu'),
         items: [
-          { label: t('copyContent'), icon: 'copy', fn: () => this.copyContent(heading) },
+          { label: t(heading ? 'headingCopy' : 'copyContent'), icon: 'copy', fn: () => this.copyContent(heading) },
           { label: t('copyLocation'), icon: 'file', fn: () => this.copyLocation(heading) },
         ],
       })

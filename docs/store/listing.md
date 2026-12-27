@@ -52,7 +52,7 @@ READ AND NAVIGATE
 • Live reload for local files that keeps your scroll position, folds and table state, and highlights what changed
 • Open the file in VS Code at the section you're reading
 • Text width, font size, line height and body font; light, dark or follow the system
-• Colors: GitHub, sepia, high contrast, soft green, graphite, or your own; add custom CSS if you like
+• Colors: GitHub, warm, contrast, green, gray, or your own; add custom CSS if you like
 • Focus mode hides the toolbar and sidebar
 
 MARKDOWN SUPPORT
@@ -106,7 +106,7 @@ Markloupe 把你在瀏覽器中開啟的 Markdown 檔案變成清楚好讀的頁
 • 本機檔案自動更新，保留捲動位置、摺疊狀態與表格設定，並標出改動
 • 以 VS Code 開啟檔案並跳到目前閱讀的段落
 • 可調整文字寬度、字體大小、行高與內文字型；淺色、深色或跟隨系統
-• 配色可選 GitHub、米色、高對比、護眼綠、石墨或自訂，也能加上自訂 CSS
+• 配色可選 GitHub、米色、高對比、綠色、灰色或自訂，也能加上自訂 CSS
 • 專注模式隱藏工具列與側邊欄
 
 Markdown 支援
@@ -162,7 +162,7 @@ Markloupe 把你在浏览器中打开的 Markdown 文件变成清晰易读的页
 • 本机文件自动更新，保留滚动位置、折叠状态与表格设置，并标出改动
 • 以 VS Code 打开文件并跳到当前阅读的段落
 • 可调整文本宽度、字体大小、行高与正文字体；浅色、深色或跟随系统
-• 配色可选 GitHub、米色、高对比、护眼绿、石墨或自定义，也能加上自定义 CSS
+• 配色可选 GitHub、米色、高对比、绿色、灰色或自定义，也能加上自定义 CSS
 • 专注模式隐藏工具栏与侧边栏
 
 Markdown 支持

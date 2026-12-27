@@ -83,7 +83,7 @@ The sidebar outline highlights the section you're reading. Fold any section, or 
 
 ### Colors
 
-Six palettes work with both the light and dark themes: GitHub, sepia, high contrast, soft green, graphite and custom. With *Custom*, you pick the background, text and accent colors, and Markloupe works out the rest.
+Six palettes work with both the light and dark themes: GitHub, warm, contrast, green, gray and custom. With *Custom*, you pick the background, text and accent colors, and Markloupe works out the rest.
 
 ![The same document in the six palettes](docs/screenshots/en/5-palettes.png)
 
@@ -131,7 +131,7 @@ Add `lang` to the front matter (for example `lang: zh-TW`) to set the document l
 - Optional **Edit** button: open the file in VS Code at the section you're reading. Other editors with a URL scheme work too
 
 **Appearance**
-- Light, dark, or follow the system; GitHub, sepia, high-contrast, soft green or graphite colors, or your own
+- Light, dark, or follow the system; GitHub, warm, contrast, green or gray colors, or your own
 - Add your own CSS to reading pages
 - Sync settings to your other computers through your browser account (can be turned off), or export and import them as a JSON file
 - Text width (full, 1600, 1200, 960 or custom); tables and code can optionally grow to the right of the text column

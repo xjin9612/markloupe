@@ -7,25 +7,25 @@
     "message": "Markloupe – Markdown Reader"
   },
   "extDescription": {
-    "message": "Markdown reader for working docs: sort, filter and resize tables, check off tasks saved to the file, outline, Mermaid and math."
+    "message": "Read Markdown in Chrome. Sort and filter tables, save checked tasks to the file, and view Mermaid diagrams and math."
   },
   "cmdToggleToc": {
-    "message": "Show / hide sidebar (current tab)"
+    "message": "Show or hide the sidebar (this tab)"
   },
   "cmdCycleTheme": {
-    "message": "Cycle theme (auto → light → dark, all tabs)"
+    "message": "Switch theme (all tabs)"
   },
   "cmdCycleWidth": {
-    "message": "Cycle text width (current tab)"
+    "message": "Switch text width (this tab)"
   },
   "cmdToggleRaw": {
-    "message": "Toggle source / rendered view (current tab)"
+    "message": "Switch to or from source (this tab)"
   },
   "headingAnchor": {
-    "message": "Link to this heading"
+    "message": "Copy heading link"
   },
   "foldSection": {
-    "message": "Fold / unfold this section"
+    "message": "Fold or unfold this section"
   },
   "copy": {
     "message": "Copy"
@@ -37,10 +37,10 @@
     "message": "Failed"
   },
   "wrap": {
-    "message": "Wrap"
+    "message": "Wrap lines"
   },
   "codeWrapTitle": {
-    "message": "Toggle line wrapping for this block"
+    "message": "Wrap long lines here"
   },
   "themeAuto": {
     "message": "Auto"
@@ -52,13 +52,13 @@
     "message": "Dark"
   },
   "toolTocTitle": {
-    "message": "Show / hide sidebar (t)"
+    "message": "Show or hide the sidebar (t)"
   },
   "toolWidth": {
     "message": "Width: $1"
   },
   "toolWidthTitle": {
-    "message": "Text width (w cycles)"
+    "message": "Text width (press w to switch)"
   },
   "widthFull": {
     "message": "Full"
@@ -67,13 +67,13 @@
     "message": "Theme: $1"
   },
   "toolThemeTitle": {
-    "message": "Theme for all tabs (d cycles: auto → light → dark)"
+    "message": "Theme for all tabs (press d to switch)"
   },
   "toolRaw": {
     "message": "Source"
   },
   "toolRawTitle": {
-    "message": "Toggle source (r)"
+    "message": "Switch to or from source (r)"
   },
   "rawLineTitle": {
     "message": "Click a line number to copy its location"
@@ -103,7 +103,7 @@
     "message": "Copy"
   },
   "toolCopyMdTitle": {
-    "message": "Copy the whole document's content, or its file location"
+    "message": "Copy the whole text or the file location"
   },
   "headingCopy": {
     "message": "Copy this section"
@@ -112,25 +112,25 @@
     "message": "Copy"
   },
   "copyContent": {
-    "message": "Copy content (Markdown)"
+    "message": "Copy whole text (Markdown)"
   },
   "copyLocation": {
-    "message": "Copy location (path and lines)"
+    "message": "Copy file location (path and line)"
   },
   "locationCopied": {
     "message": "Copied $1"
   },
   "locationUnknown": {
-    "message": "Can't map the selection to lines in the source"
+    "message": "Couldn’t find line numbers for the selection"
   },
   "selectBar": {
     "message": "Copy the selection"
   },
   "selectCopySource": {
-    "message": "Copy source"
+    "message": "Copy Markdown"
   },
   "selectCopyLocation": {
-    "message": "Copy location"
+    "message": "Copy file location"
   },
   "mathCopyTitle": {
     "message": "Click to copy LaTeX"
@@ -148,13 +148,13 @@
     "message": "Export"
   },
   "toolExportTitle": {
-    "message": "Download what you see as an HTML file (no scripts) or a Word document"
+    "message": "Download as HTML or Word"
   },
   "toolPrint": {
     "message": "Print / PDF"
   },
   "toolPrintTitle": {
-    "message": "Print, or choose Save as PDF in the print dialog. Folded sections are expanded and colors switch to light for paper"
+    "message": "Print or save as PDF. Folded sections are expanded and colors are light"
   },
   "printMenu": {
     "message": "Print"
@@ -163,25 +163,25 @@
     "message": "Print all"
   },
   "printWithToc": {
-    "message": "Print all with a table of contents"
+    "message": "Print all, contents"
   },
   "printSection": {
     "message": "Print this section only: $1"
   },
   "printSectionNone": {
-    "message": "Print the current section only"
+    "message": "Print this section"
   },
   "printSectionNoneTitle": {
-    "message": "Scroll to the section you want to print first"
+    "message": "Scroll to the section first"
   },
   "printPreparing": {
-    "message": "Preparing to print. Live reload and task check-off are paused until it is done"
+    "message": "Preparing to print. Live reload and checking tasks are paused until it’s done"
   },
   "printTocTitle": {
     "message": "Contents"
   },
   "printTocEmpty": {
-    "message": "This document has no headings for a table of contents"
+    "message": "This document has no headings to list"
   },
   "exportDone": {
     "message": "Exported $1"
@@ -193,16 +193,16 @@
     "message": "Export"
   },
   "exportEmbed": {
-    "message": "HTML, single file (images embedded)"
+    "message": "HTML with images"
   },
   "exportDocx": {
-    "message": "Word document (.docx)"
+    "message": "Word (.docx)"
   },
   "secDocx": {
     "message": "Word export"
   },
   "secDocxNote": {
-    "message": "fonts, size and paper of exported .docx files"
+    "message": "Font, font size and paper"
   },
   "docxCjkFont": {
     "message": "Chinese / Japanese / Korean font"
@@ -253,19 +253,19 @@
     "message": "Font names, separated by commas"
   },
   "exportLinked": {
-    "message": "HTML, link to images"
+    "message": "HTML, linked images"
   },
   "exportMissed": {
-    "message": "Exported $1. Images not embedded: $2. They keep their original addresses"
+    "message": "Exported $1. Images not included: $2. They still use their original addresses"
   },
   "exportDocxMissed": {
-    "message": "Exported $1. Images not embedded: $2. Their alt text is shown instead"
+    "message": "Exported $1. Images not included: $2. Their alt text is shown instead"
   },
   "exportNeedsWebAccess": {
-    "message": ". If an image from a website opens in the browser, turn on \"$1\" in the Markloupe popup and try again"
+    "message": ". For images from websites, click the Markloupe icon, turn on “$1” and export again"
   },
   "taskTitle": {
-    "message": "Click to check / uncheck and save to the file"
+    "message": "Click to check or uncheck. Saves to the file"
   },
   "taskChecked": {
     "message": "Checked and saved"
@@ -283,79 +283,79 @@
     "message": "Close"
   },
   "taskNoRoot": {
-    "message": "This file's folder is not authorized for saving yet"
+    "message": "Can’t save yet: this folder isn’t allowed"
   },
   "authorizeFolder": {
-    "message": "Authorize folder"
+    "message": "Allow folder"
   },
   "taskPermission": {
-    "message": "Access to “$1” needs to be confirmed again"
+    "message": "Confirm access to “$1” again to save"
   },
   "goConfirm": {
-    "message": "Confirm"
+    "message": "Confirm access"
   },
   "taskUnread": {
-    "message": "Saved, but the file cannot be read right now, so this page may not show its latest content"
+    "message": "Saved, but the file can’t be read, so this page may be out of date"
   },
   "taskBadName": {
-    "message": "The browser does not let extensions open a file or folder with this name, so nothing was saved. Use a name without characters such as ?, * or :"
+    "message": "Can’t save: the file or folder name contains a character such as ?, * or :. Rename it and try again"
   },
   "taskConflict": {
-    "message": "The file was changed elsewhere and has been reloaded. Click again."
+    "message": "The file was changed elsewhere and has been reloaded. Nothing was saved. Click the task again"
   },
   "taskConflictKept": {
-    "message": "The file was changed elsewhere, so your change was not kept. This page still shows the earlier content"
+    "message": "The file was changed elsewhere. Nothing was saved, and this page still shows the old content"
   },
   "reloadPage": {
     "message": "Reload"
   },
   "taskUndoStale": {
-    "message": "This line has changed and can no longer be undone"
+    "message": "Can’t undo: this line has changed"
   },
   "taskReadonlyRemote": {
-    "message": "Only tasks in local files can be saved"
+    "message": "Tasks can be saved only in local files"
   },
   "taskReadonlyNetwork": {
-    "message": "Tasks in files on WSL or network paths can't be saved"
+    "message": "Tasks in files on WSL or network paths can’t be saved"
   },
   "taskReadonlyOff": {
-    "message": "Saving checkboxes is turned off. Turn it on in the Markloupe popup"
+    "message": "Saving tasks is off. Click the Markloupe icon to turn it on"
   },
   "taskNotUtf8": {
-    "message": "This file is not UTF-8 and cannot be saved"
+    "message": "Can’t save: the file isn’t UTF-8"
   },
   "taskUnreadable": {
-    "message": "This file cannot be read right now, so it cannot be saved. Try again in a moment"
+    "message": "Can’t save: the file can’t be read right now. Try again later"
   },
   "taskReread": {
-    "message": "The file has been read again. Check the task and click again"
+    "message": "The file has been read again. Check it, then click the task again"
   },
   "taskError": {
-    "message": "Could not save: $1"
+    "message": "Couldn’t save: $1"
   },
   "unknownError": {
     "message": "unknown error"
   },
   "refreshEmpty": {
-    "message": "This file is empty right now, so this page still shows the earlier content"
+    "message": "The file is empty right now. This page still shows the old content"
   },
   "refreshNotUtf8": {
-    "message": "This file is not UTF-8 right now, so this page still shows the earlier content"
+    "message": "The file isn’t UTF-8. This page still shows the old content"
   },
   "refreshFailedFile": {
-    "message": "Markloupe can’t read this file right now, so the page may be out of date. The file may have been moved or deleted."
+    "message": "Can’t read this file. It may have been moved or deleted. This page still shows the old content"
   },
   "refreshFailedWeb": {
-    "message": "Markloupe can’t reach this site right now, so the page may be out of date."
+    "message": "Can’t reach this site. This page still shows the old content"
   },
   "orphanBefore": {
-    "message": "Markloupe was updated — "
+    "message": "Markloupe was updated. Please "
   },
   "orphanReload": {
-    "message": "reload"
+    "message": "Reload"
   },
   "orphanAfter": {
-    "message": " to apply"
+    "message": " this page"
   },
   "mermaidChart": {
     "message": "Diagram"
@@ -364,22 +364,22 @@
     "message": "Source"
   },
   "mermaidLoadError": {
-    "message": "The diagram library could not be loaded"
+    "message": "Couldn’t load diagram support"
   },
   "mermaidError": {
     "message": "Mermaid syntax error"
   },
   "mermaidPending": {
-    "message": "Drawing Mermaid diagram…"
+    "message": "Drawing the diagram…"
   },
   "mermaidToggleTitle": {
-    "message": "Toggle diagram / source"
+    "message": "Switch between diagram and source"
   },
   "tableFilter": {
     "message": "Filter"
   },
   "tableCopyTsv": {
-    "message": "Copy as TSV (pastes into spreadsheets)"
+    "message": "Copy for spreadsheets (TSV)"
   },
   "tableCopyMd": {
     "message": "Copy as Markdown"
@@ -388,28 +388,28 @@
     "message": "Download CSV"
   },
   "tableCopyTitle": {
-    "message": "Copy or download the table, as currently sorted and filtered"
+    "message": "Copy the table as sorted and filtered"
   },
   "tableRows": {
     "message": "$1 rows"
   },
   "tableFullscreen": {
-    "message": "Fullscreen"
+    "message": "Full screen"
   },
   "tableFullscreenTitle": {
-    "message": "Fullscreen (Esc to exit)"
+    "message": "Full screen (Esc to exit)"
   },
   "mermaidFullscreenTitle": {
-    "message": "Fullscreen: scroll to zoom, drag to move, double-click to reset (Esc to exit)"
+    "message": "Full screen. Scroll to zoom, drag to move, double-click to reset, Esc to exit"
   },
   "mermaidDialog": {
     "message": "Mermaid diagram"
   },
   "mermaidImage": {
-    "message": "Image"
+    "message": "Save as image"
   },
   "mermaidImageTitle": {
-    "message": "Copy or download the diagram as an image (light colors)"
+    "message": "Copy or download as an image in light colors"
   },
   "imageCopyPng": {
     "message": "Copy as PNG"
@@ -427,7 +427,7 @@
     "message": "Couldn't create the image"
   },
   "imageCopyUnavailable": {
-    "message": "Copying images needs an https page or a local file. Download the PNG instead"
+    "message": "Images can’t be copied on this page. Use Download PNG"
   },
   "zoomIn": {
     "message": "Zoom in"
@@ -439,22 +439,22 @@
     "message": "Reset"
   },
   "tableExitFullscreen": {
-    "message": "Exit fullscreen"
+    "message": "Exit full screen"
   },
   "tableReset": {
     "message": "Reset"
   },
   "tableResetTitle": {
-    "message": "Reset column widths, sort and filter"
+    "message": "Clear column widths, sorting and filter"
   },
   "tableWrapTitle": {
-    "message": "Toggle cell wrapping"
+    "message": "Wrap long text in cells"
   },
   "tableSortTitle": {
-    "message": "Click to sort (ascending → descending → original)"
+    "message": "Click to sort: ascending, descending, original order"
   },
   "tableResizeTitle": {
-    "message": "Drag to resize, double-click to auto-fit"
+    "message": "Drag to resize. Double-click to fit"
   },
   "tabToc": {
     "message": "Outline"
@@ -481,19 +481,19 @@
     "message": "$1 · $2 files"
   },
   "filesFound": {
-    "message": "$1 found in opened folders"
+    "message": "$1 found in open folders"
   },
   "filesLoading": {
     "message": "Loading…"
   },
   "filesError": {
-    "message": "Can't read this folder"
+    "message": "Can’t read this folder"
   },
   "filesNetwork": {
-    "message": "Folder lists, live reload and saving checked tasks don't work for files on WSL or network paths: Chrome doesn't let extensions read these paths."
+    "message": "File lists, live reload and saving tasks don’t work on WSL or network paths. Chrome doesn’t allow reading them."
   },
   "filesEmpty": {
-    "message": "(no Markdown files)"
+    "message": "No Markdown files here"
   },
   "secReading": {
     "message": "Reading"
@@ -502,16 +502,16 @@
     "message": "File list"
   },
   "secFilesNote": {
-    "message": "sidebar Files tab"
+    "message": "Files in the sidebar"
   },
   "fileIgnore": {
-    "message": "Hide these names"
+    "message": "Files and folders to hide"
   },
   "fileIgnoreTitle": {
-    "message": "Comma-separated; * matches anything, .* hides names starting with a dot"
+    "message": "Separate with commas. * matches anything, .* matches names starting with a dot"
   },
   "tocSearch": {
-    "message": "Search headings"
+    "message": "Search sections"
   },
   "tocResizeTitle": {
     "message": "Drag to resize"
@@ -559,25 +559,25 @@
     "message": "Stop using template"
   },
   "docxTemplateHint": {
-    "message": "Uses the styles in the template (fonts, sizes, colors and spacing of body text, headings, code and so on). Styles the template lacks follow the settings above. The template stays on this computer and is not synced."
+    "message": "Uses the template’s styles. Anything missing follows the settings above. The template stays on this computer."
   },
   "docxTemplateSaved": {
     "message": "Template $1 applied"
   },
   "docxTemplateInvalid": {
-    "message": "Can't read it: choose a Word document (.docx) or template (.dotx)"
+    "message": "Can’t read the template. Choose a .docx or .dotx file"
   },
   "docxTemplateTooLarge": {
-    "message": "The template is too large to read"
+    "message": "The file is too large. Choose another template"
   },
   "docxTemplateNoStyles": {
-    "message": "This file has no Word styles"
+    "message": "This file has no Word styles. Choose another template"
   },
   "secRecent": {
     "message": "Pinned and recent documents"
   },
   "recentEmpty": {
-    "message": "Markdown documents you open are listed here"
+    "message": "Markdown documents you open appear here"
   },
   "recentMore": {
     "message": "$1 more"
@@ -601,10 +601,10 @@
     "message": "Enabled"
   },
   "popupEnableTitle": {
-    "message": "When off, pages show as plain text"
+    "message": "When off, .md files show as plain text"
   },
   "popupFileWarning": {
-    "message": "Local files are not allowed yet. In the extension's details, turn on <b>Allow access to file URLs</b>."
+    "message": "Local files can’t be opened yet. Open settings and turn on <b>Allow access to file URLs</b>."
   },
   "openSettings": {
     "message": "Open settings"
@@ -613,7 +613,7 @@
     "message": "Appearance"
   },
   "secAppearanceNote": {
-    "message": "applies to all tabs instantly"
+    "message": "Applies to all tabs now"
   },
   "theme": {
     "message": "Theme"
@@ -637,7 +637,7 @@
     "message": "Layout defaults"
   },
   "secLayoutNote": {
-    "message": "for new or reloaded tabs"
+    "message": "Applies after tabs reload"
   },
   "textWidth": {
     "message": "Text width"
@@ -649,67 +649,67 @@
     "message": "Custom width (px)"
   },
   "tableWidth": {
-    "message": "Table / code width"
+    "message": "Table and code width"
   },
   "tableWidthFull": {
-    "message": "Can be wider"
+    "message": "Can be wider than text"
   },
   "tableWidthText": {
     "message": "Same as text"
   },
   "tocDepth": {
-    "message": "Outline depth"
+    "message": "Outline levels"
   },
   "all": {
     "message": "All"
   },
   "optTocHidden": {
-    "message": "Hide sidebar by default"
+    "message": "Hide the sidebar when opening"
   },
   "optTableWrap": {
-    "message": "Wrap table cells"
+    "message": "Wrap text in tables"
   },
   "optCodeWrap": {
     "message": "Wrap code"
   },
   "optCodeLineNumbers": {
-    "message": "Show line numbers in code blocks"
+    "message": "Show line numbers in code"
   },
   "optRememberScroll": {
-    "message": "Remember reading position"
+    "message": "Remember my place"
   },
   "positionsClear": {
-    "message": "Clear reading positions"
+    "message": "Clear places"
   },
   "positionsCleared": {
     "message": "Reading positions cleared"
   },
   "optLinkNewTab": {
-    "message": "Open external links in a new tab"
+    "message": "Open web links in a new tab"
   },
   "optLinkCheck": {
-    "message": "Mark links to missing local files"
+    "message": "Mark broken links to local files"
   },
   "optSingleKeys": {
-    "message": "Single-key shortcuts (t, r, / and more)"
+    "message": "Use single-key shortcuts (t, r, /)"
   },
   "linkBroken": {
     "message": "File not found"
   },
   "optMermaid": {
-    "message": "Draw Mermaid diagrams"
+    "message": "Show Mermaid diagrams"
   },
   "optMath": {
-    "message": "Render math ($$…$$)"
+    "message": "Show math ($$…$$)"
   },
   "secEditor": {
     "message": "Editor"
   },
   "secEditorNote": {
-    "message": "the toolbar Edit button opens the file"
+    "message": "Used by “Open in editor”"
   },
   "editor": {
-    "message": "Open with"
+    "message": "Editor to use"
   },
   "editorNone": {
     "message": "Off"
@@ -718,28 +718,28 @@
     "message": "Custom URL…"
   },
   "editorUrl": {
-    "message": "URL template ({path}, {line})"
+    "message": "URL ({path} is the path, {line} the line)"
   },
   "editorHint": {
-    "message": "Only editors that register a URL scheme can be opened from the browser. Notepad and Notepad++ don't, so they can't be supported."
+    "message": "Works only with editors that open from a URL. Notepad and Notepad++ don’t."
   },
   "editorInvalid": {
-    "message": "The editor URL must start with the editor's own scheme (such as vscode://) and contain {path}"
+    "message": "The URL must start with the editor’s scheme (such as vscode://) and contain {path}"
   },
   "toolEdit": {
     "message": "Edit"
   },
   "toolEditTitle": {
-    "message": "Open this file in your editor, at the section you're reading"
+    "message": "Open in your editor at the current section"
   },
   "secTaskWrite": {
-    "message": "Check off tasks"
+    "message": "Save checked tasks"
   },
   "secTaskWriteNote": {
-    "message": "save checkboxes back to local files"
+    "message": "Checking a task changes the original file"
   },
   "optTaskWrite": {
-    "message": "Save checkboxes to the file"
+    "message": "Save to the file when I check a task"
   },
   "manageFolders": {
     "message": "Manage folders"
@@ -748,7 +748,7 @@
     "message": "Live reload"
   },
   "mode": {
-    "message": "Mode"
+    "message": "Files to reload"
   },
   "refreshOff": {
     "message": "Off"
@@ -760,22 +760,22 @@
     "message": "All pages"
   },
   "refreshInterval": {
-    "message": "Check interval (ms)"
+    "message": "Check every (ms)"
   },
   "optRefreshHighlight": {
-    "message": "Highlight changes after live reload"
+    "message": "Highlight changes"
   },
   "changesCount": {
     "message": "Changes: $1"
   },
   "changesCountTitle": {
-    "message": "Jump to the next change"
+    "message": "Go to the next change"
   },
   "shortcutSettings": {
     "message": "Shortcuts"
   },
   "help": {
-    "message": "Help"
+    "message": "Guide"
   },
   "statusOutOfRange": {
     "message": "Value out of range"
@@ -784,7 +784,7 @@
     "message": "Saved"
   },
   "statusSavedReload": {
-    "message": "Saved — reload tabs to apply"
+    "message": "Saved. Reload tabs to apply"
   },
   "reloadTab": {
     "message": "Reload tab"
@@ -793,43 +793,43 @@
     "message": "Markloupe: folder access"
   },
   "grantH1": {
-    "message": "Folder access for saving tasks"
+    "message": "Folder access"
   },
   "grantIntro": {
-    "message": "To save a checked task back to its file, Markloupe needs read/write access to the folder. Access is kept inside the extension; ordinary web pages, including local HTML files, cannot reach it."
+    "message": "Add a folder to save checked tasks to the original files."
   },
   "grantBackNote": {
-    "message": "When you're done, go back to the document and click the checkbox again."
+    "message": "After adding the folder, go back and check the task again."
   },
   "grantBack": {
-    "message": "Back to the document"
+    "message": "Back to document"
   },
   "grantFolders": {
-    "message": "Authorized folders"
+    "message": "Allowed folders"
   },
   "grantAdd": {
-    "message": "+ Add folder"
+    "message": "Add folder"
   },
   "grantEmpty": {
-    "message": "No folders yet."
+    "message": "No folders yet. Click “Add folder”."
   },
   "grantTips": {
     "message": "Notes"
   },
   "grantTip1": {
-    "message": "Authorize a high-level folder (for example <code>D:\\Projects</code>) and every .md under it becomes writable."
+    "message": "Choose a parent folder (such as <code>D:\\Projects</code>). Tasks in every .md file inside can be saved."
   },
   "grantTip2": {
-    "message": "After Chrome restarts you may be asked to confirm again; choose <b>Allow on every visit</b> in the prompt to avoid this."
+    "message": "If Chrome asks again after a restart, choose <b>Allow on every visit</b>."
   },
   "grantTip3": {
-    "message": "Only the clicked checkbox line is changed, and nothing is written if the file was changed elsewhere."
+    "message": "Only the line you check is changed. If the file was changed elsewhere, nothing is saved."
   },
   "grantStateGranted": {
-    "message": "Writable"
+    "message": "Can save"
   },
   "grantStatePrompt": {
-    "message": "Needs confirmation"
+    "message": "Needs confirming"
   },
   "grantStateDenied": {
     "message": "Denied"
@@ -838,67 +838,67 @@
     "message": "Confirm access"
   },
   "grantAllowed": {
-    "message": "Allowed: $1"
+    "message": "“$1” can be saved to now"
   },
   "grantNotAllowed": {
-    "message": "Not allowed: $1"
+    "message": "“$1” wasn’t allowed. Tasks can’t be saved"
   },
   "grantRemove": {
     "message": "Remove"
   },
   "grantRemoved": {
-    "message": "Removed: $1"
+    "message": "Removed “$1”. No files were changed"
   },
   "grantError": {
-    "message": "Error: $1"
+    "message": "Something went wrong: $1"
   },
   "grantAdded": {
-    "message": "Authorized: $1"
+    "message": "Added “$1”"
   },
   "welcomeTitle": {
     "message": "Welcome to Markloupe"
   },
   "welcomeLead": {
-    "message": "Read Markdown right in the browser: outline, folding, sortable tables, Mermaid diagrams — and check off tasks straight into the file."
+    "message": "Read Markdown in Chrome and save checked tasks."
   },
   "step1Title": {
-    "message": "Allow access to local files"
+    "message": "Allow local files"
   },
   "step1Text": {
-    "message": "To read <code>.md</code> files on your computer, Chrome needs a switch that only you can turn on."
+    "message": "Chrome requires you to turn this on yourself."
   },
   "step1Li1": {
-    "message": "Open Markloupe's settings with the button below"
+    "message": "Click “Open settings”."
   },
   "step1Li2": {
-    "message": "Turn on <b>Allow access to file URLs</b>"
+    "message": "Turn on <b>Allow access to file URLs</b>."
   },
   "step1Li3": {
-    "message": "Come back here — the status updates by itself"
+    "message": "Come back here. The status updates by itself."
   },
   "checking": {
     "message": "Checking…"
   },
   "welcomeFileOk": {
-    "message": "✔ On — local files can be read"
+    "message": "On. Local files can be opened"
   },
   "welcomeFileOff": {
-    "message": "Not on yet"
+    "message": "Off"
   },
   "openExtSettings": {
-    "message": "Open extension settings"
+    "message": "Open settings"
   },
   "step2Title": {
     "message": "Open a Markdown file"
   },
   "step2Text": {
-    "message": "Drag any <code>.md</code> file into a Chrome window, or type its path in the address bar (for example <code>D:\\Projects\\README.md</code>). To read <code>.md</code> files on websites, turn on the option below."
+    "message": "Drag a .md file into Chrome, or type its path in the address bar, such as <code>D:\\Projects\\README.md</code>."
   },
   "step2Tip": {
-    "message": "Tip: pin Markloupe to the toolbar (puzzle icon → pin). Its button opens theme, font and layout settings."
+    "message": "Click the puzzle icon at the top right of Chrome and pin Markloupe. Click its icon to change the theme and layout."
   },
   "step3Title": {
-    "message": "Everyday keys"
+    "message": "Common tasks"
   },
   "colKey": {
     "message": "Key"
@@ -907,25 +907,25 @@
     "message": "Action"
   },
   "keyToc": {
-    "message": "Show / hide sidebar"
+    "message": "Show or hide the sidebar"
   },
   "keyRaw": {
-    "message": "Source / back to reading"
+    "message": "Switch to or from source"
   },
   "keyWidth": {
-    "message": "Cycle text width"
+    "message": "Switch text width"
   },
   "keyTheme": {
-    "message": "Cycle theme: auto → light → dark"
+    "message": "Switch theme"
   },
   "focusMode": {
     "message": "Focus mode (f)"
   },
   "focusOn": {
-    "message": "Focus mode: toolbar and sidebar hidden. Press f or the button at the top right to leave"
+    "message": "Focus mode is on. Press f or the button at the top right to leave"
   },
   "focusOnButton": {
-    "message": "Focus mode: toolbar and sidebar hidden. Use the button at the top right to leave"
+    "message": "Focus mode is on. Use the button at the top right to leave"
   },
   "focusOff": {
     "message": "Focus mode off"
@@ -937,37 +937,37 @@
     "message": "Exit focus mode (f)"
   },
   "keyFocus": {
-    "message": "Focus mode: hide the toolbar and sidebar"
+    "message": "Focus mode, text only"
   },
   "keyHeading": {
-    "message": "Next / previous heading"
+    "message": "Next, previous heading"
   },
   "keyFold": {
-    "message": "Fold all / unfold all"
+    "message": "Fold all, unfold all"
   },
   "featTables": {
-    "message": "<b>Tables</b>: drag column widths, click headers to sort, filter, copy for spreadsheets"
+    "message": "<b>Tables</b>: click a header to sort. You can also filter, resize columns and copy to a spreadsheet."
   },
   "featTasks": {
-    "message": "<b>Check off tasks</b>: click <code>- [ ]</code> in a local file to save it (you'll authorize the folder the first time)"
+    "message": "<b>Tasks</b>: click to check and save. Allow the folder the first time."
   },
   "featDiagrams": {
-    "message": "<b>Diagrams and math</b>: <code>```mermaid</code> blocks and <code>$$…$$</code> formulas are drawn automatically"
+    "message": "<b>Diagrams and math</b>: Mermaid diagrams and <code>$$…$$</code> math are shown automatically."
   },
   "featReload": {
-    "message": "<b>Live reload</b>: save in your editor and the page updates within a second, keeping scroll position and folds"
+    "message": "<b>Live reload</b>: save in your editor and the page updates in about a second. Your place is kept."
   },
   "step4Title": {
-    "message": "Optional: aligned CJK in code blocks"
+    "message": "Optional: align Chinese in code"
   },
   "step4Text": {
-    "message": "CJK text and box-drawing tables in code are aligned automatically. For the best result install the free <a href=\"https://github.com/be5invis/Sarasa-Gothic/releases\" target=\"_blank\" rel=\"noopener noreferrer\">Sarasa Mono TC</a>, then fully restart Chrome (type <code>chrome://restart</code> in the address bar)."
+    "message": "Install the free <a href=\"https://github.com/be5invis/Sarasa-Gothic/releases\" target=\"_blank\" rel=\"noopener noreferrer\">Sarasa Mono TC</a> font, then enter <code>chrome://restart</code> in the address bar."
   },
   "changelog": {
     "message": "Changelog"
   },
   "toggleSidebar": {
-    "message": "Show or hide sidebar"
+    "message": "Show or hide the sidebar"
   },
   "skipToContent": {
     "message": "Skip to content"
@@ -997,19 +997,19 @@
     "message": "Theme"
   },
   "toolFontSize": {
-    "message": "Size: $1"
+    "message": "Font size: $1"
   },
   "toolFontSizeTitle": {
-    "message": "Font size — scales the whole document (+ / − / 0)"
+    "message": "Font size (press +, − or 0)"
   },
   "fontMenu": {
     "message": "Font size"
   },
   "fontLarger": {
-    "message": "Larger"
+    "message": "Larger text"
   },
   "fontSmaller": {
-    "message": "Smaller"
+    "message": "Smaller text"
   },
   "fontReset": {
     "message": "Reset ($1)"
@@ -1027,16 +1027,16 @@
     "message": "GitHub"
   },
   "paletteSepia": {
-    "message": "Sepia"
+    "message": "Warm"
   },
   "paletteContrast": {
-    "message": "High contrast"
+    "message": "Contrast"
   },
   "paletteGreen": {
-    "message": "Soft green"
+    "message": "Green"
   },
   "paletteGraphite": {
-    "message": "Graphite"
+    "message": "Gray"
   },
   "paletteCustom": {
     "message": "Custom"
@@ -1072,7 +1072,7 @@
     "message": "Enter a color code such as #1e1e2e"
   },
   "colorLowContrast": {
-    "message": "Low contrast, hard to read (4.5:1 or more is better): $1"
+    "message": "Low contrast, hard to read: $1"
   },
   "settingsExport": {
     "message": "Export settings"
@@ -1081,19 +1081,19 @@
     "message": "Import settings…"
   },
   "settingsImportHint": {
-    "message": "Choose a settings file exported from Markloupe. Authorized folders and reading positions aren’t included."
+    "message": "Choose a settings file exported from Markloupe. Folder access and reading positions aren’t imported."
   },
   "importDone": {
     "message": "Imported $1 settings"
   },
   "importPartial": {
-    "message": "Imported $1 settings; skipped $2 invalid values"
+    "message": "Imported $1 settings. $2 had invalid values and were skipped"
   },
   "importInvalid": {
     "message": "This isn’t a Markloupe settings file"
   },
   "optWebAccess": {
-    "message": "Also open .md files on websites"
+    "message": "Open .md files on all sites"
   },
   "optSiteAccess": {
     "message": "Open .md files on $1"
@@ -1102,27 +1102,258 @@
     "message": "Remove access to $1"
   },
   "optWebAccessNote": {
-    "message": "Chrome will ask to read and change your data on all websites. Markloupe still runs only on addresses that end in .md, .markdown, .mkd or .mdx. Reload tabs that are already open. To allow a single site instead, open a .md file on it and click the Markloupe icon."
+    "message": "Chrome will ask to read and change data on all websites. Markloupe runs only on addresses ending in .md, .markdown, .mkd or .mdx."
   },
   "optWebAccessHint": {
-    "message": "Chrome asks before it gives access. Markloupe runs only on addresses that end in .md, .markdown, .mkd or .mdx."
+    "message": "Chrome will ask to read and change data on all websites. Markloupe runs only on addresses ending in .md, .markdown, .mkd or .mdx."
   },
   "optSync": {
     "message": "Sync settings to my other computers"
   },
   "optSyncNote": {
-    "message": "Uses your browser account. Folder access, reading positions and the editor URL stay on this computer."
+    "message": "Uses your Chrome account. Folder access, reading positions and the editor URL aren’t synced."
   },
   "secCustomCss": {
     "message": "Custom CSS"
   },
   "secCustomCssNote": {
-    "message": "Added to reading pages"
+    "message": "Applied to reading pages"
   },
   "customCssPlaceholder": {
     "message": ".markdown-body h1 { color: teal; }"
   },
   "customCssTooLarge": {
-    "message": "Custom CSS is over 8 KB; it is saved here but not synced"
+    "message": "Custom CSS is over 8 KB. It’s saved here but not synced"
+  },
+  "foldThis": {
+    "message": "Fold this section"
+  },
+  "unfoldThis": {
+    "message": "Unfold this section"
+  },
+  "printThis": {
+    "message": "Print this section"
+  },
+  "more": {
+    "message": "More"
+  },
+  "anchorCopied": {
+    "message": "Heading link copied"
+  },
+  "sectionCopied": {
+    "message": "Section copied"
+  },
+  "tableRowsOf": {
+    "message": "$1 of $2 rows"
+  },
+  "tableFilterNamed": {
+    "message": "Filter the “$1” table"
+  },
+  "tableCopied": {
+    "message": "Copied. Paste it into a spreadsheet"
+  },
+  "output": {
+    "message": "Output"
+  },
+  "outputTitle": {
+    "message": "Copy, export and print"
+  },
+  "copyDoc": {
+    "message": "Copy whole text"
+  },
+  "copyDocTitle": {
+    "message": "Copy the whole document as Markdown"
+  },
+  "copyPathTitle": {
+    "message": "Copy the file path and current line number"
+  },
+  "exportEmbedTitle": {
+    "message": "Images are saved inside the file and work offline"
+  },
+  "exportLinkedTitle": {
+    "message": "Smaller file. Images load from where they are now"
+  },
+  "printWithTocTitle": {
+    "message": "Print everything with a table of contents first"
+  },
+  "upgradeNotice": {
+    "message": "You can now choose from three interfaces. Switch any time under Layout."
+  },
+  "upgradeLook": {
+    "message": "See other interfaces"
+  },
+  "shell": {
+    "message": "Interface"
+  },
+  "shellEntry": {
+    "message": "Search box"
+  },
+  "shellToolbar": {
+    "message": "Toolbar"
+  },
+  "shellTabs": {
+    "message": "Side tabs"
+  },
+  "shellEntryNote": {
+    "message": "All tools are inside the search box"
+  },
+  "shellToolbarNote": {
+    "message": "Buttons at the top, outline on the left"
+  },
+  "shellTabsNote": {
+    "message": "Five tabs on the right side"
+  },
+  "layoutTab": {
+    "message": "Layout"
+  },
+  "layoutTitle": {
+    "message": "Interface, theme, width and font size"
+  },
+  "widthShort": {
+    "message": "Width"
+  },
+  "widthCustomShort": {
+    "message": "Custom"
+  },
+  "widthOf": {
+    "message": "Width: $1"
+  },
+  "themeOf": {
+    "message": "Theme: $1"
+  },
+  "shellOf": {
+    "message": "Interface: $1"
+  },
+  "fontResetShort": {
+    "message": "Reset font size"
+  },
+  "wholeDoc": {
+    "message": "Whole document"
+  },
+  "thisSection": {
+    "message": "This section: $1"
+  },
+  "editorOpen": {
+    "message": "Open in editor"
+  },
+  "focusName": {
+    "message": "Focus mode"
+  },
+  "copyGroup": {
+    "message": "Copy"
+  },
+  "pinSide": {
+    "message": "Keep open at the side (t)"
+  },
+  "unpinSide": {
+    "message": "Don’t keep open (t)"
+  },
+  "tabDo": {
+    "message": "Tools"
+  },
+  "removedFromList": {
+    "message": "Removed “$1” from the list"
+  },
+  "searchAll": {
+    "message": "Search sections, files or tools"
+  },
+  "searchAllTitle": {
+    "message": "Search (/)"
+  },
+  "searchHeadings": {
+    "message": "Sections"
+  },
+  "searchNone": {
+    "message": "Nothing found for “$1”"
+  },
+  "clear": {
+    "message": "Clear"
+  },
+  "popupLocalNow": {
+    "message": "This tab is a local file"
+  },
+  "popupLocalOk": {
+    "message": "Local files can be opened"
+  },
+  "popupSiteNow": {
+    "message": "Open .md files on this site"
+  },
+  "popupSearch": {
+    "message": "Search"
+  },
+  "popupNone": {
+    "message": "No matching settings or documents"
+  },
+  "popupMain": {
+    "message": "Theme and colors"
+  },
+  "popupDocs": {
+    "message": "Documents"
+  },
+  "popupShortcuts": {
+    "message": "Shortcuts"
+  },
+  "popupMore": {
+    "message": "More"
+  },
+  "popupBack": {
+    "message": "Back"
+  },
+  "popupFiles": {
+    "message": "Files"
+  },
+  "popupText": {
+    "message": "Text"
+  },
+  "popupSync": {
+    "message": "Sync and backup"
+  },
+  "popupCustomColors": {
+    "message": "Custom colors"
+  },
+  "appliesNow": {
+    "message": "Applies to all tabs now"
+  },
+  "appliesLater": {
+    "message": "Applies after tabs reload"
+  },
+  "colon": {
+    "message": ": "
+  },
+  "refreshLocalShort": {
+    "message": "local"
+  },
+  "refreshAllShort": {
+    "message": "all"
+  },
+  "popupWeb": {
+    "message": ".md files on websites"
+  },
+  "recentCleared": {
+    "message": "Recent list cleared"
+  },
+  "colorAdjust": {
+    "message": "Edit colors"
+  },
+  "grantPathLater": {
+    "message": "The full path appears after the first save"
+  },
+  "grantTip4": {
+    "message": "Markloupe can read and change files in these folders. Web pages can’t."
+  },
+  "webOneSite": {
+    "message": "To allow just one site, open a .md file there and click the Markloupe icon."
+  },
+  "keysTitle": {
+    "message": "Shortcuts"
+  },
+  "keySearch": {
+    "message": "Search sections, files or tools"
+  },
+  "keyFont": {
+    "message": "Larger, smaller text"
+  },
+  "featShell": {
+    "message": "<b>Interface</b>: choose from three under Layout."
   }
 }

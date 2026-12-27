@@ -124,7 +124,7 @@ function marqueeHtml({ tagline, note }, frontBase64, backBase64) {
 
 /*
  * 配色一覽：每種配色的示範文件縮成 1/3 排成 3×2，下方標上配色名稱（取自語系檔）。
- * 石墨與自訂配色以深色主題呈現；自訂配色用 README 範例的三色示範推算的效果
+ * 灰色與自訂配色以深色主題呈現；自訂配色用 README 範例的三色示範推算的效果
  */
 const PALETTE_SHOTS = [
   { palette: 'github', theme: 'light', key: 'paletteGithub' },

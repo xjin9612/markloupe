@@ -55,7 +55,7 @@ await run(async () => {
     await page.click('.ml-toc-list a:text("程式碼")')
     await page.waitForFunction(() => document.querySelector('.ml-toc-list li.active > a')?.textContent === '程式碼')
     await snap()
-    const withToc = await menu('開頭加上目錄')
+    const withToc = await menu('列印全部（含目錄）')
     assert.ok(withToc, '列印前觸發 beforeprint')
     assert.equal(withToc.afterTitle, 'H1', '目錄放在文件標題之後')
     assert.ok(withToc.toc.includes('ml-print-toc-l1|任務清單') && withToc.toc.includes('ml-print-toc-l1|程式碼'), withToc.toc.join(' / '))
@@ -98,7 +98,7 @@ await run(async () => {
     const op = await openDoc(pathToFileURL(only).href)
     try {
       await op.click('.ml-tool-print')
-      assert.equal(await op.getAttribute('.ml-menu-item:has-text("開頭加上目錄")', 'aria-disabled'), 'true')
+      assert.equal(await op.getAttribute('.ml-menu-item:has-text("列印全部（含目錄）")', 'aria-disabled'), 'true')
       await op.keyboard.press('Escape')
     } finally {
       await op.close()
@@ -194,7 +194,7 @@ await run(async () => {
       await wp.mouse.up()
       await wp.locator('.markdown-body h2 .ml-fold').click()
       await wp.click('.ml-tool-export')
-      const [download] = await Promise.all([wp.waitForEvent('download'), wp.click('.ml-menu-item:has-text("單一檔")')])
+      const [download] = await Promise.all([wp.waitForEvent('download'), wp.click('.ml-menu-item:has-text("HTML（含圖片）")')])
       await download.saveAs(out)
       assert.equal(await wp.locator('.ml-print-fit').count(), 0, '匯出後還原')
       await wp.evaluate(() => dispatchEvent(new Event('beforeprint')))
@@ -284,7 +284,7 @@ await run(async () => {
       const twin = mp.locator('.markdown-body h3').nth(1)
       await twin.hover()
       await twin.locator('.ml-heading-copy').click()
-      await mp.click('.ml-menu-item:has-text("複製位置")')
+      await mp.click('.ml-menu-item:has-text("複製檔案位置")')
       await mp.waitForSelector('.ml-toast.show')
       const line = readFileSync(file, 'utf8').split('\n').lastIndexOf('### 狀態') + 1
       assert.ok((await mp.evaluate(() => navigator.clipboard.readText())).includes(`menu-update.md:${line}-`), `第 ${line} 行`)
@@ -365,7 +365,7 @@ await run(async () => {
     })
     await check('列印等待期間顯示通知與取消；勾選與切換原始文字不動作，專注模式照常，其他提示不會蓋掉取消；取消後恢復更新，可再次列印', async () => {
       const { p, file } = await openPrint('print-wait.md', pdoc('處理中', '等待中'))
-      const notice = p.locator('.ml-notice', { hasText: '正在準備列印，完成前暫停自動更新與任務勾選' })
+      const notice = p.locator('.ml-notice', { hasText: '正在準備列印。完成前不會自動更新，也不能勾選任務' })
       try {
         await pick(p, '列印全部')
         await p.locator('input.ml-task-box').click()
@@ -482,7 +482,7 @@ await run(async () => {
       const before = await lefts()
       assert.deepEqual(before, [60, 100])
       await sp.click('.ml-tool-export')
-      await Promise.all([sp.waitForEvent('download'), sp.click('.ml-menu-item:has-text("單一檔")')])
+      await Promise.all([sp.waitForEvent('download'), sp.click('.ml-menu-item:has-text("HTML（含圖片）")')])
       assert.deepEqual(await lefts(), before, '匯出後')
       await sp.pdf()
       assert.deepEqual(await lefts(), before, '列印後')

@@ -593,7 +593,7 @@ await run(async () => {
       assert.equal(await badge('乙').textContent(), '1/2')
       assert.equal(await badge('丙').textContent(), '1/1')
       assert.equal(await badge('丙').evaluate(el => el.classList.contains('ml-toc-tasks-done')), true)
-      assert.equal(await badge('乙').getAttribute('title'), '已完成 1／2 項任務')
+      assert.equal(await badge('乙').getAttribute('title'), '完成 1／2 項任務')
       assert.equal(await badge('丁').count(), 0)
     } finally {
       await tp.close()
