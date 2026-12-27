@@ -111,6 +111,8 @@ await run(async () => {
       await pg.keyboard.press('f')
       await pg.locator('.markdown-body input.ml-task-box').first().click()
       await pg.waitForSelector('.ml-toast.show button')
+      const [bar, toast] = await pg.evaluate(() => ['.ml-toast-time', '.ml-toast'].map(q => document.querySelector(q).getBoundingClientRect().toJSON()))
+      assert.ok(Math.abs(bar.bottom - toast.bottom) <= 2 && bar.left >= toast.left, '剩下的時間畫在提示裡')
       const over = await pg.evaluate(() => {
         const t = document.querySelector('.ml-toast')
         return t.scrollWidth > t.clientWidth + 1

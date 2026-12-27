@@ -47,12 +47,21 @@ function scan() {
     const text = lines.map(l => l.text.trim()).join('／')
     const button = e.closest('button, [role=tab], [role=radio], [role=menuitem], [role=menuitemradio], .ml-button, h1, h2')
     if (button && !button.matches('h1, h2') && lines.length > 1) out.push(`斷行 ${name(e)}「${text}」`)
-    if (button && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible') out.push(`截斷 ${name(e)}「${text}」`)
+    if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible') out.push(`截斷 ${name(e)}「${text}」`)
     if (lines.length < 2) continue
     const last = lines.at(-1).text.trim()
     const cjk = (last.match(/[\u3400-\u9fff]/g) || []).length
     const words = last.match(/[A-Za-z0-9][\w.:\\/$-]*/g) || []
     if ((cjk <= 2 && !words.length) || (!cjk && words.length === 1 && words[0].length <= 8)) out.push(`落單 ${name(e)}「${text}」`)
+  }
+  // 輸入框的提示字不能被截掉
+  const canvas = document.createElement('canvas').getContext('2d')
+  for (const e of document.querySelectorAll('input[placeholder]')) {
+    if (!seen(e)) continue
+    const s = getComputedStyle(e)
+    canvas.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`
+    const room = e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)
+    if (canvas.measureText(e.placeholder).width > room + 1) out.push(`提示字截斷 ${name(e)}「${e.placeholder}」${Math.round(room)}px`)
   }
   return out
 }

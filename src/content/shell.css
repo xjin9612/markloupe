@@ -123,7 +123,9 @@ html.markloupe .ml-hits > .ml-row { min-height: 44px; }
 html.markloupe .ml-hits > .ml-row[aria-selected=true] { background: var(--well-2); }
 html.markloupe .ml-none { padding: 26px 14px 30px; color: var(--muted); text-align: center; }
 html.markloupe .ml-foot { display: flex; flex: none; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px 0 22px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
-html.markloupe .ml-toc-stats { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 出現「N 處改動」而放不下時，閱讀時間折到看不見的第二行，不用刪節號 */
+html.markloupe .ml-toc-stats { display: flex; flex: 1; flex-wrap: wrap; gap: 0 .3em; min-width: 0; height: 1.5em; overflow: hidden; line-height: 1.5; white-space: nowrap; }
+html.markloupe .ml-foot .ml-changes.ml-gone { display: none; }
 html.markloupe .ml-foot-act { display: none; align-items: center; gap: 4px; }
 html.markloupe .ml-foot .ml-button { min-height: 32px; padding: 0 10px; font-size: 13px; }
 html.markloupe .ml-foot .ml-x { width: 32px; height: 32px; }
@@ -364,7 +366,8 @@ html.markloupe .ml-toast {
   transition: opacity var(--ml-dur) var(--ml-ease), transform var(--ml-dur) var(--ml-ease), visibility 0s var(--ml-dur);
 }
 html.markloupe .ml-toast.show {
-  position: static;
+  position: relative;
+  inset: auto;
   opacity: 1;
   visibility: visible;
   transform: none;
