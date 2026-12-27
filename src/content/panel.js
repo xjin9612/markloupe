@@ -33,7 +33,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.ask = h('input', {
         class: 'ml-ask-input',
         type: 'text',
-        placeholder: t('searchAll'),
+        placeholder: t('searchHint'),
         attrs: { role: 'combobox', 'aria-label': t('searchAll'), 'aria-expanded': 'false', 'aria-controls': 'ml-hits', 'aria-autocomplete': 'list', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'go' },
         on: { input: () => this.search(), focus: () => this.loadLists(), keydown: e => this.onAskKey(e) },
       })
