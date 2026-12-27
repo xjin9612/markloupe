@@ -117,6 +117,19 @@ await run(async () => {
       await pg.keyboard.press('End')
       await pg.waitForFunction(() => !document.querySelector('.ml-later') && scrollY > 100000, null, { timeout: 30000 })
       await pg.waitForTimeout(300) // 分批的那一輪結束，沒有錯誤（最後一項檢查）
+      // 還沒補完就換網址的 #標題（瀏覽器的上一頁、下一頁）：補完並跳到那一節。換一份檔案，上次讀到的位置才不影響結果
+      writeFileSync(join(dir, 'big-2.md'), readFileSync(join(dir, 'big.md')))
+      await pg.goto(pathToFileURL(join(dir, 'big-2.md')).href)
+      await pg.waitForFunction(() => document.querySelector('.ml-later:not(.markdown-body)') && !document.querySelector('.ml-loading'), null, { timeout: 30000, polling: 'raf' })
+      const hidden = await pg.evaluate(() => {
+        const far = !document.getElementById('節-5900').checkVisibility()
+        location.hash = '節-5900'
+        return far
+      })
+      assert.ok(hidden, '換 #標題 時，那一節應該還沒顯示')
+      await pg.waitForFunction(() => !document.querySelector('.ml-later'), null, { timeout: 30000 })
+      const end = await pg.evaluate(() => Math.round(document.getElementById('節-5900').getBoundingClientRect().top))
+      assert.ok(end >= 0 && end < 200, `標題在 ${end}px`)
     } finally {
       await pg.close()
     }
