@@ -220,7 +220,7 @@
     "message": "Font names, separated by commas"
   },
   "exportLinked": {
-    "message": "HTML, linked images"
+    "message": "HTML, image links"
   },
   "exportMissed": {
     "message": "Exported $1. Images not included: $2. They still use their original addresses"
