@@ -5,7 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-## [2.0.0] - 2026-12-27
+## [2.0.0] - 2026-12-28
 
 ### Added
 - Three interfaces to choose from under **Layout**: **Search box** keeps every tool in one box at the top, **Toolbar** keeps the buttons at the top and the outline on the left, and **Side tabs** puts five tabs on the right. New installations start with **Search box**. If you update from an earlier version, you keep the toolbar, and a message tells you once about the others
