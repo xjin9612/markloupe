@@ -99,11 +99,17 @@ async function moved(pg, states) {
 
 /** 改變寬度或打開面板後，版面在下一個影格才排好 */
 const settled = pg => pg.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
+/** 改變寬度並等版面排好：innerWidth 先變、resize 事件後到，兩者之間打開的面板會被收掉 */
+const resize = async (pg, width, height = 900) => {
+  await pg.setViewportSize({ width, height })
+  await pg.waitForFunction(w => innerWidth === w, width)
+  await settled(pg)
+}
 
 /** 逐一檢查每種寬度；place 是目前打開的畫面，open 在每次改變寬度後重新打開它 */
 async function look(pg, place, found, widths = WIDTHS, open) {
   for (const width of widths) {
-    await pg.setViewportSize({ width, height: 900 })
+    await resize(pg, width)
     await open?.(pg)
     await settled(pg)
     for (const s of await pg.evaluate(scan)) found.push(`${place} ${width}px：${s}`)
@@ -151,7 +157,7 @@ await run(async () => {
             await look(pg, `${uiLang} ${view}`, text, widths, open)
             if (uiLang !== 'zh_TW') continue
             for (const width of [1440, 360]) {
-              await pg.setViewportSize({ width, height: 900 })
+              await resize(pg, width)
               await open(pg)
               await settled(pg)
               await still(pg, `${view} ${width}px`, size)
@@ -175,7 +181,7 @@ await run(async () => {
         const seen = new Set()
         try {
           await pg.addStyleTag({ content: STILL })
-          await pg.setViewportSize({ width, height: 900 })
+          await resize(pg, width)
           await pg.evaluate(() => document.querySelector('.ml-table').scrollIntoView({ block: 'center' }))
           await pg.waitForSelector('.ml-table-bar [aria-haspopup]')
           for (const b of await pg.$$('[aria-haspopup]:not(.ml-cap, .ml-ask-input)')) {
