@@ -3,21 +3,25 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-import { check, ctx, fixture, localMd, openDoc, page, pageUntil, run, shotDir, sw, until, work } from './harness.mjs'
+import { check, ctx, fixture, localMd, openDoc, page, pageUntil, run, shotDir, sw, until, widthOf, work } from './harness.mjs'
 
 await run(async () => {
   /* ---------- 表格 ---------- */
   const firstCol = () => page.$eval('.ml-table', w => Array.from(w.querySelectorAll('tbody tr'), r => r.cells[0].textContent.trim()))
   const th = n => page.locator('.ml-table').first().locator('th').nth(n)
-  await check('工具列平常隱藏、滑過才出現；小表格沒有篩選框', async () => {
-    const bar = page.locator('.ml-table-bar').first()
-    assert.equal(await bar.evaluate(el => getComputedStyle(el).opacity), '0')
-    await page.locator('.ml-table').first().hover()
-    await page.waitForTimeout(250)
-    assert.equal(await bar.evaluate(el => getComputedStyle(el).opacity), '1')
-    // 表格比工具列寬：工具列對齊表格右緣
-    const right = await page.locator('.ml-table-inner').first().evaluate(i => [i, i.querySelector('.ml-table-bar')].map(e => Math.round(e.getBoundingClientRect().right)))
-    assert.equal(right[1], right[0])
+  await check('表格工具列：不必滑過就看得到，與表格同寬；小表格沒有篩選框，按鈕接在列數後面', async () => {
+    const edges = n => page.locator('.ml-table').nth(n).evaluate(w => {
+      const r = sel => w.querySelector(sel).getBoundingClientRect()
+      return { bar: [r('.ml-table-bar').left, r('.ml-table-bar').right], table: [r('.ml-table-view').left, r('.ml-table-view').right], kit: [r('.ml-kit').left, r('.ml-kit').right], count: r('.ml-tray-name').right }
+    })
+    const near = (a, b) => Math.abs(a - b) <= 1
+    // 工具的位置在表格排好版的下一個影格才定下來
+    await until(async () => (e => e.kit[0] - e.count < 20)(await edges(1)), 5000).catch(() => {})
+    const big = await edges(0)
+    assert.ok(near(big.bar[0], big.table[0]) && near(big.kit[1], big.table[1]), JSON.stringify(big))
+    assert.equal(await page.locator('.ml-table .ml-kit').first().isVisible(), true)
+    const small = await edges(1)
+    assert.ok(small.kit[0] - small.count < 20, JSON.stringify(small))
     assert.equal(await page.locator('.ml-table').nth(1).locator('.ml-table-filter').count(), 0)
   })
   await check('表格複製選單：TSV、Markdown（沿用原文的列）、下載 CSV，都套用目前的篩選', async () => {
@@ -40,24 +44,14 @@ await run(async () => {
     const tp = await openDoc(pathToFileURL(file).href)
     const tbl = tp.locator('.ml-table').first()
     const pick = async label => {
-      // 外框佔滿整欄，窄表格靠左：滑鼠要停在表格本身，工具列才會出現
-      await tbl.locator('table').hover()
-      await tbl.locator('.ml-table-bar button:text-is("複製")').click()
+      await tbl.locator('.ml-table-copy').click()
       await tp.click(`.ml-menu-item:has-text("${label}")`)
     }
     const clipIs = want => until(async () => (await tp.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n') === want)
     const src = md.split('\n').filter(l => l.startsWith('> ')).map(l => l.slice(2))
     try {
       await tp.bringToFront()
-      // 工具列比窄表格寬：對齊表格左緣往右延伸，不超出文字欄左側
-      await tbl.locator('table').hover()
-      const edge = await tbl.evaluate(w => {
-        const [i, b] = ['.ml-table-inner', '.ml-table-bar'].map(s => w.querySelector(s).getBoundingClientRect())
-        return { inner: Math.round(i.left), bar: Math.round(b.left), wider: b.width > i.width }
-      })
-      assert.ok(edge.wider, '測試的前提：工具列比表格寬')
-      assert.equal(edge.bar, edge.inner)
-      await pick('複製為 TSV')
+      await pick('複製到試算表（TSV）')
       await clipIs('項目\t金額\n粗體 連結\t1,200\n=1+1\t-5\n-2+3+cmd\t"引號"\n@SUM(A1)\ta,b\n其他\t0')
       // Markdown 取原文的列：保留格式，去掉引用的 >
       await pick('複製為 Markdown')
@@ -69,7 +63,7 @@ await run(async () => {
       await clipIs([src[0], src[1], src[2], src[3], src[5]].join('\n'))
       // CSV：BOM、CRLF；公式開頭的儲存格前面加 '，負數不加，- 開頭的算式要加
       await tbl.locator('.ml-table-filter').fill('')
-      const [dl] = await Promise.all([tp.waitForEvent('download'), pick('下載 CSV')])
+      const [dl] = await Promise.all([tp.waitForEvent('download'), tbl.locator('.ml-table-csv').click()])
       assert.equal(dl.suggestedFilename(), '匯出表格.csv')
       const csvFile = join(work, `table-${Date.now()}.csv`)
       await dl.saveAs(csvFile)
@@ -90,7 +84,7 @@ await run(async () => {
       await hp.bringToFront()
       const tbl = hp.locator('.ml-table').first()
       await tbl.locator('table').hover()
-      await tbl.locator('.ml-table-bar button:text-is("複製")').click()
+      await tbl.locator('.ml-table-copy').click()
       await hp.click('.ml-menu-item:has-text("複製為 Markdown")')
       const want = '| 路徑 | 說明 |\n| --- | --- |\n| C:\\\\dir | a\\\\\\|b \\| c |'
       await until(async () => (await hp.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n') === want)
@@ -98,8 +92,8 @@ await run(async () => {
       await hp.close()
     }
   })
-  await check('表格工具列：欄寬比工具列窄時換行，不撐出頁面', async () => {
-    // 多層清單把欄寬壓到比工具列窄，表格本身也很窄
+  await check('表格工具列：欄寬很窄時只留「更多」，不撐出頁面；選單裡的功能齊全', async () => {
+    // 多層清單把欄寬壓到比整組按鈕窄，表格本身也很窄
     const indent = n => ' '.repeat(2 * n)
     const md = ['# 窄欄', '', ...[1, 2, 3, 4, 5, 6, 7].map(n => `${indent(n - 1)}- ${n}`), '', ...['| a | b |', '|---|---|', '| 1 | 2 |'].map(l => indent(7) + l), ''].join('\n')
     const file = join(work, 'table-bar-narrow.md')
@@ -108,24 +102,26 @@ await run(async () => {
     try {
       await np.setViewportSize({ width: 420, height: 800 })
       await np.bringToFront()
-      await np.locator('.ml-table table').hover()
-      await until(() => np.evaluate(() => getComputedStyle(document.querySelector('.ml-table-bar')).opacity === '1'))
-      const r = await np.evaluate(() => {
+      const measure = () => np.evaluate(() => {
         const wrap = document.querySelector('.ml-table')
-        const bar = wrap.querySelector('.ml-table-bar')
-        const items = [...bar.children].filter(c => c.offsetWidth)
-        const natural = items.reduce((s, c) => s + c.offsetWidth, 0) + 4 * (items.length - 1)
+        const shown = [...wrap.querySelectorAll('.ml-table-bar, .ml-table-bar *')].filter(c => c.offsetWidth)
         return {
-          natural,
-          col: wrap.clientWidth,
-          barRight: Math.round(Math.max(...[bar, ...items].map(c => c.getBoundingClientRect().right))),
+          barRight: Math.round(Math.max(...shown.map(c => c.getBoundingClientRect().right))),
           colRight: Math.round(wrap.getBoundingClientRect().right),
           pageOverflow: document.documentElement.scrollWidth - innerWidth,
         }
       })
-      assert.ok(r.natural > r.col, `測試的前提：工具列（${r.natural}）比欄寬（${r.col}）寬`)
+      // 視窗變窄後，側邊面板在下一個影格才收起
+      await until(async () => (r => r.barRight <= r.colRight + 1 && r.pageOverflow <= 0)(await measure()), 5000).catch(() => {})
+      const r = await measure()
       assert.ok(r.barRight <= r.colRight + 1, `工具列或其中的按鈕右緣 ${r.barRight} 超出欄位右緣 ${r.colRight}`)
       assert.ok(r.pageOverflow <= 0, `整頁橫向溢出 ${r.pageOverflow}px`)
+      await np.click('.ml-table .ml-more')
+      assert.deepEqual(await np.$$eval('.ml-menu-item', els => els.map(e => e.textContent)), ['複製到試算表（TSV）', '複製為 Markdown', '下載 CSV', '自動換行', '重設', '全螢幕'])
+      await np.click('.ml-menu-item:has-text("全螢幕")')
+      assert.equal(await np.locator('.ml-table-full').count(), 1)
+      await np.click('.ml-table-full-btn')
+      assert.equal(await np.locator('.ml-table-full').count(), 0)
     } finally {
       await np.close()
     }
@@ -216,7 +212,7 @@ await run(async () => {
     await page.locator('.ml-table').first().hover()
     await page.fill('.ml-table-filter', '櫻')
     assert.equal(await page.locator('.ml-table').first().locator('tbody tr:not([hidden])').count(), 1)
-    assert.equal(await page.textContent('.ml-table-count'), '1 / 5')
+    assert.equal(await page.textContent('.ml-table-count'), '1／5 列')
   })
   await page.screenshot({ path: join(shotDir, 'ml-light.png') })
 
@@ -250,7 +246,7 @@ await run(async () => {
   await check('自動更新時表格全螢幕：重新開啟並把焦點移進表格，Esc 可離開', async () => {
     const wrap = page.locator('.ml-table').first()
     await wrap.hover()
-    await wrap.locator('.ml-table-bar button:text("全螢幕")').click()
+    await wrap.locator('.ml-table-full-btn').click()
     writeFileSync(localMd, readFileSync(fixture, 'utf8').replace('# Markloupe 功能測試', '# 全螢幕中更新'))
     await pageUntil(page, () => document.title === '全螢幕中更新', 4000)
     const full = page.locator('.ml-table-full')
@@ -289,15 +285,15 @@ await run(async () => {
       await sw.evaluate(() => self.mlRestoreFetch())
     }
   })
-  await check('窄視窗的中文表格：短的文字不拆行，長的文字一行至少 6 個字；列印與拖拉欄寬時不受限', async () => {
+  await check('窄視窗的中文表格：短的文字、日期與數值不拆行，長的文字一行至少 6 個字；列印與拖拉欄寬時不受限', async () => {
     const file = join(work, 'cjk-table.md')
     writeFileSync(file, `# 表格
 
-| 項目 | 負責人 | 狀態 | 期限 | 說明 |
-|---|---|---|---|---|
-| 登入頁改版 | 林雅婷 | 進行中 | 2026-12-31 | 需要與設計團隊確認登入流程的細節，並補上錯誤訊息的文案 |
-| 報表 | 𠮷𠮷田𠮷𠮷𠮷 | 未開始 | 2027-01-15 | 匯出格式支援 CSV 與 Excel，並保留欄位順序與篩選條件 |
-| 一二三四五六 | 王小明 | 完成 | 2027-02-01 | 一二三四五六七 |
+| 項目 | 負責人 | 狀態 | 期限 | 說明 | 延遲 |
+|---|---|---|---|---|---|
+| 登入頁改版 | 林雅婷 | 進行中 | 2026-12-31 | 需要與設計團隊確認登入流程的細節，並補上錯誤訊息的文案 | 1,147 ms |
+| 報表 | 𠮷𠮷田𠮷𠮷𠮷 | 未開始 | 2027-01-15 | 匯出格式支援 CSV 與 Excel，並保留欄位順序與篩選條件 | 1h 30m |
+| 一二三四五六 | 王小明 | 完成 | 2027-02-01 | 一二三四五六七 | 5 min |
 `)
     const np = await openDoc(pathToFileURL(file).href)
     try {
@@ -317,7 +313,7 @@ await run(async () => {
           ),
         )
       const rows = await cells()
-      for (const row of rows) for (const i of [0, 1, 2]) assert.equal(row[i].lines, 1, `第 ${i + 1} 欄：${JSON.stringify(rows)}`)
+      for (const row of rows) for (const i of [0, 1, 2, 3, 5]) assert.equal(row[i].lines, 1, `第 ${i + 1} 欄：${JSON.stringify(rows)}`)
       assert.ok(rows[1][4].em >= 5.9, `說明欄寬 ${rows[1][4].em} 個字`)
       const wrap = await np.$$eval('.markdown-body td', els => Object.fromEntries(els.map(el => [el.textContent, getComputedStyle(el).whiteSpace])))
       assert.deepEqual([wrap['一二三四五六'], wrap['𠮷𠮷田𠮷𠮷𠮷'], wrap['一二三四五六七']], ['nowrap', 'nowrap', 'normal'], '6 個字以內不折行，罕用字算一個字')
@@ -341,7 +337,7 @@ await run(async () => {
     const seen = new Set()
     // 依序切過每一種寬度（回到起點為止），每種寬度都檢查
     for (let i = 0; i < 8; i++) {
-      const label = await page.textContent('.ml-tool-width')
+      const label = await widthOf(page)
       if (seen.has(label)) break
       seen.add(label)
       const r = await scroll.evaluate(s => [s.scrollWidth, s.clientWidth])
@@ -356,12 +352,10 @@ await run(async () => {
     await page.bringToFront()
     const wrap = page.locator('.ml-table').first()
     await wrap.hover()
-    assert.equal(await wrap.locator('.ml-table-esc').isVisible(), false, '一般模式不顯示 Esc 提示')
-    await wrap.locator('.ml-table-bar button:text("全螢幕")').click()
+    await wrap.locator('.ml-table-full-btn').click()
     assert.equal(await wrap.evaluate(el => el.classList.contains('ml-table-full')), true)
     assert.equal(await page.evaluate(() => document.documentElement.classList.contains('ml-noscroll')), true)
-    assert.match(await wrap.locator('.ml-table-title').textContent(), /^.+ · \d+ 列$/, '標題是章節名稱與列數')
-    assert.ok(await wrap.locator('.ml-table-esc').isVisible())
+    assert.match(await wrap.locator('.ml-tray-name').innerText(), /^寬表格\s*\d+ 列$/, '標題是章節名稱與列數')
     // 疊層開著時頁面快捷鍵不作用；點到儲存格後焦點落在 body，Esc 仍能離開
     await page.keyboard.press('r')
     assert.equal(await page.evaluate(() => document.documentElement.classList.contains('ml-raw')), false, 'r 不切換原始文字')
@@ -377,7 +371,7 @@ await run(async () => {
     assert.equal(await wrap.evaluate(el => el.classList.contains('ml-table-full')), false)
     assert.equal(await page.evaluate(() => document.documentElement.classList.contains('ml-noscroll')), false)
     assert.equal(await wrap.getAttribute('role'), null)
-    assert.equal(await page.evaluate(() => document.activeElement?.textContent), '全螢幕', '焦點回到全螢幕按鈕')
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), '全螢幕', '焦點回到全螢幕按鈕')
   })
   await check('全螢幕：引用與清單裡的表格、圖表也能填滿畫面；全螢幕時快捷鍵不切換原始文字', async () => {
     const file = join(work, 'nested-full.md')
@@ -385,7 +379,7 @@ await run(async () => {
     const np = await openDoc(pathToFileURL(file).href)
     try {
       await np.waitForSelector('.ml-mermaid-view svg')
-      for (const [sel, btn, inside] of [['blockquote .ml-table', '.ml-table-bar button:has-text("全螢幕")', 'td'], ['li .ml-mermaid', '.ml-mermaid-full-btn', 'svg']]) {
+      for (const [sel, btn, inside] of [['blockquote .ml-table', '.ml-table-full-btn', 'td'], ['li .ml-mermaid', '.ml-mermaid-full-btn', 'svg']]) {
         const el = np.locator(sel)
         await el.locator(inside).first().hover()
         await el.locator(btn).click()

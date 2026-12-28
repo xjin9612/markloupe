@@ -38,7 +38,8 @@ const LANGS = [
       '3-files': 'Browse every Markdown file in a folder, free',
       '4-dark-mermaid': 'Mermaid diagrams, math and a dark theme',
       '5-palettes': 'Six palettes, light or dark — or pick your own colors',
-      '6-table-fullscreen': 'Fullscreen tables that filter as you type',
+      '6-table-fullscreen': 'Full-screen tables that filter as you type',
+      '7-interfaces': 'Three interfaces, the same tools — pick the one you like',
     },
   },
   {
@@ -56,6 +57,7 @@ const LANGS = [
       '4-dark-mermaid': 'Mermaid 圖表、數學公式與深色主題',
       '5-palettes': '六種配色，淺色深色皆可，也能自訂顏色',
       '6-table-fullscreen': '表格全螢幕，邊打字邊篩選',
+      '7-interfaces': '三種介面，功能相同，選你喜歡的',
     },
   },
 ]
@@ -124,7 +126,7 @@ function marqueeHtml({ tagline, note }, frontBase64, backBase64) {
 
 /*
  * 配色一覽：每種配色的示範文件縮成 1/3 排成 3×2，下方標上配色名稱（取自語系檔）。
- * 石墨與自訂配色以深色主題呈現；自訂配色用 README 範例的三色示範推算的效果
+ * 灰色與自訂配色以深色主題呈現；自訂配色用 README 範例的三色示範推算的效果
  */
 const PALETTE_SHOTS = [
   { palette: 'github', theme: 'light', key: 'paletteGithub' },
@@ -151,6 +153,21 @@ function palettesHtml(tiles) {
   </style><main>${tiles.map(tile).join('')}</main>`
 }
 
+/** 三種介面：兩小一大，大的是新使用者預設的搜尋框；小的在右邊上下排列 */
+function interfacesHtml(tiles) {
+  const tile = ({ label, b64 }, w) =>
+    `<figure><div class="shot" style="width:${w}px;height:${(w * HEIGHT) / WIDTH}px;background:url(data:image/png;base64,${b64}) 0 0 / 100% no-repeat"></div><figcaption>${label}</figcaption></figure>`
+  return `<!doctype html><meta charset="utf-8"><style>
+    * { box-sizing: border-box; margin: 0; }
+    /* 稍微偏上：商店版上方加說明色帶時，底部會被截掉 CAPTION_HEIGHT */
+    body { width: ${WIDTH}px; height: ${HEIGHT}px; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 28px; padding-bottom: 80px;
+      font-family: "Segoe UI", "Microsoft JhengHei UI", "Microsoft JhengHei", sans-serif; background: #eef0f4; }
+    div.side { display: grid; gap: 20px; }
+    .shot { border-radius: 8px; box-shadow: 0 6px 18px rgba(20, 24, 40, .18), 0 0 0 1px rgba(20, 24, 40, .12); }
+    figcaption { margin-top: 10px; text-align: center; font-size: 18px; font-weight: 600; color: #1f2328; }
+  </style>${tile(tiles[0], 740)}<div class="side">${tile(tiles[1], 420)}${tile(tiles[2], 420)}</div>`
+}
+
 const CAPTION_HEIGHT = 100
 
 /** 商店截圖：上方是品牌色的說明色帶，下方接原始截圖（不縮放，底部被截掉 CAPTION_HEIGHT） */
@@ -169,11 +186,9 @@ function captionHtml(text, shotBase64) {
   <div class="shot"></div>`
 }
 
-/** 捲到指定標題，讓它停在工具列下方 */
+/** 捲到指定標題，與從目錄跳過去的位置相同 */
 async function scrollToHeading(page, text) {
-  await page.locator('#ml-root .markdown-body :is(h1, h2, h3)', { hasText: text }).first().evaluate(h => {
-    scrollTo(0, h.getBoundingClientRect().top + scrollY - 50)
-  })
+  await page.locator('#ml-root .markdown-body :is(h1, h2, h3)', { hasText: text }).first().evaluate(h => h.scrollIntoView())
 }
 
 for (const { lang, dir, demo, table: tableDoc, readme, text, promoText, captions } of LANGS) {
@@ -204,10 +219,10 @@ for (const { lang, dir, demo, table: tableDoc, readme, text, promoText, captions
     await page.goto(url)
     await page.waitForSelector('#ml-root .markdown-body h1')
     await page.addStyleTag({ content: FREEZE })
-    await page.waitForFunction(() => !document.querySelector('.ml-mermaid-pending'), null, { timeout: 15000 })
+    await page.waitForFunction(() => !document.querySelector('.ml-mermaid-pending'), null, { timeout: 45000 }) // 第一次載入程式庫，磁碟忙碌時要十幾秒
     await page.evaluate(() => document.fonts.ready)
-    // README 裡有遠端圖片（測試徽章），等全部載完，否則每次截圖結果不同
-    await page.waitForFunction(() => [...document.images].every(i => i.complete), null, { timeout: 15000 })
+    // README 裡有遠端圖片（測試徽章），等畫面中的都載完，否則每次截圖結果不同；畫面外的捲到才載入
+    await page.waitForFunction(() => [...document.images].every(i => i.complete || i.getBoundingClientRect().top > innerHeight), null, { timeout: 30000 })
     await page.mouse.move(0, HEIGHT - 1)
     await page.waitForTimeout(300)
     return page
@@ -221,12 +236,12 @@ for (const { lang, dir, demo, table: tableDoc, readme, text, promoText, captions
   }
 
   const shots = {
-    // 表格：依每日請求數由大到小排序，滑過表格顯示工具列（篩選、複製、全螢幕）
+    // 表格：依每日請求數由大到小排序，上方是表格的工具（篩選、複製、全螢幕）
     '1-tables': async () => {
       const p = await open(doc(demo), 'light')
       await scrollToHeading(p, text.services)
       await sortByRequests(p)
-      await p.locator('.ml-table').first().hover({ position: { x: 300, y: 60 } })
+      await p.mouse.move(0, HEIGHT - 1)
       return p
     },
     // 文件開頭：目錄、提示框、可勾選的任務清單
@@ -234,7 +249,7 @@ for (const { lang, dir, demo, table: tableDoc, readme, text, promoText, captions
     // 檔案分頁：Markloupe 自己的 README 與它所在的資料夾
     '3-files': async () => {
       const p = await open(doc(readme), 'light')
-      await p.click('.ml-side-tab:nth-child(2)')
+      await p.click('.ml-side-tabs button:nth-of-type(2)')
       await p.waitForSelector('.ml-files-file.active')
       await p.mouse.move(WIDTH - 1, HEIGHT - 1)
       return p
@@ -267,11 +282,31 @@ for (const { lang, dir, demo, table: tableDoc, readme, text, promoText, captions
       const th = table.locator('th', { hasText: 'p95' })
       await th.click()
       await th.click()
-      await table.hover({ position: { x: 300, y: 60 } })
       await table.locator('.ml-table-bar button').last().click() // 全螢幕
       await p.waitForSelector('.ml-table-full')
       await table.locator('.ml-table-filter').fill('ap-')
       await p.mouse.move(WIDTH - 1, HEIGHT - 1)
+      return p
+    },
+    // 三種介面的同一份文件；搜尋框打開面板，才看得到目錄與功能並排
+    '7-interfaces': async () => {
+      const labels = JSON.parse(readFileSync(join(root, '_locales', dir.replace('-', '_'), 'messages.json'), 'utf8'))
+      const tiles = []
+      try {
+        for (const [shell, key] of [['entry', 'shellEntry'], ['toolbar', 'shellToolbar'], ['tabs', 'shellTabs']]) {
+          await sw.evaluate(s => Markloupe.saveSettings({ shell: s, tocHidden: s === 'entry' }), shell)
+          const p = await open(doc(demo), 'light')
+          if (shell === 'entry') await p.click('.ml-cap')
+          await p.waitForTimeout(300)
+          tiles.push({ label: labels[key].message, b64: (await p.screenshot()).toString('base64') })
+          await p.close()
+        }
+      } finally {
+        await sw.evaluate(() => Markloupe.saveSettings({ shell: 'entry', tocHidden: false }))
+      }
+      const p = await ctx.newPage()
+      await p.setContent(interfacesHtml(tiles))
+      await p.evaluate(() => document.fonts.ready)
       return p
     },
   }

@@ -20,13 +20,14 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     },
     { once: true },
   )
-  Markloupe.revealPage = function () {
+  /** @returns {Promise<void>} 新頁開始顯示時完成 */
+  Markloupe.revealPage = async function () {
     revealed = true
     const vt = transition
     transition = null
     if (!vt) return
     // 等轉場準備好（下一個畫面）才結束：準備好之前結束，頁面上的 ready promise 會以錯誤結束並出現在主控台
-    vt.ready.then(() => vt.skipTransition(), () => {})
+    await vt.ready.then(() => vt.skipTransition(), () => {})
   }
 
   /*

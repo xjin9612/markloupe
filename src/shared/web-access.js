@@ -70,7 +70,10 @@ Markloupe.isMarkdownUrl = url => /\.(md|markdown|mkd|mdx)$/i.test(new URL(url).p
   Markloupe.bindSites = function ({ row, box, text, list }, tab) {
     const origin = tab && Markloupe.siteOrigin(tab.url)
     const host = o => o.replace(/^(?:\*|https?):\/\/|\/.*$/g, '')
-    if (origin) text.textContent = Markloupe.t('optSiteAccess', host(origin))
+    if (origin) {
+      text.textContent = text.title = host(origin)
+      box.setAttribute('aria-label', Markloupe.t('optSiteAccess', host(origin)))
+    }
     const refresh = async () => {
       const { all, sites } = await granted()
       row.hidden = all || !origin
@@ -81,7 +84,7 @@ Markloupe.isMarkdownUrl = url => /\.(md|markdown|mkd|mdx)$/i.test(new URL(url).p
         ...others.map(o => {
           const name = Object.assign(document.createElement('span'), { textContent: host(o), title: o })
           const label = Markloupe.t('siteRemove', host(o))
-          const remove = Object.assign(document.createElement('button'), { type: 'button', className: 'icon-btn', title: label })
+          const remove = Object.assign(document.createElement('button'), { type: 'button', className: 'ml-x', title: label })
           remove.setAttribute('aria-label', label)
           remove.append(Markloupe.icon('close'))
           remove.addEventListener('click', () => chrome.permissions.remove({ origins: [o] }).finally(refresh))

@@ -1,56 +1,52 @@
-/* 色彩與字型變數在 ../shared/tokens.css */
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--fg);
-  font: 15px/1.7 var(--ml-font);
-}
-main { max-width: 760px; margin: 48px auto; padding: 0 20px; }
-header { display: flex; gap: 18px; align-items: center; margin-bottom: 28px; }
-header img { flex: none; border-radius: 12px; }
-h1 { margin: 0; font-size: 28px; }
-.lead { margin: 4px 0 0; color: var(--muted); }
-.step { border: 1px solid var(--border); border-radius: 10px; padding: 18px 22px; margin-bottom: 16px; }
-.step h2 { margin: 0 0 8px; font-size: 18px; display: flex; align-items: center; gap: 10px; }
-.num {
-  display: inline-grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: var(--brand);
-  color: var(--on-brand);
-  font-size: 14px;
-}
-p { margin: 6px 0; }
-ol, ul { margin: 6px 0; padding-left: 22px; }
-code { font-family: var(--ml-mono); font-size: 90%; background: var(--subtle); padding: .1em .35em; border-radius: 4px; }
-kbd { font: 12px var(--ml-mono); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 1px 6px; background: var(--subtle); }
-a { color: var(--accent); }
-.tip { color: var(--muted); font-size: 14px; }
-.web-access { display: flex; align-items: center; gap: 8px; font-weight: 600; }
-.status { font-weight: 600; }
-.status[data-state="ok"] { color: var(--ok); }
-.status[data-state="off"] { color: var(--warn); }
-button {
-  padding: 6px 14px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--subtle);
-  color: var(--fg);
-  font: inherit;
-  cursor: pointer;
-}
-button:hover { border-color: var(--accent); }
-#step-file[data-done] :is(ol, button) { display: none; }
-table { border-collapse: collapse; margin: 8px 0; }
-th, td { border: 1px solid var(--border); padding: 4px 12px; text-align: left; }
-th { background: var(--subtle); }
-.features li { margin: 2px 0; }
-footer { color: var(--muted); font-size: 13px; text-align: center; margin: 24px 0; }
-footer { display: flex; justify-content: center; align-items: center; gap: 6px; }
-.gh-link { display: inline-flex; color: var(--fg); }
-.gh-link:hover { color: var(--accent); }
+/* 引導頁：左側導覽，右側內容。共用的版面在 ../shared/page.css */
+.guide { display: grid; grid-template-columns: 264px minmax(0, 1fr); gap: 32px; }
+main { display: grid; gap: 14px; min-width: 0; }
 
-/* 鍵盤焦點：與閱讀頁一致的外框 */
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.nav { position: sticky; top: 56px; align-self: start; min-width: 0; }
+.nav img { display: block; margin: 0 0 14px -2px; border-radius: 14px; }
+.nav h1 { font-size: 26px; }
+.nav header p { margin: 8px 0 20px; color: var(--muted); }
+.nav nav { display: grid; gap: 2px; margin: 0 -10px; }
+.nav nav a { display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-height: 44px; padding: 4px 10px; border-radius: 13px; color: var(--muted); font-size: 14px; line-height: 1.45; text-decoration: none; transition: color var(--ml-dur), background-color var(--ml-dur); }
+.nav nav a:hover { background: var(--well-2); color: var(--fg); }
+.nav nav a[aria-current] { background: var(--bg); box-shadow: var(--rim), 0 0 0 1px var(--line); color: var(--fg); }
+.no { position: relative; display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: var(--well); box-shadow: inset 0 0 0 1px var(--line); font-size: 14px; font-variant-numeric: tabular-nums; }
+[aria-current] .no { background: var(--fg); color: var(--bg); }
+/* 第一步完成：號碼換成勾 */
+.file-ok a[href="#step-1"] .no { overflow: hidden; background: color-mix(in srgb, var(--ok) 14%, var(--bg)); text-indent: -99px; }
+.file-ok a[href="#step-1"] .no::after { content: ""; position: absolute; width: 10px; height: 5px; margin-top: -3px; border: solid var(--ok); border-width: 0 0 2.2px 2.2px; rotate: -45deg; }
+.nav footer { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 22px; color: var(--muted); font-size: 13px; }
+.nav footer a { display: inline-flex; align-items: center; justify-content: center; min-height: 32px; }
+.nav footer a[aria-label] { width: 32px; color: inherit; }
+.nav footer a:hover { color: var(--fg); }
+
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px 36px; }
+.cols > div { min-width: 0; }
+.cols > div > :last-child { margin-bottom: 0; }
+.status { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 14px; padding: 18px 20px; border-radius: 16px; background: var(--well); }
+#file-status { margin: 0; color: var(--muted); }
+#file-status[data-state=off] { color: color-mix(in srgb, var(--warn) 82%, var(--fg)); }
+#file-status[data-state=ok] { color: var(--ok); }
+#file-status :not([data-when=checking]) { font-weight: 600; }
+.file-ok #open-details { display: none; }
+.ask-web { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 52px; margin: 0 0 12px; padding: 0 10px 0 16px; border-radius: 14px; background: var(--well); font-weight: 600; line-height: 1.5; cursor: pointer; }
+.small { color: var(--muted); font-size: 13px; line-height: 1.65; }
+.feats { padding: 0; list-style: none; }
+.feats li + li { margin-top: 10px; }
+.keys { margin: 0; }
+.keys div { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; min-height: 34px; }
+.keys div + div { border-top: 1px solid var(--line); }
+.keys dt { display: flex; gap: 5px; }
+.keys dd { margin: 0; padding: 3px 0; line-height: 1.5; }
+.keys kbd { min-width: 25px; height: 25px; color: var(--fg); font-size: 13px; font-weight: 600; }
+
+@media (max-width: 900px) {
+  .guide { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .nav { position: static; }
+  .nav header p { margin-bottom: 14px; }
+  .nav nav { grid-template-columns: 1fr 1fr; }
+  .nav footer { margin-top: 12px; }
+  .nav footer a { min-height: 40px; }
+  .nav footer a[aria-label] { width: 40px; }
+}
+@media (max-width: 620px) { .cols, .nav nav { grid-template-columns: minmax(0, 1fr); } }

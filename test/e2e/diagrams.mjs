@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync, copyFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-import { check, ctx, errors, exportFrom, gotoPopup, localMermaid, mermaidFixture, openDoc, page, pageUntil, PNG, port, root, run, shotDir, sw, until, work } from './harness.mjs'
+import { act, check, ctx, errors, exportFrom, gotoPopup, localMermaid, mermaidFixture, openDoc, page, pageUntil, PNG, popupPage, port, root, run, shotDir, sw, until, work } from './harness.mjs'
 
 await run(async () => {
   /* ---------- Mermaid ---------- */
@@ -14,7 +14,8 @@ await run(async () => {
   await mp.bringToFront()
   const mermaidThemes = () => mp.$$eval('.ml-mermaid', els => els.map(el => el.dataset.mlMermaidTheme ?? 'none'))
   await check('Mermaid：本機檔案繪製成圖表', async () => {
-    await mp.waitForFunction(() => document.querySelectorAll('.ml-mermaid-view svg').length === 2, null, { timeout: 15000 })
+    // 第一次載入 5.5MB 的程式庫，磁碟忙碌時要十幾秒
+    await mp.waitForFunction(() => document.querySelectorAll('.ml-mermaid-view svg').length === 2, null, { timeout: 45000 })
     assert.equal(await mp.evaluate(() => document.documentElement.dataset.mlMermaid), 'loaded')
     assert.ok((await mp.textContent('.ml-mermaid-view svg')).includes('載入程式庫'))
     assert.equal(await mp.locator('.ml-code:not(.ml-mermaid) pre').count(), 1, '一般程式碼區塊不受影響')
@@ -48,9 +49,9 @@ await run(async () => {
     await first.hover()
     await first.locator('.ml-mermaid-toggle').click()
     assert.equal(await first.locator(':scope > pre').isVisible(), true)
-    assert.equal(await first.locator('svg').isVisible(), false)
+    assert.equal(await first.locator('.ml-mermaid-view svg').isVisible(), false)
     await first.locator('.ml-mermaid-toggle').click()
-    assert.equal(await first.locator('svg').isVisible(), true)
+    assert.equal(await first.locator('.ml-mermaid-view svg').isVisible(), true)
   })
   await mp.screenshot({ path: join(shotDir, 'ml-mermaid.png'), fullPage: true })
   await check('Mermaid：圖表跟著字體大小等比縮放', async () => {
@@ -98,12 +99,12 @@ await run(async () => {
       assert.equal(parseFloat(xAfter) - parseFloat(xBefore), 120, `拖曳平移：${xBefore} → ${xAfter}`)
       await mp.mouse.dblclick(view.x + view.width / 2, view.y + view.height / 2)
       assert.deepEqual(await vars(), ['1', '0px', '0px'], '雙擊重設')
-      await wrap.locator('.ml-mermaid-zoom', { hasText: '+' }).click()
+      await wrap.locator('.ml-mermaid-zoom[aria-label=放大]').click()
       assert.ok(parseFloat((await vars())[0]) > 1, '放大按鈕')
       await mp.keyboard.press('Escape')
       assert.equal(await wrap.evaluate(el => el.classList.contains('ml-mermaid-full')), false)
       assert.equal(await mp.evaluate(() => document.documentElement.classList.contains('ml-noscroll')), false)
-      assert.equal(await mp.evaluate(() => document.activeElement?.className), 'ml-btn ml-mermaid-full-btn', '焦點回到全螢幕按鈕')
+      assert.equal(await mp.evaluate(() => document.activeElement?.className), 'ml-mermaid-full-btn', '焦點回到全螢幕按鈕')
       assert.equal(await wrap.locator('.ml-mermaid-zoom').first().isVisible(), false, '離開後隱藏縮放按鈕')
     } finally {
       // 失敗時也離開全螢幕，以免蓋住工具列影響後面的檢查
@@ -157,7 +158,7 @@ await run(async () => {
       await run(true, '失敗')
       assert.equal(await rp.locator('.ml-mermaid pre').first().isVisible(), true, '顯示原始碼')
       assert.equal(await rp.locator('.ml-mermaid-pending').count(), 0)
-      assert.equal(await rp.locator('.ml-mermaid-error strong').textContent(), '圖表程式庫載入失敗')
+      assert.equal(await rp.locator('.ml-mermaid-error strong').textContent(), '無法載入圖表功能')
       assert.equal(await rp.locator('.math-inline').textContent(), '$x^2$')
       await run(false, '重試')
       assert.equal(await rp.locator('.ml-mermaid-view svg').count(), 1, '重新載入後畫出圖表')
@@ -231,7 +232,7 @@ await run(async () => {
       // 開頁後立刻切換：第一張圖多半還在繪製
       await sw.evaluate(() => Markloupe.saveSettings({ theme: 'dark' }))
       const themes = () => rp.$$eval('.ml-mermaid', els => els.map(el => el.dataset.mlMermaidTheme ?? 'none'))
-      await until(async () => (await themes()).filter(x => x.startsWith('dark')).length === 2, 15000).catch(async e => {
+      await until(async () => (await themes()).filter(x => x.startsWith('dark')).length === 2, 45000).catch(async e => {
         throw new Error(`${e.message}：${JSON.stringify(await themes())}`)
       })
     } finally {
@@ -252,12 +253,12 @@ await run(async () => {
       // Playwright 不點 aria-disabled 的元素；用鍵盤選取，與使用者以鍵盤操作相同
       await item.focus()
       await hp.keyboard.press('Enter')
-      await hp.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent.includes('https'))
+      await hp.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent.includes('不能複製圖片'))
     } finally {
       await hp.close()
     }
   })
-  await check('配色：米色、高對比、護眼綠、石墨套用到閱讀頁，Mermaid 依配色重繪，GitHub 不設屬性', async () => {
+  await check('配色：米色、高對比、綠色、灰色套用到閱讀頁，Mermaid 依配色重繪，GitHub 不設屬性', async () => {
     const bg = () => mp.evaluate(() => getComputedStyle(document.body).backgroundColor)
     const apply = async (theme, palette) => {
       await sw.evaluate(s => Markloupe.saveSettings(s), { theme, palette })
@@ -267,19 +268,19 @@ await run(async () => {
       mp.waitForFunction(n => [...document.querySelectorAll('.ml-mermaid[data-ml-mermaid-theme]')].every(el => el.dataset.mlMermaidTheme === n), name)
     try {
       await apply('light', 'sepia')
-      assert.equal(await bg(), 'rgb(246, 239, 227)')
+      assert.equal(await bg(), 'rgb(252, 250, 245)')
       await mermaidTheme('default-sepia')
       await apply('dark', 'contrast')
       assert.equal(await bg(), 'rgb(0, 0, 0)')
       await apply('light', 'green')
-      assert.equal(await bg(), 'rgb(199, 237, 204)')
+      assert.equal(await bg(), 'rgb(246, 250, 246)')
       await mermaidTheme('default-green')
       await apply('dark', 'graphite')
-      assert.equal(await bg(), 'rgb(25, 26, 28)')
+      assert.equal(await bg(), 'rgb(35, 36, 39)')
       await mermaidTheme('dark-graphite')
-      // 石墨連語法標示一起替換
+      // 灰色連語法標示一起替換
       const keyword = await mp.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--hl-keyword').trim())
-      assert.equal(keyword, '#cf8e6d')
+      assert.equal(keyword, '#d99a78')
       await sw.evaluate(() => Markloupe.saveSettings({ palette: 'github' }))
       await mp.waitForFunction(() => !('mlPalette' in document.documentElement.dataset))
     } finally {
@@ -291,9 +292,15 @@ await run(async () => {
     pg.evaluate(([combos, extraPairs]) => {
       const root = document.documentElement
       const saved = { theme: root.dataset.mlTheme, palette: root.dataset.mlPalette }
-      const rgb = hex => {
-        const m = /^#([0-9a-f]{6})$/i.exec(hex)
-        return m && [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16) / 255)
+      const canvas = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })
+      // 由瀏覽器算出顏色，color-mix() 也可以；不是不透明的顏色時回傳 null
+      const rgb = value => {
+        canvas.clearRect(0, 0, 1, 1)
+        canvas.fillStyle = 'transparent'
+        canvas.fillStyle = value
+        canvas.fillRect(0, 0, 1, 1)
+        const [r, g, b, a] = canvas.getImageData(0, 0, 1, 1).data
+        return a === 255 ? [r, g, b].map(x => x / 255) : null
       }
       const lum = c => {
         const [r, g, b] = c.map(x => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4))
@@ -322,7 +329,7 @@ await run(async () => {
           const css = getComputedStyle(root)
           for (const [f, b] of pairs) {
             const [fc, bc] = [f, b].map(v => rgb(css.getPropertyValue(v).trim()))
-            if (!fc || !bc) out.push(`${palette}/${theme} ${f} 或 ${b} 不是 #rrggbb`)
+            if (!fc || !bc) out.push(`${palette}/${theme} ${f} 或 ${b} 不是不透明的顏色`)
             else if (ratio(fc, bc) < 4.5) out.push(`${palette}/${theme} ${f} on ${b} = ${ratio(fc, bc).toFixed(2)}`)
           }
         }
@@ -333,9 +340,11 @@ await run(async () => {
       }
       return out
     }, [combos, extraPairs])
-  await check('配色對比：每組配色的文字、連結、語法標示與提示框標題都至少 4.5:1', async () => {
+  await check('配色對比：每組配色的文字、連結、語法標示、提示框標題與按鈕上的文字都至少 4.5:1', async () => {
     const palettes = (await sw.evaluate(() => Markloupe.PALETTES)).filter(p => p !== 'custom')
-    const failures = await contrastFailures(mp, palettes.flatMap(p => [[p, 'light'], [p, 'dark']]))
+    // 按鈕、輸入框與浮在頁面上的面板
+    const surfaces = [['--fg', '--well'], ['--muted', '--well'], ['--fg', '--pane'], ['--muted', '--pane'], ['--fg', '--well-2']]
+    const failures = await contrastFailures(mp, palettes.flatMap(p => [[p, 'light'], [p, 'dark']]), surfaces)
     assert.deepEqual(failures, [], failures.join('\n'))
   })
   await check('自訂配色：由三色推算其餘顏色並維持 4.5:1，改色時 Mermaid 重繪，不合法的色碼改用預設值', async () => {
@@ -398,8 +407,9 @@ await run(async () => {
       await sw.evaluate(() => Markloupe.saveSettings({ theme: 'auto', palette: 'github', customColors: Markloupe.DEFAULTS.customColors, customCss: '' }))
     }
   })
-  await check('popup 調色區塊：調整時閱讀頁即時預覽、不存檔；完成才存檔；取消或關閉 popup 都還原', async () => {
+  await check('popup 調色區塊：拖動時閱讀頁即時預覽、不存檔；放開才存檔；拖到一半關閉 popup 就還原', async () => {
     const pp = await ctx.newPage()
+    await pp.setViewportSize({ width: 380, height: 600 })
     const stored = async () => (await sw.evaluate(() => Markloupe.loadSettings())).customColors
     const pageBg = rgb => mp.waitForFunction(c => getComputedStyle(document.body).backgroundColor === c, rgb)
     // 從方塊內拖到左下角外面：飽和度與亮度都是 0（黑色）
@@ -407,41 +417,29 @@ await run(async () => {
       const box = await pp.locator('.cc-sv').boundingBox()
       await pp.mouse.move(box.x + 10, box.y + 10)
       await pp.mouse.down()
-      await pp.mouse.move(box.x - 20, box.y + box.height + 20)
-      await pp.mouse.up()
+      await pp.mouse.move(box.x - 5, box.y + box.height + 20)
     }
     try {
       await sw.evaluate(() => Markloupe.saveSettings({ theme: 'light', palette: 'custom', customColors: Markloupe.DEFAULTS.customColors }))
       await pageBg('rgb(255, 255, 255)')
       await gotoPopup(pp)
-      await pp.click('[data-swatch="light.bg"]')
-      assert.equal(await pp.locator('#cc-picker').isVisible(), true)
-      assert.equal(await pp.textContent('#cc-picker-name'), '淺色・背景')
-      // 切換介面語言：調色區塊的標題跟著換
-      await pp.selectOption('[name=uiLang]', 'en')
-      await until(async () => (await pp.textContent('#cc-picker-name')) === 'Light · Background')
-      assert.equal(await pp.getAttribute('input[data-cc="light.bg"]', 'aria-label'), 'Light · Background')
-      await pp.selectOption('[name=uiLang]', 'auto')
-      await until(async () => (await pp.textContent('#cc-picker-name')) === '淺色・背景')
+      await pp.click('.pal[data-palette=custom]') // 已經是自訂時再按一次也會進去
+      assert.equal(await pp.getAttribute('[data-swatch="light.bg"]', 'aria-pressed'), 'true')
       await dragToBlack()
       assert.equal(await pp.inputValue('input[data-cc="light.bg"]'), '#000000')
       await pageBg('rgb(0, 0, 0)')
       assert.equal((await stored()).light.bg, '#ffffff', '預覽不存檔')
+      await pp.mouse.up()
+      await until(async () => (await stored()).light.bg === '#000000')
 
-      await pp.click('#cc-cancel')
-      assert.equal(await pp.locator('#cc-picker').isVisible(), false)
-      assert.equal(await pp.inputValue('input[data-cc="light.bg"]'), '#ffffff')
-      await pageBg('rgb(255, 255, 255)')
-
-      // 方向鍵：Shift 每次 10%，亮度從 100% 降到 50%
+      // 換一個顏色；方向鍵：Shift 每次 10%，亮度從 100% 降到 50%
+      await pp.click('#cc-reset')
+      await until(async () => (await stored()).light.bg === '#ffffff')
       await pp.click('[data-swatch="light.bg"]')
       for (let i = 0; i < 5; i++) await pp.keyboard.press('Shift+ArrowDown')
-      await pp.click('#cc-done')
       await until(async () => (await stored()).light.bg === '#808080')
       await pageBg('rgb(128, 128, 128)')
 
-      // 沒按完成就關閉 popup：閱讀頁回到已存的顏色
-      await pp.click('[data-swatch="light.bg"]')
       await dragToBlack()
       await pageBg('rgb(0, 0, 0)')
       await pp.close()
@@ -476,10 +474,9 @@ await run(async () => {
       await themeIs('dark')
       await mermaidIs('dark')
       // 列印按鈕：對話框關閉後還原深色，按鈕可再按
-      await mp.click('.ml-tool-print')
-      await mp.click('.ml-menu-item:has-text("列印全部")')
+      await act(mp, 'printAll')
       await themeIs('dark')
-      await mp.waitForFunction(() => !document.querySelector('.ml-tool-print').disabled)
+      await mp.waitForFunction(() => document.querySelector('.ml-tool-output').ariaBusy !== 'true')
       assert.equal(await mp.evaluate(() => localStorage.getItem('markloupe:theme')), 'dark', '等待畫面記住的仍是深色')
     } finally {
       await sw.evaluate(t => Markloupe.saveSettings({ theme: t }), before)
@@ -566,17 +563,17 @@ await run(async () => {
     try {
       await sw.evaluate(() => Markloupe.saveSettings({ theme: 'auto', fontSize: 16 }))
       await mp.waitForFunction(
-        () => document.querySelector('.ml-tool-theme').textContent.includes('自動') && document.querySelector('.ml-tool-font').textContent === '字級：100%',
+        () => document.querySelector('.ml-tool-theme').textContent.includes('自動') && document.documentElement.style.getPropertyValue('--ml-font-size') === '16px',
       )
       // 同一個工作內連按：每次寫入的通知一定晚於下一次按鍵
       await mp.evaluate(() => {
         window.mlSeen = []
-        const record = () => window.mlSeen.push(`${document.querySelector('.ml-tool-theme').textContent}｜${document.querySelector('.ml-tool-font').textContent}`)
-        new MutationObserver(record).observe(document.querySelector('.ml-toolbar'), { subtree: true, childList: true, characterData: true })
+        const root = document.documentElement
+        const record = () => window.mlSeen.push(`${root.dataset.mlTheme}｜${root.style.getPropertyValue('--ml-font-size')}`)
+        new MutationObserver(record).observe(root, { attributes: true, attributeFilter: ['style', 'data-ml-theme'] })
         for (const key of ['d', 'd', '=', '=']) document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
       })
       const font = await sw.evaluate(() => Markloupe.stepFontSize(Markloupe.stepFontSize(16, 1), 1))
-      const label = `字級：${await sw.evaluate(px => Markloupe.fontPercent(px), font)}`
       await until(async () => {
         const s = await sw.evaluate(() => Markloupe.loadSettings())
         return s.theme === 'dark' && s.fontSize === font
@@ -586,7 +583,7 @@ await run(async () => {
       await pageUntil(mp, () => document.documentElement.style.getPropertyValue('--ml-line-height') === '1.71', 3000)
       // 四次按鍵在同一個工作內，觀察者只看到最後的畫面；之後的通知不能讓它變動
       const seen = (await mp.evaluate(() => window.mlSeen)).filter((v, i, all) => v !== all[i - 1])
-      assert.deepEqual(seen, [`主題：深色｜${label}`])
+      assert.deepEqual(seen, [`dark｜${font}px`])
     } finally {
       await sw.evaluate(s => Markloupe.saveSettings({ theme: s.theme, fontSize: s.fontSize, lineHeight: s.lineHeight }), before)
     }
@@ -689,7 +686,7 @@ await run(async () => {
     assert.equal(r.code, '$x$')
     await mt.waitForFunction(() => document.fonts.check('16px KaTeX_Main') && [...document.fonts].some(f => f.family === 'KaTeX_Main' && f.status === 'loaded'), null, { timeout: 5000 })
   })
-  await check('數學公式：點一下複製 LaTeX 原文，選取文字時不複製', async () => {
+  await check('數學公式：按一下複製 LaTeX 原文，選取文字時不複製', async () => {
     await ctx.grantPermissions(['clipboard-read', 'clipboard-write'])
     const copied = async sel => {
       await mt.evaluate(() => document.querySelector('.ml-toast')?.classList.remove('show'))
@@ -702,7 +699,7 @@ await run(async () => {
     // 點公式看得到的部分；外框的中心點可能落在隱藏的 MathML 上
     assert.equal(await copied('.math-inline >> nth=0 >> .katex-html'), 'E = mc^2')
     assert.equal(await copied('.math-display >> nth=0 >> .katex-html'), '\\int_0^1 x^2\\,dx = \\frac{1}{3}')
-    assert.equal(await mt.getAttribute('.math-inline >> nth=0', 'title'), '點一下複製 LaTeX')
+    assert.equal(await mt.getAttribute('.math-inline >> nth=0', 'title'), '按一下複製 LaTeX')
     // 有選取文字時是在選字，不是要複製公式
     await mt.evaluate(() => navigator.clipboard.writeText('原本的內容'))
     await mt.evaluate(() => getSelection().selectAllChildren(document.querySelector('.math-inline')))

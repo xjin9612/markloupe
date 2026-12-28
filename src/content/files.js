@@ -1,5 +1,5 @@
 'use strict'
-// 側邊欄「檔案」分頁：資料夾裡的 Markdown 與子資料夾
+// 面板的「檔案」分頁：資料夾裡的 Markdown 與子資料夾
 // 預設只讀取一層；子資料夾點開才讀取（大型資料夾不會一次掃描全部）。
 // 樹的起點（root）在同一個分頁中保持不變：從檔案分頁點進子資料夾的檔案後，仍可回到原本的資料夾；
 // 可以用「上一層」按鈕把起點往上一層，或在資料夾上按右鍵「以此資料夾為起點」。
@@ -25,9 +25,12 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
   Markloupe.FileTree = class {
     /**
      * 樹的起點（file:// 資料夾網址，結尾為 /）與展開的子資料夾由 background 依分頁保存，重新整理或在分頁內切換檔案後沿用；
-     * 讀過的清單也快取在那裡，換檔時先顯示上次的清單，側邊欄不會每次都閃一下「讀取中」
+     * 讀過的清單也快取在那裡，換檔時先顯示上次的清單，面板不會每次都閃一下「讀取中」
+     * @param {() => void} onChange 清單變了，搜尋結果要更新
      */
-    constructor() {
+    constructor(onChange) {
+      this.onChange = onChange
+      this.started = false
       this.page = location.href.split(/[?#]/)[0]
       this.pageDir = this.page.slice(0, this.page.lastIndexOf('/') + 1)
       this.root = this.pageDir
@@ -35,13 +38,12 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.restored = false
       this.nodes = new Map() // 相對路徑 → { status: 'loading'|'ok'|'error', dirs, files }
       this.gen = 0 // 每次 init() 加一，用來丟棄起點變更前發出的讀取
-      this.query = ''
 
-      this.upBtn = h('button', { class: 'ml-files-up', attrs: { 'aria-label': t('filesUpLabel') }, on: { click: () => this.goUp() } }, [icon('arrow-up')])
+      this.upBtn = h('button', { class: 'ml-files-up ml-x', type: 'button', attrs: { 'aria-label': t('filesUpLabel') }, on: { click: () => this.goUp() } }, [icon('arrow-up')])
       this.summary = h('span', { class: 'ml-files-summary' })
       // 一般清單＋按鈕與連結：用 Tab 鍵逐列移動，Enter 展開資料夾（不宣告 tree，tree 需要完整的方向鍵操作）
       this.list = h('ul', { class: 'ml-files-list' })
-      this.el = h('nav', { class: 'ml-files' }, [h('div', { class: 'ml-files-bar' }, [this.upBtn, (this.barIcon = icon('folder')), this.summary]), this.list])
+      this.el = h('nav', { class: 'ml-files ml-list' }, [h('div', { class: 'ml-files-bar' }, [this.upBtn, icon('folder'), this.summary]), this.list])
       this.list.addEventListener('click', e => this.onClick(e))
       this.list.addEventListener('contextmenu', e => {
         const row = e.target.closest('[data-dir]')
@@ -81,6 +83,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
     /** 讀取起點，並依序還原展開的子資料夾 */
     async init() {
+      this.started = true
       if (Markloupe.networkFile) return this.render()
       // 起點換了之後，舊的讀取結果全部作廢
       const gen = ++this.gen
@@ -100,7 +103,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         this.expandToPage()
       }
       this.nodes.clear()
-      // 先畫出快取的清單（換檔時側邊欄維持原樣），再逐一重新讀取
+      // 先畫出快取的清單（換檔時面板維持原樣），再逐一重新讀取
       const cache = state?.dirs || {}
       for (const segs of [[], ...[...this.open].map(p => p.split('/'))]) {
         const c = cache[this.dirUrl(segs)]
@@ -196,11 +199,6 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.save()
     }
 
-    setQuery(q) {
-      this.query = q.trim().toLowerCase()
-      this.render()
-    }
-
     onClick(e) {
       const row = e.target.closest('[data-dir]')
       if (row) {
@@ -226,11 +224,9 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.upBtn.title = parent ? t('filesUp', decodeName(parent.split('/').slice(-2, -1)[0] || '/')) : ''
       const root = this.nodes.get('')
       if (!root) return
-      // 資料夾圖示只在列出資料夾時顯示；搜尋時摘要是「找到幾份」
-      this.barIcon.style.display = this.query ? 'none' : ''
-      if (this.query) return this.renderSearch()
       this.renderDir([], 0, this.list)
       this.summary.textContent = root.status === 'ok' ? t('filesSummary', this.folder, root.files.length) : this.folder
+      this.onChange()
     }
 
     renderDir(segs, depth, ul) {
@@ -243,7 +239,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         const open = this.open.has(path)
         ul.append(
           h('li', { class: 'ml-files-dir', attrs: { 'data-dir': path, style: `--depth:${depth}` } }, [
-            h('button', { class: 'ml-files-row', type: 'button', title: name, attrs: { 'aria-expanded': String(open) } }, [
+            h('button', { class: 'ml-files-row ml-row', type: 'button', title: name, attrs: { 'aria-expanded': String(open) } }, [
               h('span', { class: 'ml-files-twisty' }, [icon(open ? 'chevron-down' : 'chevron-right')]),
               icon('folder'),
               h('span', { class: 'ml-files-name', text: name }),
@@ -252,16 +248,16 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         )
         if (open) this.renderDir([...segs, name], depth + 1, ul)
       }
-      for (const f of node.files) ul.append(this.fileItem(f, depth, f.name))
+      for (const f of node.files) ul.append(this.fileItem(f, depth))
     }
 
-    fileItem(f, depth, label) {
+    fileItem(f, depth) {
       const current = this.isCurrent(f)
       return h('li', { class: `ml-files-file${current ? ' active' : ''}`, attrs: { style: `--depth:${depth}` } }, [
-        h('a', { class: 'ml-files-row', href: f.url, title: label, attrs: current ? { 'aria-current': 'page' } : {} }, [
+        h('a', { class: 'ml-files-row ml-row', href: f.url, title: f.name, attrs: current ? { 'aria-current': 'page' } : {} }, [
           h('span', { class: 'ml-files-twisty' }),
           icon('file'),
-          h('span', { class: 'ml-files-name' }, highlight(label, this.query)),
+          h('span', { class: 'ml-files-name', text: f.name }),
         ]),
       ])
     }
@@ -270,18 +266,15 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       return h('li', { class: 'ml-files-note', text, attrs: { style: `--depth:${depth + 1}` } })
     }
 
-    /** 搜尋：只在已展開的資料夾中比對檔名，以「資料夾 / 檔名」平鋪列出 */
-    renderSearch() {
-      let n = 0
+    /** 已展開的資料夾裡的檔案，供搜尋用：{ name, dir 所在資料夾, url, current } */
+    loaded() {
+      const out = []
       for (const [k, node] of this.nodes) {
         if (node.status !== 'ok' || (k && !this.isVisible(k))) continue
-        for (const f of node.files) {
-          if (!f.name.toLowerCase().includes(this.query)) continue
-          this.list.append(this.fileItem(f, 0, k ? `${k} / ${f.name}` : f.name))
-          n++
-        }
+        const dir = [this.folder, k].filter(Boolean).join('/')
+        for (const f of node.files) out.push({ name: f.name, dir, url: f.url, current: this.isCurrent(f) })
       }
-      this.summary.textContent = t('filesFound', n)
+      return out
     }
 
     /** 子資料夾的每一層都展開著才算看得到 */
@@ -290,20 +283,5 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       for (let i = 1; i <= segs.length; i++) if (!this.open.has(key(segs.slice(0, i)))) return false
       return true
     }
-  }
-
-  /** 標出搜尋字串（大小寫不分） */
-  function highlight(text, q) {
-    if (!q) return [text]
-    const out = []
-    const lower = text.toLowerCase()
-    let i = 0
-    let j
-    while ((j = lower.indexOf(q, i)) >= 0) {
-      out.push(text.slice(i, j), h('mark', { text: text.slice(j, j + q.length) }))
-      i = j + q.length
-    }
-    out.push(text.slice(i))
-    return out
   }
 })()

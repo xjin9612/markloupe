@@ -1,20 +1,30 @@
 'use strict'
-// 下拉選單：工具列的寬度、字級與主題（單選，目前的值打勾）、檔案分頁資料夾的右鍵選單共用
+// 下拉選單：主題（單選，目前的值打勾）、複製、更多、檔案分頁資料夾的右鍵選單共用
 // 鍵盤：開啟時焦點落在目前選項（或第一項），↑↓／Home／End 移動，Enter／空白鍵選取，Esc 關閉並把焦點還給按鈕
 var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
 ;(() => {
   const { h } = Markloupe
-  let current = null // { el, anchor, cleanup }
+  let current = null // { el, anchor, cleanup, title }
 
   Markloupe.closeMenu = function ({ restoreFocus = false } = {}) {
     if (!current) return
-    const { el, anchor, cleanup } = current
+    const { el, anchor, cleanup, title } = current
     current = null
     cleanup()
     el.remove()
+    if (title) anchor.title = title
     anchor?.setAttribute('aria-expanded', 'false')
     if (restoreFocus) anchor?.focus()
+  }
+
+  /** 展開的東西 el 對齊按鈕 anchor：左緣對齊，右邊放不下就改為右緣對齊，都放不下時往視窗內收。動畫從按鈕的位置展開 */
+  Markloupe.alignTo = function (el, anchor) {
+    const r = anchor.getBoundingClientRect()
+    const room = document.documentElement.clientWidth - 8 - el.offsetWidth
+    const x = Math.max(8, r.left <= room ? r.left : Math.min(r.right - el.offsetWidth, room))
+    el.style.left = `${x}px`
+    el.style.transformOrigin = `${r.left + r.width / 2 - x}px 0`
   }
 
   /** 選單是否正由這個按鈕開著（再按一次按鈕＝關閉） */
@@ -24,7 +34,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
    * 開啟選單
    * @param {object} opts
    * @param {HTMLElement} opts.anchor 觸發的按鈕；選單貼在它下方，關閉後焦點回到它
-   * @param {Array<{label: string, icon?: string, checked?: boolean, disabled?: string, fn: Function}>} opts.items
+   * @param {Array<{label: string, icon?: string, key?: string, checked?: boolean, disabled?: string, fn: Function}>} opts.items
    *   disabled：無法使用的原因；項目顯示為停用（仍可用鍵盤移到），選取時以提示說明原因，不執行 fn
    * @param {boolean} [opts.radio] 單選（項目旁顯示勾號、公開 aria-checked）；沒有 checked 的項目是一般動作（例如放大、縮小）
    * @param {{x: number, y: number}} [opts.at] 指定位置（右鍵選單用滑鼠座標）
@@ -53,20 +63,24 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
           },
         },
         [
-          radio ? h('span', { class: 'ml-menu-check' }, it.checked ? [Markloupe.icon('check')] : []) : null,
           it.icon ? Markloupe.icon(it.icon) : null,
-          h('span', { text: it.label }),
+          h('span', { class: 'ml-menu-text', text: it.label }),
+          it.key ? h('kbd', { text: it.key, attrs: { 'aria-hidden': 'true' } }) : null,
+          radio ? h('span', { class: 'ml-menu-check' }, it.checked ? [Markloupe.icon('check')] : []) : null,
         ],
       )
     })
     const el = h('div', { class: 'ml-menu', attrs: { role: 'menu', ...(label ? { 'aria-label': label } : {}) } }, buttons)
     document.body.append(el)
+    Markloupe.glide(el, '.ml-menu-item')
 
-    // 位置：預設貼在按鈕下方靠右對齊；超出視窗時往內收
+    // 位置：貼在按鈕下方，放不下就放到上方；超出視窗時往內收
     const r = anchor.getBoundingClientRect()
-    const pos = at || { x: r.right - el.offsetWidth, y: r.bottom + 4 }
-    el.style.left = `${Math.max(8, Math.min(pos.x, innerWidth - el.offsetWidth - 8))}px`
-    el.style.top = `${Math.max(8, Math.min(pos.y, innerHeight - el.offsetHeight - 8))}px`
+    const above = r.bottom + 6 + el.offsetHeight > innerHeight - 8 && r.top > el.offsetHeight + 14
+    if (at) el.style.left = `${Math.max(8, Math.min(at.x, innerWidth - el.offsetWidth - 8))}px`
+    else Markloupe.alignTo(el, anchor)
+    const y = at ? at.y : above ? r.top - el.offsetHeight - 6 : r.bottom + 6
+    el.style.top = `${Math.max(8, Math.min(y, innerHeight - el.offsetHeight - 8))}px`
 
     const onKey = e => {
       const i = buttons.indexOf(document.activeElement)
@@ -103,6 +117,10 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       },
     }
     anchor.setAttribute('aria-expanded', 'true')
+    // 滑鼠停在按鈕上時瀏覽器的說明框會蓋住選單：開著時先拿掉
+    const { title } = anchor
+    anchor.removeAttribute('title')
+    current.title = title
     ;(buttons.find(b => b.classList.contains('checked')) || buttons[0]).focus()
   }
 })()

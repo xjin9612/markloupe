@@ -3,7 +3,7 @@ import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, u
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-import { check, ctx, errors, grantFolder, inContentScript, localMd, notUtf8Notice, openDoc, port, resizeView, revokeFolders, root, run, shotDir, skip, sw, until, work } from './harness.mjs'
+import { act, check, ctx, errors, grantFolder, inContentScript, localMd, notUtf8Notice, openDoc, port, resizeView, revokeFolders, root, run, shotDir, skip, sw, until, work } from './harness.mjs'
 
 await run(async () => {
   /* ---------- 任務勾選寫回 ---------- */
@@ -67,7 +67,7 @@ await run(async () => {
     await box('第二項').click()
     await tp.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent.startsWith('已取消勾選'))
     assert.ok(files.read('tasks.md').includes('- [ ] 第二項'))
-    await tp.click('.ml-toast-btn:text("復原")')
+    await tp.click('.ml-toast button:text("復原")')
     await tp.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent.startsWith('已勾選'))
     assert.ok(files.read('tasks.md').includes('- [x] 第二項'))
   })
@@ -75,7 +75,7 @@ await run(async () => {
     files.write('tasks.md', files.read('tasks.md') + '\n- [ ] 編輯器新增的項目\n')
     const before = files.read('tasks.md')
     await box('第一項').click()
-    await tp.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent.includes('其他地方修改'))
+    await tp.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent.includes('在別處改過'))
     assert.equal(files.read('tasks.md'), before)
     assert.equal(await box('編輯器新增的項目').count(), 1)
     await box('編輯器新增的項目').click()
@@ -150,7 +150,7 @@ await run(async () => {
       const text = files.read('race.md')
       const won = toasts.findIndex(x => x.startsWith('已勾選並存檔'))
       assert.equal(toasts.filter(x => x.startsWith('已勾選並存檔')).length, 1, toasts.join(' | '))
-      assert.ok(toasts[1 - won].includes('其他地方修改'), toasts.join(' | '))
+      assert.ok(toasts[1 - won].includes('在別處改過'), toasts.join(' | '))
       assert.equal(text, raceSrc.replace(won ? '- [ ] 乙' : '- [ ] 甲', won ? '- [x] 乙' : '- [x] 甲'))
       // 後到的分頁已換成新內容，再點一次就寫入，兩項都保留
       const [late, first, second] = won ? [a, '乙', '甲'] : [b, '甲', '乙']
@@ -183,10 +183,10 @@ await run(async () => {
         [raceUrl, save, fails],
       )
     for (const [name, save, fails, message, file] of [
-      ['寫入後被編輯器存檔', saved, 0, '檔案已在其他地方修改，已重新載入', saved],
-      ['寫入後被編輯器存檔，頭兩次讀不到', saved, 2, '檔案已在其他地方修改，已重新載入', saved],
+      ['寫入後被編輯器存檔', saved, 0, '檔案在別處改過，已重新載入', saved],
+      ['寫入後被編輯器存檔，頭兩次讀不到', saved, 2, '檔案在別處改過，已重新載入', saved],
       ['寫入後暫時讀不到', null, 2, '已勾選並存檔', written],
-      ['寫入後一直讀不到', null, 1000, '已存檔，但暫時讀不到檔案', written],
+      ['寫入後一直讀不到', null, 1000, '已存檔，但讀不到檔案', written],
     ]) {
       files.write('race.md', raceSrc)
       const pg = await openDoc(raceUrl)
@@ -226,7 +226,7 @@ await run(async () => {
       utimesSync(join(taskDir, 'race.md'), time, time)
       await sw.evaluate(() => self.mlAtWrite())
       const toast = await (await pg.waitForSelector('.ml-toast.show')).textContent()
-      assert.ok(toast.startsWith('檔案已在其他地方修改'), toast)
+      assert.ok(toast.startsWith('檔案在別處改過'), toast)
       assert.equal(files.read('race.md'), saved)
     } finally {
       await sw.evaluate(() => self.mlAtWrite?.())
@@ -310,7 +310,7 @@ await run(async () => {
       try {
         await pg.locator('input.ml-task-box').first().click()
         await pg.mouse.move(0, 0) // 滑鼠停在提示上時不拿掉按鈕
-        await pg.locator('.ml-toast.show', { hasText: '暫時讀不到檔案' }).waitFor()
+        await pg.locator('.ml-toast.show', { hasText: '讀不到檔案，畫面' }).waitFor()
         files.write('race.md', next)
         await sw.evaluate(() => void (self.mlReadable = true))
         if (next) {
@@ -338,7 +338,7 @@ await run(async () => {
       try {
         await pg.locator('input.ml-task-box').first().click()
         const toast = await (await pg.waitForSelector('.ml-toast.show')).textContent()
-        assert.ok(toast.startsWith('瀏覽器不允許擴充功能存取這個檔名'), toast)
+        assert.ok(toast.startsWith('無法存檔：檔名或資料夾名稱有'), toast)
         assert.equal(files.read('問號?.md'), raceSrc)
       } finally {
         await pg.close()
@@ -388,8 +388,7 @@ await run(async () => {
         addEventListener('beforeprint', () => (window.mlPrinted = [...document.querySelectorAll('input.ml-task-box')].map(el => el.checked)))
         for (const el of document.querySelectorAll('input.ml-task-box')) el.click()
       })
-      await pg.click('.ml-tool-print')
-      await pg.click('.ml-menu-item:has-text("列印全部")')
+      await act(pg, 'printAll')
       await pg.waitForFunction(() => window.mlPrinted, null, { timeout: 10000 })
       assert.deepEqual(await pg.evaluate(() => window.mlPrinted), [true, true, true])
       assert.equal(files.read('race.md'), src.replaceAll('[ ]', '[x]'))
@@ -432,11 +431,10 @@ await run(async () => {
         await pg.evaluate(() => addEventListener('beforeprint', () => (window.mlSnap = [document.querySelector('.markdown-body').textContent, document.querySelector('.ml-task-box').checked])))
         if (conflict) files.write('race.md', doc('\n第一次存檔\n'))
         await pg.locator('input.ml-task-box').click()
-        await pg.click('.ml-tool-print')
-        await pg.click('.ml-menu-item:has-text("列印全部")')
+        await act(pg, 'printAll')
         await pg.waitForTimeout(1500)
         if (conflict) files.write('race.md', doc('\n第二次存檔\n'))
-        await pg.waitForFunction(() => !document.querySelector('.ml-tool-print').disabled, null, { timeout: 12000 })
+        await pg.waitForFunction(() => document.querySelector('.ml-tool-output').ariaBusy !== 'true', null, { timeout: 12000 })
         const [text, checked] = await pg.evaluate(() => window.mlSnap)
         assert.ok(!text.includes('存檔'), `${name}：等待期間沒有重繪`)
         assert.equal(checked, !conflict, name)
@@ -461,8 +459,7 @@ await run(async () => {
     try {
       await pg.evaluate(() => addEventListener('beforeprint', () => (window.mlPrinted = true)))
       await pg.setViewportSize({ width: 420, height: 800 })
-      await pg.click('.ml-tool-print')
-      await pg.click('.ml-menu-item:has-text("列印全部")')
+      await act(pg, 'printAll')
       const warn = pg.locator('.ml-notice', { hasText: '長路徑' })
       const wait = pg.locator('.ml-notice', { hasText: '正在準備列印' })
       await wait.waitFor({ timeout: 5000 })
@@ -475,15 +472,14 @@ await run(async () => {
       }).map(el => el.textContent.slice(0, 20)))
       assert.deepEqual(out, [], '文字與按鈕都在視窗內')
       await wait.locator('button:text("取消")').click()
-      await pg.waitForFunction(() => !document.querySelector('.ml-tool-print').disabled)
+      await pg.waitForFunction(() => document.querySelector('.ml-tool-output').ariaBusy !== 'true')
       assert.equal(await pg.evaluate(() => window.mlPrinted), undefined, '取消後不列印')
       assert.equal(await warn.isVisible(), true, '取消列印後仍看得到另一則通知')
       await warn.locator('button:text("關閉")').click()
       assert.equal(await pg.locator('.ml-notice').count(), 0)
       // 短暫提示也要容得下長路徑
       await pg.evaluate(() => scrollTo(0, 0))
-      await pg.click('.ml-tool-copy')
-      await pg.click('.ml-menu-item:has-text("複製位置")')
+      await act(pg, 'copyLocation')
       const fits = await pg.waitForFunction(() => {
         const el = document.querySelector('.ml-toast.show')
         return el && { fits: el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= innerWidth }
@@ -515,8 +511,7 @@ await run(async () => {
           if (warnFirst) await longNotice(pg, name)
           // 先把警告捲到最下面，之後出現的列印通知仍要看得到
           if (warnFirst) await pg.locator('.ml-notices').evaluate(el => (el.scrollTop = el.scrollHeight))
-          await pg.click('.ml-tool-print')
-          await pg.locator('.ml-menu-item').first().click()
+          await act(pg, 'printAll')
           await wait.waitFor()
           if (!warnFirst) await longNotice(pg, name)
           // 依畫面座標操作：Playwright 的 click 會自己捲動，測不出使用者按不按得到
@@ -551,7 +546,7 @@ await run(async () => {
             await pg.waitForTimeout(300)
             await pg.mouse.click(...cancelAt)
           }
-          await pg.waitForFunction(() => !document.querySelector('.ml-tool-print').disabled, null, { timeout: 1000 })
+          await pg.waitForFunction(() => document.querySelector('.ml-tool-output').ariaBusy !== 'true', null, { timeout: 1000 })
           assert.equal(await pg.evaluate(() => window.mlPrinted), undefined, `${label}：取消後不列印`)
           assert.equal(await pg.locator('.ml-notice').count(), 1, `${label}：警告保留`)
           await pg.mouse.move(210, 100)
@@ -580,8 +575,8 @@ await run(async () => {
       try {
         await resizeView(pg, 420, height)
         const steps = [
-          `Markloupe.notice('這個檔案目前不是 UTF-8 編碼，畫面保留先前的內容', [{ label: '重新載入', fn() {} }, { label: '關閉', fn: close => close() }])`,
-          `Markloupe.toast('此檔案所在的資料夾尚未授權寫回'.repeat(4), [{ label: '授權資料夾', fn() {} }], 60000)`,
+          `Markloupe.notice('檔案不是 UTF-8 編碼，畫面保留舊內容', [{ label: '重新載入', fn() {} }, { label: '關閉', fn: close => close() }])`,
+          `Markloupe.toast('還不能存檔：這個資料夾尚未授權'.repeat(4), [{ label: '授權資料夾', fn() {} }], 60000)`,
         ]
         for (const step of noticeFirst ? steps : steps.reverse()) await inContentScript(pg, step)
         await pg.waitForTimeout(300)
@@ -643,8 +638,8 @@ await run(async () => {
     const src = '# 衝突\n\n- [ ] 任務\n\n原本的內文\n'
     const big5 = [...Buffer.from('# T\n\n- [ ] '), 0xa4, 0xa4, 0x0a]
     const utf8 = [...Buffer.from(src + '\n新的段落\n')]
-    const kept = '檔案已在其他地方修改，這次勾選未能保留。畫面仍是修改前的內容'
-    const reloaded = '檔案已在其他地方修改，已重新載入'
+    const kept = '檔案在別處改過，這次沒有存檔。畫面仍是舊內容'
+    const reloaded = '檔案在別處改過，已重新載入'
     for (const [name, step, bytes, autoRefresh, message] of [
       ['換掉原檔之前存成 Big5', 'write', big5, 'off', kept],
       ['寫入之後存成 Big5', 'close', big5, 'off', kept],
@@ -716,7 +711,7 @@ await run(async () => {
         }
         if (name === '換掉原檔之前清空') {
           files.write('race.md', '# 重新載入後\n')
-          await pg.locator('.ml-toast-btn').click()
+          await pg.locator('.ml-toast button').click()
           await pg.waitForFunction(() => document.querySelector('.markdown-body')?.textContent.includes('重新載入後'))
         }
       } finally {
@@ -784,8 +779,7 @@ await run(async () => {
             await pg.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent.startsWith('已勾選'))
           }
           assert.deepEqual(await disk(), second ? [false, true] : [true, false], label)
-          await pg.click('.ml-tool-print')
-          await pg.click('.ml-menu-item:has-text("列印全部")')
+          await act(pg, 'printAll')
           await pg.waitForFunction(() => window.mlSnap)
           assert.deepEqual(await pg.evaluate(() => window.mlSnap), await disk(), `${label}：列印`)
         } finally {
@@ -804,10 +798,10 @@ await run(async () => {
     const src = '# 分段\n\n- [ ] 任務\n\n原本的內文\n'
     const half = [...Buffer.from('# Half\n\n- [ ] ')]
     for (const [name, next, message] of [
-      ['Big5', [...half, 0xa4, 0xa4, 0x0a], '檔案已在其他地方修改，這次勾選未能保留'],
-      ['空檔', [], '檔案已在其他地方修改，這次勾選未能保留'],
-      ['讀取失敗', null, '檔案已在其他地方修改，這次勾選未能保留'],
-      ['完整的內容', [...Buffer.from('# Half\n\n- [ ] 新的任務\n')], '檔案已在其他地方修改，已重新載入'],
+      ['Big5', [...half, 0xa4, 0xa4, 0x0a], '檔案在別處改過，這次沒有存檔'],
+      ['空檔', [], '檔案在別處改過，這次沒有存檔'],
+      ['讀取失敗', null, '檔案在別處改過，這次沒有存檔'],
+      ['完整的內容', [...Buffer.from('# Half\n\n- [ ] 新的任務\n')], '檔案在別處改過，已重新載入'],
     ]) {
       files.write('race.md', src)
       const pg = await openDoc(raceUrl)
@@ -871,7 +865,7 @@ await run(async () => {
       files.write('race.md', src + '\n別處的修改\n')
       await pg.locator('input.ml-task-box').click()
       const toast = await (await pg.waitForSelector('.ml-toast.show')).textContent()
-      assert.ok(toast.startsWith('檔案已在其他地方修改，這次勾選未能保留'), toast)
+      assert.ok(toast.startsWith('檔案在別處改過，這次沒有存檔'), toast)
       await sw.evaluate(same => void (self.mlBytes = same), same)
       // 不收起的話，提示會顯示 8 秒
       await pg.waitForFunction(() => !document.querySelector('.ml-toast.show'), null, { timeout: 2500 })
@@ -891,7 +885,7 @@ await run(async () => {
     const interval = await sw.evaluate(async () => (await Markloupe.loadSettings()).refreshInterval)
     for (const [name, disk, message] of [
       ['寫入成功', src, '已勾選'],
-      ['衝突後重新讀取到新的內容', src + '\n別處的修改\n', '檔案已在其他地方修改，已重新載入'],
+      ['衝突後重新讀取到新的內容', src + '\n別處的修改\n', '檔案在別處改過，已重新載入'],
     ]) {
       files.write('race.md', src)
       await sw.evaluate(() => Markloupe.saveSettings({ autoRefresh: 'local', refreshInterval: 300 }))
@@ -932,9 +926,9 @@ await run(async () => {
       ['讀到一半，自動更新開啟', [cut], 'local', 'taskNotUtf8', '已勾選'],
       ['讀取失敗，自動更新關閉', ['fail'], 'off', 'taskUnreadable', '已勾選'],
       ['讀到一半，自動更新關閉', [cut], 'off', 'taskNotUtf8', '已勾選'],
-      ['一直讀取失敗', Array(50).fill('fail'), 'local', 'taskUnreadable', '暫時讀不到這個檔案'],
-      ['一直是 Big5', Array(50).fill(big5), 'local', 'taskNotUtf8', '此檔案不是 UTF-8'],
-      ['先讀取失敗，之後是 Big5', ['fail', ...Array(50).fill(big5)], 'local', 'taskUnreadable', '此檔案不是 UTF-8'],
+      ['一直讀取失敗', Array(50).fill('fail'), 'local', 'taskUnreadable', '無法存檔：目前讀不到檔案'],
+      ['一直是 Big5', Array(50).fill(big5), 'local', 'taskNotUtf8', '無法存檔：檔案不是 UTF-8'],
+      ['先讀取失敗，之後是 Big5', ['fail', ...Array(50).fill(big5)], 'local', 'taskUnreadable', '無法存檔：檔案不是 UTF-8'],
     ]) {
       files.write('race.md', src)
       await sw.evaluate(autoRefresh => Markloupe.saveSettings({ autoRefresh }), autoRefresh)
@@ -964,8 +958,8 @@ await run(async () => {
         else await pg.waitForTimeout(2500)
         const now = await box.getAttribute('data-ml-readonly')
         if (result === '已勾選' && autoRefresh === 'local') assert.equal(now, null, `${name}：自動更新讀到後可勾選`)
-        if (result === '暫時讀不到這個檔案') assert.equal(now, 'taskUnreadable', name)
-        if (result === '此檔案不是 UTF-8') assert.equal(now, 'taskNotUtf8', name)
+        if (result === '無法存檔：目前讀不到檔案') assert.equal(now, 'taskUnreadable', name)
+        if (result === '無法存檔：檔案不是 UTF-8') assert.equal(now, 'taskNotUtf8', name)
         assert.equal(await box.getAttribute('aria-disabled'), now === 'taskNotUtf8' ? 'true' : null, name)
         await box.click({ force: true })
         const toast = await (await pg.waitForSelector('.ml-toast.show')).textContent()
@@ -1029,7 +1023,7 @@ await run(async () => {
     try {
       files.write('race.md', src)
       await pg.locator('input.ml-task-box').click({ force: true })
-      await pg.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent === '已重新讀取檔案，請確認後再點一次')
+      await pg.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent === '已重新讀取檔案。請確認內容後再勾選一次')
       assert.equal(files.read('race.md'), src)
       await pg.locator('input.ml-task-box').click()
       await pg.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent.startsWith('已勾選'))
@@ -1082,7 +1076,7 @@ await run(async () => {
     const before = files.read('tasks.md')
     await box('第一項').click()
     await tp.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent.includes('尚未授權'))
-    assert.equal(await tp.locator('.ml-toast-btn:text("授權資料夾")').count(), 1)
+    assert.equal(await tp.locator('.ml-toast button:text("授權資料夾")').count(), 1)
     assert.equal(files.read('tasks.md'), before)
   })
   await check('勾選寫回：授權的資料夾要重新確認權限（重開 Chrome 之後）時提示前往確認，確認後可寫入', async () => {
@@ -1107,7 +1101,7 @@ await run(async () => {
         await pg.waitForFunction(() => document.querySelector('.ml-toast.show'))
         assert.equal(await pg.locator('.ml-toast.show').textContent(), expect)
       }
-      await click('需要重新確認「work」的存取權限前往確認')
+      await click('請重新確認「work」的權限，才能存檔確認權限')
       await sw.evaluate(() => self.confirmRoots())
       assert.equal(files.read('tasks.md'), tasksSrc, '確認前不寫入')
       await pg.evaluate(() => document.querySelector('.ml-toast').classList.remove('show'))
@@ -1128,7 +1122,7 @@ await run(async () => {
     assert.equal(await b.getAttribute('data-ml-readonly'), 'taskReadonlyOff')
     const was = await b.isChecked()
     await b.click({ force: true }) // Playwright 不點 aria-disabled 的元件，使用者點得到
-    await p2.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent === '勾選寫回已關閉，可在 Markloupe 圖示的設定中開啟')
+    await p2.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent === '勾選存檔已關閉。請按 Markloupe 圖示開啟')
     assert.equal(await b.isChecked(), was, '勾選狀態不變')
     assert.equal(files.read('tasks.md'), before, '檔案不變')
     await p2.close()
@@ -1145,7 +1139,7 @@ await run(async () => {
     assert.equal(await b.getAttribute('data-ml-readonly'), 'taskNotUtf8')
     assert.equal(await b.getAttribute('aria-disabled'), 'true')
     await b.click({ force: true }) // Playwright 不點 aria-disabled 的元件，使用者點得到
-    await p3.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent === '此檔案不是 UTF-8 編碼，無法寫回')
+    await p3.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent === '無法存檔：檔案不是 UTF-8 編碼')
     assert.equal(await b.isChecked(), false)
     await p3.close()
   })
@@ -1173,7 +1167,7 @@ await run(async () => {
       assert.equal(r.boxes.length, 4)
       for (const [reason, title] of r.boxes) {
         assert.equal(reason, 'taskNotUtf8')
-        assert.equal(title, '此檔案不是 UTF-8 編碼，無法寫回')
+        assert.equal(title, '無法存檔：檔案不是 UTF-8 編碼')
       }
     } finally {
       await p4.close()
@@ -1192,8 +1186,8 @@ await run(async () => {
     for (const [name, copySrc, folders, expect, written] of [
       ['別處的內容不同', other, [copyDir, work, taskDir], '已勾選並存檔', true],
       ['別處的內容與修改時間都相同', tasksSrc, [copyDir, work, taskDir], '已勾選並存檔', true],
-      ['只授權了別處的，內容不同', other, [copyDir], '此檔案所在的資料夾尚未授權', false],
-      ['只授權了別處的，內容與修改時間都相同', tasksSrc, [copyDir], '此檔案所在的資料夾尚未授權', false],
+      ['只授權了別處的，內容不同', other, [copyDir], '還不能存檔：這個資料夾尚未授權', false],
+      ['只授權了別處的，內容與修改時間都相同', tasksSrc, [copyDir], '還不能存檔：這個資料夾尚未授權', false],
     ]) {
       writeFileSync(mine, tasksSrc)
       writeFileSync(copy, copySrc)
@@ -1266,6 +1260,66 @@ await run(async () => {
     assert.equal(await g.getAttribute('#status', 'role'), 'status', '操作結果由螢幕閱讀器念出')
     await g.screenshot({ path: join(shotDir, 'ml-grant.png') })
     await g.close()
+  })
+  await check('授權頁：完整路徑由文件網址反推；同名資料夾分得出來；移除後可以復原', async () => {
+    const grantUrl = `chrome-extension://${sw.url().split('/')[2]}/src/grant/grant.html`
+    const other = join(work, 'elsewhere', 'work') // 與 taskDir 同名
+    mkdirSync(other, { recursive: true })
+    writeFileSync(join(other, 'tasks.md'), tasksSrc)
+    const mine = join(taskDir, 'tasks.md')
+    writeFileSync(mine, tasksSrc)
+    await revokeFolders()
+    for (const d of [taskDir, other]) await grantFolder(d)
+    const g = await ctx.newPage()
+    g.on('pageerror', e => errors.push(e.message))
+    try {
+      const lines = () => g.locator('#roots .name small').allTextContents()
+      await g.goto(grantUrl)
+      await g.waitForSelector('#roots li')
+      assert.deepEqual(await lines(), ['存檔一次後會顯示完整路徑', '存檔一次後會顯示完整路徑'])
+      // 從文件過來：只有文件所在的那一個知道路徑，內容相同的同名資料夾不算；檔案沒有變動
+      await g.goto(`${grantUrl}?${new URLSearchParams({ doc: pathToFileURL(mine).href })}`)
+      await g.waitForSelector('#roots .path')
+      assert.deepEqual(await lines(), [taskDir, '存檔一次後會顯示完整路徑'])
+      assert.equal(readFileSync(mine, 'utf8'), tasksSrc)
+      assert.deepEqual([...readdirSync(taskDir), ...readdirSync(other)].filter(f => f.includes('crswap')), [])
+      // 存檔一次之後
+      const pg = await openDoc(pathToFileURL(join(other, 'tasks.md')).href)
+      await pg.locator('.task-list-item', { hasText: '第一項' }).first().locator('input').click()
+      await pg.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent.startsWith('已勾選'))
+      await pg.close()
+      await g.goto(grantUrl)
+      await g.waitForSelector('#roots li')
+      assert.deepEqual(await lines(), [taskDir, other])
+      // 移除、復原：順序與路徑不變
+      await g.locator('#roots .ml-lk').first().click()
+      await g.waitForFunction(() => document.querySelectorAll('#roots li').length === 1)
+      assert.equal(await g.textContent('#status'), '已移除「work」，檔案沒有變動')
+      await g.click('#undo')
+      await g.waitForFunction(() => document.querySelectorAll('#roots li').length === 2)
+      assert.deepEqual(await lines(), [taskDir, other])
+      // 權限要重新確認：按鈕換成「可存檔」，「移除」不移動
+      await g.evaluate(() => {
+        const { queryPermission } = FileSystemHandle.prototype
+        let asked = false
+        FileSystemHandle.prototype.requestPermission = async () => ((asked = true), 'granted')
+        FileSystemHandle.prototype.queryPermission = function (o) {
+          return asked ? queryPermission.call(this, o) : Promise.resolve('prompt')
+        }
+      })
+      await g.locator('#roots .ml-lk').last().click()
+      await g.click('#undo')
+      await g.waitForFunction(() => document.querySelectorAll('#roots .ml-button:not(.ml-gone)').length === 2)
+      const removeBox = () => g.locator('#roots .ml-lk').first().boundingBox()
+      const at = await removeBox()
+      await g.locator('#roots .ml-button').first().click()
+      await g.waitForFunction(() => document.querySelectorAll('#roots .can:not(.ml-gone)').length === 2)
+      assert.deepEqual(await removeBox(), at)
+      assert.equal(await g.evaluate(() => document.activeElement.textContent), '移除', '焦點留在同一列')
+    } finally {
+      await g.close()
+      await revokeFolders()
+    }
   })
   await tp.close()
   await check('勾選寫回：背景程式拒絕不合法的行號與勾選狀態，不會寫入檔案', async () => {

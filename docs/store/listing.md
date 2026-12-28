@@ -44,7 +44,9 @@ CHECK OFF TASKS IN YOUR FILES
 • You authorize a folder once; only the line you clicked is changed
 
 READ AND NAVIGATE
-• Sidebar outline with the current section highlighted and heading search
+• Three interfaces with the same tools: a search box, a toolbar, or side tabs. Switch any time
+• One search finds sections, tools, files and recent documents
+• Outline with the current section highlighted
 • Fold any section; fold or unfold everything at once
 • Files tab: browse the Markdown files and subfolders next to the document, free
 • Recent tab: reopen recent and pinned documents, also from the popup
@@ -52,8 +54,8 @@ READ AND NAVIGATE
 • Live reload for local files that keeps your scroll position, folds and table state, and highlights what changed
 • Open the file in VS Code at the section you're reading
 • Text width, font size, line height and body font; light, dark or follow the system
-• Colors: GitHub, sepia, high contrast, soft green, graphite, or your own; add custom CSS if you like
-• Focus mode hides the toolbar and sidebar
+• Colors: GitHub, warm, contrast, green, gray, or your own; add custom CSS if you like
+• Focus mode leaves only the text
 
 MARKDOWN SUPPORT
 • CommonMark and GitHub Flavored Markdown: tables, task lists, footnotes, GitHub alerts (> [!NOTE]), emoji shortcodes, ==highlight==
@@ -76,7 +78,7 @@ PRIVATE AND AUDITABLE
 
 GOOD TO KNOW
 • For local files, turn on "Allow access to file URLs" on the extension's Details page. A welcome page walks you through it after installing.
-• To read .md files on websites, open the Markloupe popup on the file and allow just that site, or turn on "Also open .md files on websites" for all of them. For all sites, the browser asks for access to all websites, because its permission prompt ignores the part of the address after the site name. Markloupe only runs on addresses that end in .md, .markdown, .mkd or .mdx.
+• To read .md files on websites, open the Markloupe popup on the file and allow just that site, or turn on "Open .md files on all sites". For all sites, the browser asks for access to all websites, because its permission prompt ignores the part of the address after the site name. Markloupe only runs on addresses that end in .md, .markdown, .mkd or .mdx.
 
 Source code, changelog and issues: https://github.com/xjin9612/markloupe
 ```
@@ -98,7 +100,9 @@ Markloupe 把你在瀏覽器中開啟的 Markdown 檔案變成清楚好讀的頁
 • 只需授權資料夾一次，而且只會修改你點的那一行
 
 閱讀與導覽
-• 側邊欄目錄：標示目前章節，可搜尋標題
+• 三種介面自己選：搜尋框、工具列、側邊標籤，功能相同，隨時能換
+• 一次搜尋章節、功能、檔案與最近的文件
+• 目錄標示目前章節
 • 任何段落都能摺疊，也能一次全部摺疊或展開
 • 檔案分頁：瀏覽同一資料夾中的 Markdown 檔案與子資料夾，完全免費
 • 最近分頁：再次開啟最近開過或釘選的文件，彈出視窗也有
@@ -106,8 +110,8 @@ Markloupe 把你在瀏覽器中開啟的 Markdown 檔案變成清楚好讀的頁
 • 本機檔案自動更新，保留捲動位置、摺疊狀態與表格設定，並標出改動
 • 以 VS Code 開啟檔案並跳到目前閱讀的段落
 • 可調整文字寬度、字體大小、行高與內文字型；淺色、深色或跟隨系統
-• 配色可選 GitHub、米色、高對比、護眼綠、石墨或自訂，也能加上自訂 CSS
-• 專注模式隱藏工具列與側邊欄
+• 配色可選 GitHub、米色、高對比、綠色、灰色或自訂，也能加上自訂 CSS
+• 專注模式只留內文
 
 Markdown 支援
 • CommonMark 與 GitHub Flavored Markdown：表格、任務清單、腳註、GitHub 提示框（> [!NOTE]）、Emoji 短碼、==螢光標記==
@@ -130,7 +134,7 @@ Markdown 支援
 
 使用須知
 • 要開啟本機檔案，請在擴充功能的「詳細資料」頁面開啟「允許存取檔案網址」。安裝後的歡迎頁會帶你完成設定。
-• 要閱讀網頁上的 .md，請在那個檔案上開啟設定面板，只授權那個網站；或開啟「也在網頁上的 .md 檔案啟用」，一次授權所有網站。授權所有網站時，瀏覽器會詢問是否允許存取所有網站，因為它的權限提示忽略網址中網站名稱之後的部分。Markloupe 只在網址以 .md、.markdown、.mkd 或 .mdx 結尾時執行。
+• 要閱讀網頁上的 .md，請在那個檔案上開啟設定面板，只授權那個網站；或開啟「允許在所有網站開啟 .md 檔」，一次授權所有網站。授權所有網站時，瀏覽器會詢問是否允許存取所有網站，因為它的權限提示忽略網址中網站名稱之後的部分。Markloupe 只在網址以 .md、.markdown、.mkd 或 .mdx 結尾時執行。
 
 原始碼、更新紀錄與問題回報：https://github.com/xjin9612/markloupe
 ```
@@ -154,7 +158,9 @@ Markloupe 把你在浏览器中打开的 Markdown 文件变成清晰易读的页
 • 只需授权文件夹一次，而且只会修改你点的那一行
 
 阅读与导航
-• 侧边栏目录：标出当前章节，可搜索标题
+• 三种界面自己选：搜索框、工具栏、侧边标签，功能相同，随时能换
+• 一次搜索章节、功能、文件与最近的文档
+• 目录标出当前章节
 • 任何段落都能折叠，也能一次全部折叠或展开
 • “文件”标签：浏览同一文件夹中的 Markdown 文件与子文件夹，完全免费
 • 最近标签：再次打开最近打开或固定的文档，弹出窗口也有
@@ -162,8 +168,8 @@ Markloupe 把你在浏览器中打开的 Markdown 文件变成清晰易读的页
 • 本机文件自动更新，保留滚动位置、折叠状态与表格设置，并标出改动
 • 以 VS Code 打开文件并跳到当前阅读的段落
 • 可调整文本宽度、字体大小、行高与正文字体；浅色、深色或跟随系统
-• 配色可选 GitHub、米色、高对比、护眼绿、石墨或自定义，也能加上自定义 CSS
-• 专注模式隐藏工具栏与侧边栏
+• 配色可选 GitHub、米色、高对比、绿色、灰色或自定义，也能加上自定义 CSS
+• 专注模式只留正文
 
 Markdown 支持
 • CommonMark 与 GitHub Flavored Markdown：表格、任务清单、脚注、GitHub 提示框（> [!NOTE]）、Emoji 短码、==高亮标记==
@@ -186,7 +192,7 @@ Markdown 支持
 
 使用须知
 • 要打开本机文件，请在扩展程序的“详情”页面打开“允许访问文件网址”。安装后的欢迎页会带你完成设置。
-• 要阅读网页上的 .md，请在设置中开启“也在网页上的 .md 文件启用”。浏览器会询问是否允许访问所有网站，因为它的权限提示忽略网址中网站名称之后的部分。Markloupe 只在网址以 .md、.markdown、.mkd 或 .mdx 结尾时运行。
+• 要阅读网页上的 .md，请在那个文件上打开设置面板，只授权那个网站；或开启“允许在所有网站打开 .md 文件”，一次授权所有网站。授权所有网站时，浏览器会询问是否允许访问所有网站，因为它的权限提示忽略网址中网站名称之后的部分。Markloupe 只在网址以 .md、.markdown、.mkd 或 .mdx 结尾时运行。
 
 源代码、更新日志与问题反馈：https://github.com/xjin9612/markloupe
 ```
@@ -203,7 +209,7 @@ Markdown 支持
 | 跑馬燈宣傳圖塊 1400×560（選填） | 通用 | `docs/store/en/marquee-1400x560.png` |
 | 在地化螢幕截圖 | zh_TW、zh_CN 各上傳一次 | `docs/store/zh-TW/1-tables.png` … `5-palettes.png` |
 
-`6-table-fullscreen.png` 只給 Edge Add-ons 用（最多 6 張）；Chrome 只收 5 張。
+`6-table-fullscreen.png` 與 `7-interfaces.png` 是備用：Chrome 只收 5 張，要換上時取代其中一張。
 
 宣傳圖塊沒有在地化欄位，各語言都顯示英文版。宣傳影片留空。
 

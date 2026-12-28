@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "__MSG_extName__",
   "short_name": "Markloupe",
-  "version": "1.14.0",
+  "version": "2.0.0",
   "description": "__MSG_extDescription__",
   "default_locale": "en",
   "minimum_chrome_version": "132",
@@ -89,6 +89,7 @@
         "src/shared/settings.js",
         "src/shared/palette.js",
         "src/shared/i18n.js",
+        "src/shared/feel.js",
         "src/shared/hash.js",
         "src/shared/lines.js",
         "src/content/util.js",
@@ -97,6 +98,7 @@
         "src/content/sanitize.js",
         "src/content/markdown.js",
         "src/content/fonts.js",
+        "src/content/tray.js",
         "src/content/enhance.js",
         "src/content/mermaid.js",
         "src/content/math.js",
@@ -112,12 +114,19 @@
         "src/content/toc.js",
         "src/content/position.js",
         "src/content/print.js",
-        "src/content/toolbar.js",
+        "src/content/parts.js",
+        "src/content/panel.js",
+        "src/content/shells.js",
+        "src/content/shell-entry.js",
+        "src/content/shell-toolbar.js",
+        "src/content/shell-tabs.js",
         "src/content/main.js"
       ],
       "css": [
         "src/shared/tokens.css",
-        "src/content/content.css"
+        "src/shared/ui.css",
+        "src/content/content.css",
+        "src/content/shell.css"
       ],
       "run_at": "document_end"
     }
@@ -165,5 +174,5 @@
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'none'"
   },
-  "version_name": "1.14.0"
+  "version_name": "2.0.0"
 }

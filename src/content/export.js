@@ -8,7 +8,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     "default-src 'none'; img-src * data: blob: file:; media-src * data: blob: file:; style-src 'unsafe-inline'; font-src data:"
 
   // 閱讀頁才有用的互動元件
-  const REMOVE = '.ml-fold, .ml-anchor, .ml-heading-copy, .ml-code-bar, .ml-table-bar, .ml-col-resizer, .ml-mermaid-toggle, .ml-mermaid-pending'
+  const REMOVE = '.ml-fold, .ml-heading-tools, .ml-tray, .ml-col-resizer, .ml-mermaid-pending'
 
   /** 由背景程式讀取擴充功能內的檔案（content script 無法直接讀取未開放的擴充功能檔案） */
   async function asset(path) {
@@ -223,7 +223,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     const body = staticArticle(article, { portable: embed })
     unmark()
     const images = embed ? await embedImages(body) : { missed: 0, needsWebAccess: false }
-    let css = `${(await asset('src/shared/tokens.css')).text}\n${(await asset('src/content/content.css')).text}`
+    let css = (await Promise.all(['src/shared/tokens.css', 'src/shared/ui.css', 'src/content/content.css'].map(asset))).map(a => a.text).join('\n')
     if (article.querySelector('.katex')) css += `\n${await katexCss()}`
     // 程式碼區塊中英對齊（fonts.js 依本機字型算出的設定）
     await Markloupe.codeFontReady
@@ -238,7 +238,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       .filter(p => p.startsWith('--ml-'))
       .map(p => `${p}: ${root.style.getPropertyValue(p)}`)
       .join('; ')
-    const classes = ['markloupe', 'ml-toc-hidden', 'ml-export']
+    const classes = ['markloupe', 'ml-export']
     for (const c of ['ml-wide-blocks', 'ml-code-wrap', 'ml-code-numbers']) if (root.classList.contains(c)) classes.push(c)
     const version = chrome.runtime.getManifest().version
 

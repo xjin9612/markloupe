@@ -44,7 +44,7 @@ await run(async () => {
     writeFileSync(join(nav, '2-b.md'), '# B\n')
     const vp = await openDoc(pathToFileURL(join(nav, '1-a.md')).href)
     try {
-      await vp.click('.ml-side-tab:text("檔案")')
+      await vp.click('.ml-side-tabs button:text("檔案")')
       await vp.waitForSelector('.ml-files-file a[href$="2-b.md"]')
       // 新頁一開始就記錄：轉場物件、排版完成與轉場結束的時間、是否出現過「讀取中」
       await vp.addInitScript(() => {
@@ -70,6 +70,68 @@ await run(async () => {
       assert.equal(await vp.textContent('.ml-files-file.active'), '2-b.md')
     } finally {
       await vp.close()
+    }
+  })
+  await check('大檔：先換到新頁，顯示介面與「載入中」，側邊先有內容，內文分批補完；小檔不出現', async () => {
+    const dir = join(work, 'big')
+    mkdirSync(dir)
+    writeFileSync(join(dir, 'small.md'), '# 小\n\n[大](big.md)\n')
+    writeFileSync(join(dir, 'big.md'), `# 大\n\n${'## 節\n\n這一段文字用來把文件撐大，內容重複很多次。\n\n'.repeat(6000)}[小](small.md)\n`)
+    const pg = await openDoc(pathToFileURL(join(dir, 'small.md')).href)
+    try {
+      // 每個影格記下看得到什麼：載入中、介面、內文
+      await pg.addInitScript(() => {
+        const r = (window.__seen = [])
+        const tick = () => {
+          const seen = q => +!!document.querySelector(q)?.checkVisibility()
+          const s = ['.ml-loading', '.ml-toolbar', '.ml-files-file', '.markdown-body h1'].map(seen).join('')
+          if (r.at(-1) !== s) r.push(s)
+          requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+      })
+      const go = async (text, h1) => {
+        await pg.evaluate(t => [...document.querySelectorAll('.markdown-body a')].find(a => a.textContent === t).click(), text)
+        await pg.waitForFunction(t => document.querySelector('.markdown-body h1')?.checkVisibility() && !document.querySelector('.ml-later') && document.title === t, h1, { timeout: 30000 })
+        await pg.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
+        return pg.evaluate(() => window.__seen)
+      }
+      await pg.click('.ml-side-tabs button:text("檔案")')
+      const big = await go('大', '大')
+      assert.ok(big.includes('1110'), `排版前要先看到載入中、介面與檔案清單：${big}`)
+      assert.equal(big.at(-1), '0111', `${big}`)
+      const small = await go('小', '小')
+      assert.ok(small.every(s => s[0] === '0'), `${small}`)
+      // 從網址的 #標題 打開：直接停在那一節
+      const url = pathToFileURL(join(dir, 'big.md')).href
+      await pg.goto(`${url}#${encodeURIComponent('節-3000')}`)
+      await pg.waitForFunction(() => document.querySelector('.markdown-body h1')?.checkVisibility() && !document.querySelector('.ml-loading'), null, { timeout: 30000 })
+      const top = () => pg.evaluate(() => Math.round(document.getElementById('節-3000').getBoundingClientRect().top))
+      const at = await top()
+      assert.ok(at >= 0 && at < 200, `標題在 ${at}px`)
+      await pg.waitForFunction(() => !document.querySelector('.ml-later'), null, { timeout: 30000 })
+      assert.equal(await top(), at, '補完後面的內文，畫面不移動')
+      // 還沒補完就操作：立刻補完，跳到最後一節
+      await pg.goto(url)
+      await pg.waitForFunction(() => document.querySelector('.ml-later:not(.markdown-body)'), null, { timeout: 30000, polling: 'raf' })
+      await pg.keyboard.press('End')
+      await pg.waitForFunction(() => !document.querySelector('.ml-later') && scrollY > 100000, null, { timeout: 30000 })
+      await pg.waitForTimeout(300) // 分批的那一輪結束，沒有錯誤（最後一項檢查）
+      // 還沒補完就換網址的 #標題（瀏覽器的上一頁、下一頁）：補完並跳到那一節。換一份檔案，上次讀到的位置才不影響結果
+      writeFileSync(join(dir, 'big-2.md'), readFileSync(join(dir, 'big.md')))
+      await pg.goto(pathToFileURL(join(dir, 'big-2.md')).href)
+      await pg.waitForFunction(() => document.querySelector('.ml-later:not(.markdown-body)') && !document.querySelector('.ml-loading'), null, { timeout: 30000, polling: 'raf' })
+      const hidden = await pg.evaluate(() => {
+        const far = !document.getElementById('節-5900').checkVisibility()
+        location.hash = '節-5900'
+        return far
+      })
+      assert.ok(hidden, '換 #標題 時，那一節應該還沒顯示')
+      await pg.waitForFunction(() => !document.querySelector('.ml-later'), null, { timeout: 30000 })
+      const end = await pg.evaluate(() => Math.round(document.getElementById('節-5900').getBoundingClientRect().top))
+      assert.ok(end >= 0 && end < 200, `標題在 ${end}px`)
+    } finally {
+      await pg.close()
     }
   })
   await check('開新分頁時，等待畫面的每個影格都沿用上次的主題（Markloupe 深色、系統淺色），同時開好幾個分頁也一樣', async () => {
@@ -145,13 +207,13 @@ await run(async () => {
     await page.mouse.wheel(0, 400)
     writeFileSync(localMd, readFileSync(fixture, 'utf8') + '\n\n重新載入後的修改\n')
     // 重新載入當下若有一個讀檔請求還在等背景程式回應，要等它失敗後下一輪才發現失聯，所以多給一點時間
-    await pageUntil(page, () => !!document.querySelector('.ml-orphan')?.checkVisibility(), 8000)
+    await pageUntil(page, () => !![...document.querySelectorAll('.ml-notice')].some(n => n.textContent.includes('已更新') && n.checkVisibility()), 8000)
     await page.waitForTimeout(800)
     assert.deepEqual(errors.slice(before), [])
     const wrap = page.locator('.ml-table').first()
     await wrap.hover()
     await wrap.locator('.ml-table-bar button').last().click()
-    assert.equal(await wrap.locator('.ml-table-bar button').last().textContent(), '離開全螢幕', '失聯後才用到的文字應是翻譯而不是 key')
-    assert.match(await wrap.locator('.ml-table-title').textContent(), / · \d+ 列$/, '失聯後才用到的文字應是翻譯而不是 key')
+    assert.equal(await wrap.locator('.ml-table-bar button').last().getAttribute('aria-label'), '離開全螢幕', '失聯後才用到的文字應是翻譯而不是 key')
+    assert.match(await wrap.locator('.ml-table-count').textContent(), /^\d+ 列$/, '失聯後才用到的文字應是翻譯而不是 key')
   })
 })

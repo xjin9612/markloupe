@@ -1,4 +1,4 @@
-// 版面檢查：以多種視窗寬度與中英介面開啟 repo 內的 Markdown 文件，找出跑版
+// 版面檢查：以多種視窗寬度、中英文與三種介面開啟 repo 內的 Markdown 文件，找出跑版
 // 用法：npm run audit:layout（需要 playwright，與測試相同；約 3–4 分鐘，不在 CI 中執行）
 // 改了版面（content.css、工具列、側邊欄）後執行；有問題時結束碼為 1
 //
@@ -28,6 +28,8 @@ const DOCS = [
 ]
 const WIDTHS = [1920, 1280, 900, 420]
 const LANGS = ['zh-TW', 'en-US']
+// 預設介面開全部文件；其他介面只改變內文四周留的位置，各開兩份
+const RUNS = [['entry', DOCS], ['toolbar', ['docs/demo.md', 'test/fixtures/sample.md']], ['tabs', ['docs/demo.md', 'test/fixtures/sample.md']]]
 const INFO = 'C' // 只列出、不算問題的類別
 
 /** 在頁面中量測，回傳 [類別, 說明] */
@@ -67,7 +69,7 @@ function measure() {
   if (tb) {
     if (tb.scrollWidth > tb.clientWidth + 1) out.push(['D 工具列溢出', `${tb.scrollWidth} > ${tb.clientWidth}`])
     const rows = new Set(
-      [...tb.querySelectorAll('.ml-tool')].filter(b => b.getBoundingClientRect().width).map(b => Math.round(b.getBoundingClientRect().top)),
+      [...tb.querySelectorAll('button')].map(b => b.getBoundingClientRect()).filter(r => r.width).map(r => Math.round((r.top + r.bottom) / 2)),
     )
     if (rows.size > 1) out.push(['D 工具列換行', `${rows.size} 行`])
   }
@@ -81,7 +83,7 @@ function add(kind, detail, where) {
   findings.get(key).add(where)
 }
 
-for (const lang of LANGS) {
+async function audit(lang) {
   const ctx = await chromium.launchPersistentContext(tempDir('ml-layout-'), {
     headless: true,
     channel: 'chromium',
@@ -89,28 +91,31 @@ for (const lang of LANGS) {
   })
   try {
     const sw = ctx.serviceWorkers()[0] || (await ctx.waitForEvent('serviceworker'))
-    await sw.evaluate(() => Markloupe.saveSettings({ rememberScroll: false }))
     const page = await ctx.newPage()
-    for (const doc of DOCS) {
-      for (const width of WIDTHS) {
-        const where = `${doc} @${width} ${lang}`
-        await page.setViewportSize({ width, height: 900 })
-        await page.goto(pathToFileURL(join(root, doc)).href)
-        try {
-          await page.waitForSelector('#ml-root .markdown-body > *', { timeout: 5000 })
-        } catch {
-          add('載入失敗', '沒有渲染', where)
-          continue
+    for (const [shell, docs] of RUNS) {
+      await sw.evaluate(shell => Markloupe.saveSettings({ rememberScroll: false, shell }), shell)
+      for (const doc of docs) {
+        for (const width of WIDTHS) {
+          const where = `${doc} @${width} ${lang} ${shell}`
+          await page.setViewportSize({ width, height: 900 })
+          await page.goto(pathToFileURL(join(root, doc)).href)
+          try {
+            await page.waitForSelector('#ml-root .markdown-body > *', { timeout: 5000 })
+          } catch {
+            add('載入失敗', '沒有渲染', where)
+            continue
+          }
+          await page.waitForFunction(() => !document.querySelector('.ml-mermaid-pending'), null, { timeout: 15000 }).catch(() => {})
+          await page.waitForTimeout(400) // 等字型與目錄高亮穩定
+          for (const [kind, detail] of await page.evaluate(measure)) add(kind, detail, where)
         }
-        await page.waitForFunction(() => !document.querySelector('.ml-mermaid-pending'), null, { timeout: 15000 }).catch(() => {})
-        await page.waitForTimeout(400) // 等字型與目錄高亮穩定
-        for (const [kind, detail] of await page.evaluate(measure)) add(kind, detail, where)
       }
     }
   } finally {
     await ctx.close()
   }
 }
+await Promise.all(LANGS.map(audit))
 
 let problems = 0
 for (const [key, places] of [...findings].sort(([a], [b]) => a.localeCompare(b))) {
@@ -119,5 +124,5 @@ for (const [key, places] of [...findings].sort(([a], [b]) => a.localeCompare(b))
   if (!info) problems++
   console.log(`${info ? '·' : '✘'} ${key}（${where.length} 處）\n    ${where.slice(0, 4).join('\n    ')}${where.length > 4 ? '\n    …' : ''}`)
 }
-console.log(`\n${DOCS.length} 份文件 × ${WIDTHS.length} 種寬度 × ${LANGS.length} 種介面語言：${problems ? `${problems} 類問題` : '沒有發現問題'}（· 為照設計允許的情況，僅供參考）`)
+console.log(`\n${DOCS.length} 份文件 × ${WIDTHS.length} 種寬度 × ${LANGS.length} 種介面語言，另外兩種介面各 2 份：${problems ? `${problems} 類問題` : '沒有發現問題'}（· 為照設計允許的情況，僅供參考）`)
 process.exit(problems ? 1 : 0)

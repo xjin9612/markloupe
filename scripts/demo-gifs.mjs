@@ -2,8 +2,9 @@
 // 用法：CDP_URL=http://127.0.0.1:9222 npm run gifs
 //   連到已載入 Markloupe、開啟「允許存取檔案網址」的 Chrome（--remote-debugging-port），以 CDP 錄製畫面，再用 ffmpeg 轉成 GIF
 //   需要 ffmpeg；介面一律英文，中英 README 共用。會改動該 Chrome 的 Markloupe 設定並加入一個授權資料夾，請用專用的 profile
+//   錄 tasks 時 Chrome 會詢問資料夾的寫入權限，請按允許
 import { createRequire } from 'node:module'
-import { cpSync, mkdirSync, rmSync, writeFileSync, statSync } from 'node:fs'
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync, statSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { execFileSync } from 'node:child_process'
@@ -14,10 +15,9 @@ const outDir = join(root, 'docs/screenshots')
 // Chrome 在 Windows、repo 在 WSL 時，以 DEMO_DIR 指定 /mnt/<磁碟>/ 底下的資料夾：擴充功能讀不到 WSL 路徑上的檔案
 const work = join(process.env.DEMO_DIR || join(root, 'dist'), 'gif-work')
 rmSync(work, { recursive: true, force: true })
-// 勾選寫回的檔案放在 work/ 下：網址路徑中的 work/ 對應 OPFS 裡同名的已授權資料夾（與 e2e 相同的模擬方式）
-const taskDir = join(work, 'work')
+const taskDir = join(work, 'tasks')
 mkdirSync(taskDir, { recursive: true })
-const W = 1200
+const W = 1240
 const H = 680
 const GIF_WIDTH = 800
 
@@ -71,7 +71,7 @@ function installCursor() {
 function installEditor([name, text]) {
   const style = document.createElement('style')
   style.textContent = `
-    html.markloupe .ml-main { margin-right: 430px !important; }
+    html.markloupe { --ml-r: 430px !important; }
     #demo-editor { position: fixed; top: 0; right: 0; bottom: 0; width: 430px; z-index: 50; display: flex; flex-direction: column;
       background: #1e1e1e; color: #d4d4d4; font: 13px/1.7 Consolas, "DejaVu Sans Mono", monospace; border-left: 1px solid #333; }
     #demo-editor .tab { padding: 8px 14px; background: #252526; color: #fff; font-size: 12px; border-bottom: 1px solid #333; }
@@ -102,11 +102,34 @@ function setEditor([text, changed]) {
 const changedLines = (a, b) => b.split('\n').flatMap((l, i) => (l !== a.split('\n')[i] ? [i] : []))
 
 /** WSL 的 /mnt/<磁碟>/… 要換成 Windows 路徑，Windows 端的 Chrome 才開得到 */
-function fileUrl(path) {
-  if (process.env.WSL_DISTRO_NAME && path.startsWith('/mnt/')) {
-    return `file:///${encodeURI(execFileSync('wslpath', ['-m', path]).toString().trim())}`
+const onWindows = path => process.env.WSL_DISTRO_NAME && path.startsWith('/mnt/')
+const winPath = (path, flag) => execFileSync('wslpath', [flag, path]).toString().trim()
+const fileUrl = path => (onWindows(path) ? `file:///${encodeURI(winPath(path, '-m'))}` : pathToFileURL(path).href)
+
+/** 授權資料夾：資料夾選擇視窗無法自動化，改成拖放到授權頁取得同一種 handle */
+async function grantFolder(path) {
+  const page = await ctx.newPage()
+  try {
+    await page.goto(new URL('/src/grant/grant.html', sw.url()).href)
+    await page.bringToFront()
+    await page.evaluate(() => {
+      window.mlDropped = new Promise(done => {
+        addEventListener('dragover', e => e.preventDefault())
+        addEventListener('drop', e => (e.preventDefault(), done(e.dataTransfer.items[0].getAsFileSystemHandle())))
+      })
+    })
+    const cdp = await ctx.newCDPSession(page)
+    const data = { items: [], files: [onWindows(path) ? winPath(path, '-w') : path], dragOperationsMask: 1 }
+    for (const type of ['dragEnter', 'dragOver', 'drop']) await cdp.send('Input.dispatchDragEvent', { type, x: 100, y: 100, data })
+    const state = await page.evaluate(async () => {
+      const handle = await window.mlDropped
+      await Markloupe.Roots.add(handle)
+      return handle.requestPermission({ mode: 'readwrite' })
+    })
+    if (state !== 'granted') throw new Error('沒有允許寫入資料夾')
+  } finally {
+    await page.close()
   }
-  return pathToFileURL(path).href
 }
 
 if (!process.env.CDP_URL) throw new Error('請設定 CDP_URL，例如 CDP_URL=http://127.0.0.1:9222')
@@ -115,7 +138,7 @@ const ctx = browser.contexts()[0]
 const sw = ctx.serviceWorkers().find(w => w.url().endsWith('/src/background.js'))
 if (!sw) throw new Error('這個 Chrome 沒有載入 Markloupe')
 const savedSettings = await sw.evaluate(() => Markloupe.loadSettings())
-await sw.evaluate(() => Markloupe.saveSettings({ theme: 'light', rememberScroll: false, textWidth: 960, uiLang: 'en' }))
+await sw.evaluate(() => Markloupe.saveSettings({ theme: 'light', rememberScroll: false, textWidth: 960, uiLang: 'en', shell: 'entry' }))
 
 /** 開啟文件、等畫面穩定、裝上游標，再開始錄影 */
 async function open(url) {
@@ -123,7 +146,7 @@ async function open(url) {
   await page.setViewportSize({ width: W, height: H })
   await page.goto(url)
   await page.waitForSelector('#ml-root .markdown-body h1')
-  await page.waitForFunction(() => !document.querySelector('.ml-mermaid-pending'), null, { timeout: 15000 })
+  await page.waitForFunction(() => !document.querySelector('.ml-mermaid-pending'), null, { timeout: 45000 })
   await page.evaluate(installCursor)
   await page.mouse.move(W / 2, H - 40)
   await page.bringToFront() // 背景分頁不產生錄影畫格
@@ -151,6 +174,7 @@ async function record(page) {
 }
 
 async function moveTo(page, locator, opts = {}) {
+  await locator.scrollIntoViewIfNeeded()
   const box = await locator.boundingBox()
   await page.mouse.move(box.x + (opts.x ?? box.width / 2), box.y + (opts.y ?? box.height / 2), { steps: 20 })
   await page.waitForTimeout(250)
@@ -165,7 +189,7 @@ async function clickOn(page, locator, opts) {
 
 /** 畫格轉 GIF：依時間間隔排成影格，縮成 GIF_WIDTH 寬，用調色盤減少色帶 */
 function toGif(frames, name) {
-  const dir = join(work, `frames-${name}`)
+  const dir = join(work, `.frames-${name}`) // 以 . 開頭：檔案分頁不列出
   mkdirSync(dir, { recursive: true })
   const list = []
   frames.forEach((f, i) => {
@@ -186,14 +210,13 @@ const scenes = {
   async tables() {
     await sw.evaluate(() => Markloupe.saveSettings({ textWidth: 0, tocHidden: true }))
     const { page, rec } = await open(fileUrl(demo))
-    await page.locator('#services').evaluate(h => scrollTo({ top: h.getBoundingClientRect().top + scrollY - 50, behavior: 'smooth' }))
+    await page.locator('#services').evaluate(h => scrollTo({ top: h.getBoundingClientRect().top + scrollY - 14, behavior: 'smooth' }))
     await page.waitForTimeout(900)
     const table = page.locator('.ml-table').first()
     const requests = table.locator('th', { hasText: 'Requests / day' })
     await clickOn(page, requests)
     await clickOn(page, requests)
     await page.waitForTimeout(600)
-    await moveTo(page, table.locator('tbody tr').nth(1)) // 表格工具列要滑過表格才出現
     await clickOn(page, table.locator('.ml-table-filter'))
     await page.locator('.ml-table-filter').first().evaluate(el => {
       if (document.activeElement !== el) throw new Error('篩選框沒有取得焦點，輸入的字會變成快捷鍵')
@@ -212,21 +235,7 @@ const scenes = {
 
   // 勾選寫回：右側編輯器跟著變
   async tasks() {
-    await sw.evaluate(async text => {
-      const rootDir = await navigator.storage.getDirectory()
-      await rootDir.removeEntry('work', { recursive: true }).catch(() => {})
-      const dir = await rootDir.getDirectoryHandle('work', { create: true })
-      const w = await (await dir.getFileHandle('tasks.md', { create: true })).createWritable()
-      await w.write(text)
-      await w.close()
-      await Markloupe.Roots.add(dir)
-    }, TASKS)
-    await sw.evaluate(() => Markloupe.saveSettings({ autoRefresh: 'off' })) // 避免自動更新以實體檔覆蓋 OPFS 的寫回結果
-    const read = () =>
-      sw.evaluate(async () => {
-        const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('work')
-        return (await (await dir.getFileHandle('tasks.md')).getFile()).text()
-      })
+    await grantFolder(taskDir)
     const { page, rec } = await open(fileUrl(join(taskDir, 'tasks.md')))
     await page.evaluate(installEditor, ['tasks.md', TASKS])
     await page.waitForTimeout(800)
@@ -234,7 +243,7 @@ const scenes = {
     for (const text of ['Run the load test', 'Update']) {
       await clickOn(page, page.locator('li', { hasText: text }).locator('input.ml-task-box'))
       await page.waitForFunction(() => !document.querySelector('input.ml-task-box.ml-busy'))
-      const after = await read()
+      const after = readFileSync(join(taskDir, 'tasks.md'), 'utf8')
       await page.evaluate(setEditor, [after, changedLines(before, after)])
       before = after
       await page.waitForTimeout(1300)
@@ -269,9 +278,11 @@ const scenes = {
     await page.waitForTimeout(700)
     await clickOn(page, page.locator('.ml-toc-list a', { hasText: 'Risks' }))
     await page.waitForTimeout(700)
-    await clickOn(page, page.locator('.ml-tool-fold'))
-    await page.waitForTimeout(900)
-    await clickOn(page, page.locator('.ml-side-tab', { hasText: 'Files' }))
+    await clickOn(page, page.locator('.ml-side-tabs button', { hasText: 'Tools' }))
+    await page.waitForTimeout(500)
+    await clickOn(page, page.locator('.ml-page [data-act=foldAll]'))
+    await page.waitForTimeout(1100)
+    await clickOn(page, page.locator('.ml-side-tabs button', { hasText: 'Files' }))
     await page.waitForTimeout(1500)
     return { page, rec }
   },

@@ -236,14 +236,18 @@ export async function inContentScript(pg, expression) {
     await cdp.detach()
   }
 }
+/** 等 sel 的展開動畫結束，才量得到最後的位置 */
+export const opened = (pg, sel) => pg.locator(sel).first().evaluate(async el => void (await Promise.allSettled(el.getAnimations().map(a => a.finished))))
 export const visible = (page, sel) => page.locator(sel).first().isVisible()
 
 export const sw = ctx.serviceWorkers()[0] || (await ctx.waitForEvent('serviceworker'))
 export const extId = sw.url().split('/')[2]
+// 各檔的操作以工具列介面為準；三種介面各自的操作在 shells.mjs
+await sw.evaluate(() => Markloupe.saveSettings({ shell: 'toolbar' }))
 // macOS 的 CI 上，第一份文件常超過 5 秒才渲染完成
 export const page = await openDoc(localUrl, 30000)
-export const notUtf8Text = '這個檔案目前不是 UTF-8 編碼，畫面保留先前的內容'
-export const emptyText = '這個檔案目前是空的，畫面保留先前的內容'
+export const notUtf8Text = '檔案不是 UTF-8 編碼，畫面保留舊內容'
+export const emptyText = '檔案目前是空的，畫面保留舊內容'
 /**
  * 這一頁內容是 text 的通知。shown：目前有幾則；appeared：出現過幾次，很快又收起的也算；
  * after(since, what)：等到通知出現，since 是檔案變成那種狀態之前的時間，通知要從那之後滿 2 秒才出現
@@ -273,6 +277,8 @@ export async function gotoPopup(pg, query = '') {
   await pg.goto(`chrome-extension://${extId}/src/popup/popup.html${query}`)
   await pg.waitForFunction(() => document.querySelector('[name=refreshInterval]').value)
 }
+/** 換到 popup 的分類：layout、reading、files、word、more */
+export const popupPage = (pg, name) => pg.$eval(`[data-go=${name}]`, el => el.click())
 /** 授權資料夾 dir，等同使用者在授權頁選擇它：資料夾選擇視窗無法自動化，改成拖放到授權頁取得同一種 handle */
 export async function grantFolder(dir) {
   const pg = await ctx.newPage()
@@ -303,10 +309,17 @@ export const revokeFolders = () =>
   sw.evaluate(async () => {
     for (const r of await Markloupe.Roots.list()) await Markloupe.Roots.remove(r.id)
   })
-/** 按工具列的匯出並選擇模式，回傳下載的 HTML 內容與存檔路徑 */
-export async function exportFrom(pg, mode = '圖片保留連結') {
-  await pg.click('.ml-tool-export')
-  const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click(`.ml-menu-item:has-text("${mode}")`)])
+/** 從工具列的「版面」或「輸出」執行動作；id 是按鈕的 data-act */
+export async function act(pg, id) {
+  await pg.click(id === 'foldAll' || id === 'unfoldAll' ? '.ml-tool-layout' : '.ml-tool-output')
+  await pg.click(`.ml-pop [data-act="${id}"]`)
+}
+/** 文字欄寬度（px 或 none）與字體大小（px） */
+export const widthOf = pg => pg.evaluate(() => document.documentElement.style.getPropertyValue('--ml-text-max'))
+export const fontOf = pg => pg.evaluate(() => parseFloat(document.documentElement.style.getPropertyValue('--ml-font-size')))
+/** 按「輸出」匯出 HTML（exportLinked 圖片連結、exportEmbed 含圖片），回傳下載的 HTML 內容與存檔路徑 */
+export async function exportFrom(pg, id = 'exportLinked') {
+  const [dl] = await Promise.all([pg.waitForEvent('download'), act(pg, id)])
   const file = join(work, `export-${Date.now()}-${dl.suggestedFilename()}`)
   await dl.saveAs(file)
   return { name: dl.suggestedFilename(), file, html: readFileSync(file, 'utf8') }

@@ -135,23 +135,24 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
   }
 
   /*
-   * 表格的邊緣陰影與工具列位置：所有表格一起先讀再寫，每個畫面最多排版兩次。
+   * 表格的邊緣陰影：所有表格一起先讀再寫，每個畫面最多排版兩次。
    * 逐張交錯讀寫會各自強制整頁排版，表格多的文件開檔要好幾秒
    */
   const edgeQueue = new Set()
   const flushEdges = Markloupe.rafThrottle(() => {
     const tables = [...edgeQueue]
     edgeQueue.clear()
-    const sizes = tables.map(({ wrap, scroller: s }) => ({ max: s.scrollWidth - s.clientWidth, left: s.scrollLeft, width: wrap.clientWidth }))
-    tables.forEach(({ view, bar }, i) => {
-      const { max, left, width } = sizes[i]
-      view.classList.toggle('ml-more-left', left > 1)
-      view.classList.toggle('ml-more-right', left < max - 1)
-      bar.style.maxWidth = `${width}px` // 最寬到表格所在的欄寬
+    const sizes = tables.map(({ scroller: s, inner }) => ({ max: s.scrollWidth - s.clientWidth, left: s.scrollLeft, view: s.clientWidth, inner: inner.clientWidth }))
+    tables.forEach((parts, i) => {
+      const { max, left, view, inner } = sizes[i]
+      parts.view.classList.toggle('ml-more-left', left > 1)
+      parts.view.classList.toggle('ml-more-right', left < max - 1)
+      // 表格比工具窄時，工具接在列數後面，不飄到表格外；只在第一次量到寬度時決定，拖拉欄寬時不跳
+      if (!parts.placed && view) {
+        parts.placed = true
+        parts.inner.classList.toggle('ml-snug', view < inner - 1)
+      }
     })
-    const over = tables.map(({ inner, bar }) => bar.offsetWidth > inner.offsetWidth)
-    // 工具列比表格寬時改成對齊表格左緣，往右延伸，才不會超出文字欄左側
-    tables.forEach(({ inner }, i) => inner.classList.toggle('ml-bar-start', over[i]))
   })
 
   const PRINT_WIDTH = 718 // px，A4 直印、Chrome 預設邊界的版面寬度
@@ -185,21 +186,26 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
   const CJK_CHAR = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}ー]/u
   const CJK_SHORT = 6 // 不超過這個字數的不折行
+  const SHORT_VALUE = /^[-+~$€£¥]?\d.{0,11}$/ // 日期、147 ms、1h 30m、$1,200
 
-  /** 中日韓文字每個字之間都能換行，欄位太窄時會一字一行：標出短的與長的儲存格（content.css 的 .ml-cjk-*）。含圖片的一律算長的，圖片與文字之間才能換行 */
-  function markCjkCells(table) {
+  /**
+   * 標出不折行與至少留幾個字寬的儲存格（content.css 的 .ml-cell-*）：
+   * 中日韓文字每個字之間都能換行，欄位太窄時會一字一行；日期會在 - 後面、數值會在單位前面折行。含圖片的一律算長的，圖片與文字之間才能換行
+   */
+  function markCells(table) {
     for (const row of table.rows) {
       for (const cell of row.cells) {
         const text = cell.textContent.trim()
+        if (SHORT_VALUE.test(text)) cell.classList.add('ml-cell-short')
         if (!CJK_CHAR.test(text)) continue
         const n = [...text.slice(0, 2 * CJK_SHORT + 2)].length // 罕用字在字串裡占兩個單位
-        if (n > 1) cell.classList.add(n <= CJK_SHORT && !cell.querySelector('img') ? 'ml-cjk-short' : 'ml-cjk-long')
+        if (n > 1) cell.classList.add(n <= CJK_SHORT && !cell.querySelector('img') ? 'ml-cell-short' : 'ml-cell-long')
       }
     }
   }
 
   /**
-   * 增強單一表格，回傳控制器 { getState, setState }，供自動更新後還原狀態
+   * 增強單一表格，回傳 { el, filterInput 篩選框（列數少時為 null）, getState, setState }；後兩者供自動更新後還原狀態
    * @param {string[]} [source] 原文的每一行：複製成 Markdown 時沿用原文的列，保留粗體、連結等格式
    */
   Markloupe.enhanceTable = function (table, settings, source) {
@@ -209,7 +215,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     const simple = ths.length > 0 && ths.every(c => c.colSpan === 1) && !table.querySelector('td[colspan], td[rowspan], th[rowspan]')
     const headerKey = ths.map(th => th.textContent.trim()).join('\u0001')
 
-    markCjkCells(table)
+    markCells(table)
     const scroller = h('div', { class: 'ml-table-scroll' })
     const view = h('div', { class: 'ml-table-view' }, [scroller])
     const wrap = h('div', { class: 'ml-table' })
@@ -221,8 +227,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     const original = new Map(Array.from(table.tBodies).map(tb => [tb, Array.from(tb.rows)]))
     const rowCount = bodyRows(table, head).length
 
-    /* ----- 浮動工具列（滑鼠移到表格上才出現，不占版面） ----- */
-    const count = h('span', { class: 'ml-table-count' })
+    /* ----- 表格上方的工具 ----- */
+    const count = Markloupe.swapLabel(h('span', { class: 'ml-table-count' }), t('tableRows', String(rowCount)), [t('tableRowsOf', String(rowCount), String(rowCount))])
     const filter =
       rowCount >= FILTER_MIN_ROWS
         ? h('input', {
@@ -232,37 +238,46 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
             on: { input: () => applyFilter() },
           })
         : null
-    const btn = (text, title, fn) => h('button', { class: 'ml-btn', text, title, on: { click: fn } })
-    const copy = async text => Markloupe.flash(copyBtn, t((await Markloupe.copyText(text)) ? 'copied' : 'failed'))
-    const copyBtn = btn(t('copy'), t('tableCopyTitle'), () => {
-      if (Markloupe.menuOpenFor(copyBtn)) return Markloupe.closeMenu()
-      Markloupe.openMenu({
-        anchor: copyBtn,
-        label: t('copy'),
-        items: [
-          { label: t('tableCopyTsv'), fn: () => copy(toTSV()) },
-          { label: t('tableCopyMd'), fn: () => copy(toMarkdown()) },
-          { label: t('tableDownloadCsv'), fn: downloadCsv },
-        ],
-      })
-    })
-    copyBtn.setAttribute('aria-haspopup', 'menu')
-    copyBtn.setAttribute('aria-expanded', 'false')
-    const fullBtn = btn(t('tableFullscreen'), t('tableFullscreenTitle'), () => toggleFull())
     const title = h('span', { class: 'ml-table-title' })
-    const bar = h('div', { class: 'ml-table-bar' }, [
-      title,
-      filter,
-      count,
-      simple ? btn(t('tableReset'), t('tableResetTitle'), resetAll) : null,
-      btn(t('wrap'), t('tableWrapTitle'), () => wrap.classList.toggle('ml-nowrap')),
-      copyBtn,
-      fullBtn,
-      h('span', { class: 'ml-table-esc', attrs: { 'aria-hidden': 'true' } }), // 文字由 CSS 產生，不算進字數與頁內搜尋
+    const bar = h('div', { class: 'ml-tray ml-table-bar', attrs: { role: 'toolbar' } }, [
+      h('span', { class: 'ml-tray-name' }, [title, count]),
+      filter ? h('label', { class: 'ml-sift' }, [Markloupe.icon('filter'), filter]) : null,
+      h('span', { class: 'ml-tray-gap' }),
     ])
-    // inner 的寬度貼齊表格本身，工具列才會對齊表格右緣（wrap 可能比表格寬）
+    const copy = async (text, done) => Markloupe.toast(t((await Markloupe.copyText(text)) ? done : 'mdCopyFailed'))
+    const copyItems = () => [
+      { label: t('tableCopyTsv'), icon: 'copy', fn: () => copy(toTSV(), 'tableCopied') },
+      { label: t('tableCopyMd'), icon: 'copy', fn: () => copy(toMarkdown(), 'mdCopied') },
+    ]
+    const toggleWrap = () => {
+      wrap.classList.toggle('ml-nowrap')
+      syncWrap()
+    }
+    let wrapBtn = null
+    let fullBtn = null
+    const syncWrap = () => wrapBtn?.setAttribute('aria-pressed', String(!wrap.classList.contains('ml-nowrap')))
+    Markloupe.tools.add(wrap, () => {
+      const copyBtn = Markloupe.toolButton('copy', t('copy'), null, { title: t('tableCopyTitle'), cls: 'ml-table-copy', menu: copyItems })
+      const csv = Markloupe.toolButton('download', 'CSV', downloadCsv, { title: t('tableDownloadCsv'), cls: 'ml-table-csv' })
+      wrapBtn = Markloupe.toolButton('wrap', t('wrap'), toggleWrap, { title: t('tableWrapTitle'), cls: 'ml-table-wrap' })
+      fullBtn = Markloupe.toolButton('expand', t('tableFullscreen'), () => toggleFull(), { title: t('tableFullscreenTitle'), iconOnly: true, cls: 'ml-table-full-btn' })
+      const more = Markloupe.moreButton(() => [
+        ...copyItems(),
+        { label: t('tableDownloadCsv'), icon: 'download', fn: downloadCsv },
+        { label: t('wrap'), icon: 'wrap', fn: toggleWrap },
+        ...(simple ? [{ label: t('tableReset'), icon: 'reset', fn: resetAll }] : []),
+        ...(wrap.classList.contains('ml-table-full') ? [] : [{ label: t('tableFullscreen'), icon: 'expand', fn: () => toggleFull() }]),
+      ])
+      bar.append(Markloupe.kit([copyBtn, csv, wrapBtn, simple ? Markloupe.toolButton('reset', t('tableReset'), resetAll, { title: t('tableResetTitle'), cls: 'ml-table-reset' }) : null, more, fullBtn]))
+      syncWrap()
+    })
     const inner = h('div', { class: 'ml-table-inner' }, [bar, view])
     wrap.append(inner)
+    // 名稱取自所在的章節，沒有章節時是文件標題：整份渲染完才設定
+    queueMicrotask(() => {
+      bar.setAttribute('aria-label', sectionTitle())
+      filter?.setAttribute('aria-label', t('tableFilterNamed', sectionTitle()))
+    })
 
     // 橫向捲動時，還有內容的一側顯示陰影；欄寬拖拉與視窗縮放都會改變可捲動的範圍
     const parts = { wrap, inner, view, scroller, bar }
@@ -275,14 +290,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     ro.observe(wrap)
     ro.observe(scroller)
     ro.observe(table)
-    ro.observe(bar)
 
     const sectionTitle = () => Markloupe.sectionTitle(wrap)
-
-    /** 全螢幕標題：表格所在章節的標題與列數 */
-    function fullTitle() {
-      return `${sectionTitle()} · ${t('tableRows', String(rowCount))}`
-    }
 
     function applyFilter() {
       const q = filter ? filter.value.trim().toLowerCase() : ''
@@ -293,7 +302,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         r.hidden = !hit
         if (hit) shown++
       }
-      count.textContent = q ? `${shown} / ${rows.length}` : ''
+      const all = t('tableRows', String(rows.length))
+      Markloupe.swapLabel(count, q ? t('tableRowsOf', String(shown), String(rows.length)) : all, [all, t('tableRowsOf', String(rows.length), String(rows.length))])
       wrap.classList.toggle('ml-filtered', !!q)
     }
 
@@ -357,9 +367,10 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     }
 
     function toggleFull(force) {
+      Markloupe.tools.fill(wrap)
       const on = wrap.classList.toggle('ml-table-full', typeof force === 'boolean' ? force : undefined)
-      if (on) title.textContent = fullTitle()
-      fullBtn.textContent = t(on ? 'tableExitFullscreen' : 'tableFullscreen')
+      if (on) title.textContent = sectionTitle()
+      Markloupe.setToolButton(fullBtn, on ? 'close' : 'expand', t(on ? 'tableExitFullscreen' : 'tableFullscreen'), { title: t(on ? 'tableExitFullscreen' : 'tableFullscreenTitle') })
       document.documentElement.classList.toggle('ml-noscroll', on)
       Markloupe.fullscreenChanged(wrap, on, title.textContent, fullBtn)
     }
@@ -488,6 +499,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
     /* ----- 狀態存取：自動更新重新渲染後還原 ----- */
     return {
+      el: wrap,
+      filterInput: filter,
       getState() {
         return {
           headerKey,
@@ -505,6 +518,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       setState(st) {
         if (!st || st.headerKey !== headerKey) return false
         wrap.classList.toggle('ml-nowrap', st.nowrap)
+        syncWrap()
         if (simple) {
           if (st.widths && st.widths.length === ths.length) freeze(st.widths)
           if (st.sortDir && st.sortCol >= 0 && st.sortCol < ths.length) {

@@ -27,7 +27,7 @@ Markloupe works in Chrome and Edge 132 or later on Windows, macOS and Linux.
 
 1. Open [Markloupe in the Chrome Web Store](https://chromewebstore.google.com/detail/cahlhjjfdphafmpeeocdchlhblcidcnj) and click **Add to Chrome**. In Edge, click **Get extension**, then **Allow extensions from other stores** if Edge asks.
 2. A welcome page opens. For files on your computer, follow it to turn on **Allow access to file URLs**.
-3. To read `.md` files on websites, open one and click the Markloupe icon to allow just that site, or turn on **Also open .md files on websites** for all sites.
+3. To read `.md` files on websites, open one and click the Markloupe icon to allow just that site, or turn on **Open .md files on all sites** for all sites.
 
 Then drag any `.md` file into the browser, or open a `.md` link on the web. The store updates Markloupe automatically. See the [changelog](CHANGELOG.md) for what's new.
 
@@ -38,13 +38,23 @@ Then drag any `.md` file into the browser, or open a `.md` link on the web. The 
 2. Open `chrome://extensions` (Edge: `edge://extensions`) and turn on **Developer mode**.
 3. Click **Load unpacked** and select the unzipped `markloupe-vX.Y.Z` folder.
 4. A welcome page opens. For files on your computer, follow it to turn on **Allow access to file URLs**.
-5. To read `.md` files on websites, open one and click the Markloupe icon to allow just that site, or turn on **Also open .md files on websites** for all sites.
+5. To read `.md` files on websites, open one and click the Markloupe icon to allow just that site, or turn on **Open .md files on all sites** for all sites.
 
 To upgrade, replace the folder with the new release. Then click the reload icon on the extensions page.
 
 </details>
 
 ## Highlights
+
+### Choose your interface
+
+Three interfaces offer the same tools. Switch at any time under **Layout**; your place in the document is kept.
+
+- **Search box**: a slim box at the top shows the section you're reading. Click it, or press `/`, to find sections, files, recent documents and tools. In a wide window you can pin it to the side.
+- **Toolbar**: buttons at the top, outline on the left.
+- **Side tabs**: outline, files, recent documents, layout and output as five tabs on the right.
+
+![The same document in the three interfaces](docs/screenshots/en/7-interfaces.png)
 
 ### Tables you can work with
 
@@ -63,7 +73,7 @@ Click a task checkbox in a local `.md` file. Markloupe saves `[ ]` / `[x]` strai
 
 Save the file in your editor and the page updates. Your scroll position, folded sections and table state stay as they were. If the file or the site can't be read for a while, a message says that the page may be out of date. If you turn on live reload for web pages too, Markloupe asks the site at most once every 5 seconds. Pages on your own computer, such as `localhost`, follow the interval you set.
 
-Changed blocks get a colored bar, and a line marks where text was removed. Click **Changes: N** in the toolbar to jump to the next one. A mark goes away after it has stayed in view for 3 seconds while you are on the page, so saving from your editor keeps the marks until you come back. Turn this off in the popup → **Live reload**.
+Changed blocks get a colored bar, and a line marks where text was removed. Click **Changes: N** to jump to the next one. A mark goes away after it has stayed in view for 3 seconds while you are on the page, so saving from your editor keeps the marks until you come back. Turn this off in the popup → **Reading** → **Live reload**.
 
 Live reload shows UTF-8 content only, except for web pages whose server states another encoding. If the file becomes empty or is saved in another encoding, such as Big5, the page keeps the content it had and says so after about 3 seconds, or about 10 seconds on a website. Click **Reload** to let the browser show the current content. If the text then looks garbled, the browser guessed the wrong encoding: open the file in an editor with its original encoding, check the text, and save it as UTF-8.
 
@@ -83,24 +93,25 @@ The sidebar outline highlights the section you're reading. Fold any section, or 
 
 ### Colors
 
-Six palettes work with both the light and dark themes: GitHub, sepia, high contrast, soft green, graphite and custom. With *Custom*, you pick the background, text and accent colors, and Markloupe works out the rest.
+Six palettes work with both the light and dark themes: GitHub, warm, contrast, green, gray and custom. With *Custom*, you pick the background, text and accent colors, and Markloupe works out the rest.
 
 ![The same document in the six palettes](docs/screenshots/en/5-palettes.png)
 
 ### Print, PDF, HTML and Word export
 
-**Print / PDF** prints the whole document in light colors, with every section expanded. The margins show only a page number. Its menu can also put a table of contents at the start, or print only the section you are reading. **Export** saves the document as an HTML file or a Word document, with every section expanded and every table row shown. **Single file** embeds the images, so the file works on its own when you share it. **Link to images** keeps the file small.
+Everything is under **Output**. **Print all** prints the whole document in light colors, with every section expanded. The margins show only a page number. You can also put a table of contents at the start, or print only the section you are reading. The exports save the document as an HTML file or a Word document, with every section expanded and every table row shown. **HTML with images** embeds the images, so the file works on its own when you share it. **HTML, image links** keeps the file small.
 
-In a **Single file** export, links to local files keep their relative paths, and links to `.md` files point to `.html`. Export the linked documents into the same folder, and the links work between the exported files. Heading anchors match only between files that Markloupe exported. **Link to images** turns local links into absolute `file://` addresses, which work only on your computer.
+In an **HTML with images** export, links to local files keep their relative paths, and links to `.md` files point to `.html`. Export the linked documents into the same folder, and the links work between the exported files. Heading anchors match only between files that Markloupe exported. **HTML, image links** turns local links into absolute `file://` addresses, which work only on your computer.
 
-**Word document** turns headings, lists, tables, code, images and diagrams into Word's own styles, and formulas into Word equations you can edit, so you can change the font of the whole document in one place. Choose the fonts, size and paper in the popup → **Word export**. With *By document language*, Chinese text uses Microsoft JhengHei (Traditional) or Microsoft YaHei (Simplified), Japanese uses Yu Gothic and Korean uses Malgun Gothic. Footnotes become Word footnotes, and the front matter `title`, `author` and `date` go at the top; `title` and `author` also go into the document properties. Fonts aren't embedded; if the reader's computer lacks one, Word substitutes a similar font. To match your organization's look, choose a Word document or template (.docx or .dotx) in the popup → **Word export** → **Word template**: Markloupe uses its styles for body text, headings and the rest, matching styles by name, so templates from localized Word work too. A style named `Code`, `Code Char`, `Table Text` or `Markloupe Table` in the template replaces Markloupe's own.
+**Word (.docx)** turns headings, lists, tables, code, images and diagrams into Word's own styles, and formulas into Word equations you can edit, so you can change the font of the whole document in one place. Choose the fonts, size and paper in the popup → **Word export**. With *By document language*, Chinese text uses Microsoft JhengHei (Traditional) or Microsoft YaHei (Simplified), Japanese uses Yu Gothic and Korean uses Malgun Gothic. Footnotes become Word footnotes, and the front matter `title`, `author` and `date` go at the top; `title` and `author` also go into the document properties. Fonts aren't embedded; if the reader's computer lacks one, Word substitutes a similar font. To match your organization's look, choose a Word document or template (.docx or .dotx) in the popup → **Word export** → **Word template**: Markloupe uses its styles for body text, headings and the rest, matching styles by name, so templates from localized Word work too. A style named `Code`, `Code Char`, `Table Text` or `Markloupe Table` in the template replaces Markloupe's own.
 
 Add `lang` to the front matter (for example `lang: zh-TW`) to set the document language for the reader and the exported file.
 
 ## All features
 
 **Reading**
-- Sidebar outline that highlights the section you're reading, with heading search (`/`), word count, reading time and how many tasks each section has done (3/8)
+- Three interfaces with the same tools; one search (`/`) for sections, tools, files and recent documents
+- Sidebar outline that highlights the section you're reading, with word count, reading time and how many tasks each section has done (3/8)
 - Fold any section, or fold and unfold everything at once; Ctrl+F still finds text in folded sections
 - Live reload for local files that keeps your scroll position, folds and table state, and highlights what changed
 - Remembers where you stopped reading each file
@@ -119,9 +130,9 @@ Add `lang` to the front matter (for example `lang: zh-TW`) to set the document l
 - GitHub alerts (`> [!NOTE]`), `==highlight==`, emoji shortcodes (`:tada:`), collapsible front matter, shown as a key–value list when it has only simple `key: value` lines (its `lang` sets the document language)
 - Docs-site containers (`::: tip`, `::: warning`, `::: details`, Docusaurus `:::note`) and definition lists
 - Obsidian wikilinks (`[[Note]]`, `[[Note#Heading|text]]`), image embeds (`![[pic.png]]`) and callouts with custom titles that can fold (`> [!faq]- Title`). A wikilink points to the file in the same folder as the document; Markloupe does not search other folders for it. Other `![[…]]` embeds show as links
-- Syntax highlighting with a language label, copy button and wrap toggle. Line numbers can be turned on in the popup → **Layout defaults**. ```` ```js {1,3-5} ```` highlights lines, and `showLineNumbers` or `:line-numbers` after the language shows line numbers for that block
+- Syntax highlighting with a language label, copy button and wrap toggle. Line numbers can be turned on in the popup → **Layout**. ```` ```js {1,3-5} ```` highlights lines, and `showLineNumbers` or `:line-numbers` after the language shows line numbers for that block
 - KaTeX math (`$…$`, `$$…$$`, `` $`…`$ ``, ` ```math `), on web pages too; click a formula to copy its LaTeX
-- Mermaid diagrams; they follow the theme and can be switched back to source. **Image** copies a diagram as PNG or downloads it as PNG or SVG, always in light colors
+- Mermaid diagrams; they follow the theme and can be switched back to source. **Save as image** copies a diagram as PNG or downloads it as PNG or SVG, always in light colors
 - View a diagram fullscreen: scroll to zoom, drag to move, double-click to reset
 - Images load as you scroll; click to zoom
 
@@ -131,7 +142,7 @@ Add `lang` to the front matter (for example `lang: zh-TW`) to set the document l
 - Optional **Edit** button: open the file in VS Code at the section you're reading. Other editors with a URL scheme work too
 
 **Appearance**
-- Light, dark, or follow the system; GitHub, sepia, high-contrast, soft green or graphite colors, or your own
+- Light, dark, or follow the system; GitHub, warm, contrast, green or gray colors, or your own
 - Add your own CSS to reading pages
 - Sync settings to your other computers through your browser account (can be turned off), or export and import them as a JSON file
 - Text width (full, 1600, 1200, 960 or custom); tables and code can optionally grow to the right of the text column
@@ -141,9 +152,9 @@ Add `lang` to the front matter (for example `lang: zh-TW`) to set the document l
 **Sharing**
 - Print or save as PDF, with sections expanded and only page numbers in the margins; optionally with a table of contents, or only the current section
 - Export as a Word document with your choice of fonts, size and paper; images and diagrams are embedded, and formulas become editable Word equations
-- Export as HTML with styles, diagrams and math fonts embedded and no scripts. **Single file** also embeds the images. An image on a website is embedded only if that site allows it, or if you gave Markloupe access to it (see **Also open .md files on websites**). Images that can't be read keep their address, and Markloupe tells you how many
-- The **Copy** menu has two modes. **Copy content** copies the Markdown source with HTML formatting attached, so apps that accept formatted text keep the formatting. **Copy location** copies the path and line range, such as `D:\notes\report.md:142-168 (Causes)` on Windows or `/Users/you/notes/report.md:142-168 (Causes)` on macOS, so you can point an AI tool at the exact lines
-- **Copy** in the toolbar works on the whole document; the copy button next to a heading works on that section
+- Export as HTML with styles, diagrams and math fonts embedded and no scripts. **HTML with images** also embeds the images. An image on a website is embedded only if that site allows it, or if you gave Markloupe access to it (see **Open .md files on all sites**). Images that can't be read keep their address, and Markloupe tells you how many
+- **Copy whole text** copies the Markdown source with HTML formatting attached, so apps that accept formatted text keep the formatting. **Copy file location** copies the path and line range, such as `D:\notes\report.md:142-168 (Causes)` on Windows or `/Users/you/notes/report.md:142-168 (Causes)` on macOS, so you can point an AI tool at the exact lines
+- The **⋯** button next to a heading copies or prints just that section
 - Select text to copy its Markdown source or its location
 
 ## Keyboard shortcuts
@@ -153,18 +164,18 @@ On a reading page (ignored while typing in a text box):
 | Key | Action |
 |---|---|
 | `t` | Show / hide the sidebar (current tab) |
-| `/` | Search headings (Outline tab), file names (Files tab) or recent documents (Recent tab) |
+| `/` | Search sections, files, recent documents and tools |
 | `[` / `]` | Fold all / unfold all |
 | `n` / `p` | Next / previous heading |
-| `f` | Focus mode: hide the toolbar and sidebar (current tab). Press `f` again or the button at the top right to leave |
+| `f` | Focus mode: hide the interface (current tab). Press `f` again or the button at the top right to leave |
 | `w` | Cycle text width (current tab) |
 | `d` | Cycle theme: auto → light → dark (all tabs) |
 | `+` (or `=`) / `-` / `0` | Larger / smaller / reset font size (all tabs) |
 | `r` | Raw source / back to reading (current tab) |
 
-To turn these keys off, for example because another extension uses them, clear **Single-key shortcuts** in the popup → **Reading**. `Esc` and the shortcuts below keep working.
+To turn these keys off, for example because another extension uses them, turn off **Use single-key shortcuts** in the popup → **Reading**. `Esc` and the shortcuts below keep working.
 
-Press `Tab` once on a freshly opened page to reach **Skip to content**, which moves keyboard focus past the sidebar and toolbar.
+Press `Tab` once on a freshly opened page to reach **Skip to content**, which moves keyboard focus past the interface.
 
 Browser-wide, changeable at `chrome://extensions/shortcuts`:
 
@@ -177,10 +188,10 @@ Browser-wide, changeable at `chrome://extensions/shortcuts`:
 
 ## Settings
 
-Open the Markloupe icon in the toolbar for all settings.
+Click the Markloupe icon in the browser toolbar. The search box there finds any setting.
 
-- **Theme, colors, custom CSS, font size, line height and body font** apply to every open tab right away.
-- **Sidebar and text width** that you change on the reading page (toolbar or keys) apply to the current tab only, so you can compare documents side by side. For local files they're kept when you reload or open another file in the same tab; on websites they reset when you reload. The popup's **Layout defaults** set the text width and whether the sidebar is hidden in new tabs.
+- **Interface, theme, colors, custom CSS, font size, line height and body font** apply to every open tab right away.
+- **Sidebar and text width** that you change on the reading page apply to the current tab only, so you can compare documents side by side. For local files they're kept when you reload or open another file in the same tab; on websites they reset when you reload. The popup's **Layout** page sets the text width and whether the sidebar is hidden in new tabs.
 - **Sidebar width**: dragging changes the current tab and becomes the default for new tabs; other open tabs stay as they are.
 - **The on/off switch, settings sync, recent documents and the Word export settings** take effect right away.
 - **Everything else** is the default for new tabs; open tabs pick it up after a reload.
@@ -192,19 +203,19 @@ Markloupe collects no data and sends none of it anywhere; its only network reque
 ## FAQ
 
 **A `.md` file on a website shows as plain text.**<br>
-Markloupe doesn't ask for access to websites when installed. Click the Markloupe icon on that page and allow the site. The page reloads in Markloupe. To allow every site at once, turn on **Also open .md files on websites**.
+Markloupe doesn't ask for access to websites when installed. Click the Markloupe icon on that page and allow the site. The page reloads in Markloupe. To allow every site at once, turn on **Open .md files on all sites**.
 
 **When I turn on the website option, Chrome says Markloupe can "read and change your data on all websites". Why?**<br>
-Markloupe only runs on addresses that end in `.md`, `.markdown`, `.mkd` or `.mdx`. Chrome's permission prompt ignores the part of the address after the site name, so it shows all websites. To allow only the sites you choose, leave that option off and allow each site from the popup while you are on one of its `.md` files. The popup lists the sites you allowed, so you can remove them. Local files are not affected.
+Markloupe only runs on addresses that end in `.md`, `.markdown`, `.mkd` or `.mdx`. Chrome's permission prompt ignores the part of the address after the site name, so it shows all websites. To allow only the sites you choose, leave that option off and allow each site from the popup while you are on one of its `.md` files. The popup → **Files** lists the sites you allowed, so you can remove them. Local files are not affected.
 
 **A local `.md` file shows as plain text.**<br>
-Turn on **Allow access to file URLs** on the extension's **Details** page, then reload the file. The welcome page (Markloupe icon → **?**) walks you through it.
+Turn on **Allow access to file URLs** on the extension's **Details** page, then reload the file. The welcome page (Markloupe icon → **Guide**) walks you through it.
 
 **Checking a box asks for folder access.**<br>
-The first time, pick a top-level folder such as `D:\Projects` or `~/Projects`. Every `.md` under it becomes writable. After a restart, Chrome asks again unless you chose **Allow on every visit**. Manage folders from the Markloupe icon → **Manage folders**. For files that aren't UTF-8 (such as Big5), the browser guesses the encoding, and their checkboxes are read-only.
+The first time, pick a top-level folder such as `D:\Projects` or `~/Projects`. Every `.md` under it becomes writable. After a restart, Chrome asks again unless you chose **Allow on every visit**. Manage folders from the Markloupe icon → **Files** → **Manage folders**. For files that aren't UTF-8 (such as Big5), the browser guesses the encoding, and their checkboxes are read-only.
 
 **Files on WSL or a network share: the Files tab says it isn't supported.**<br>
-Chrome doesn't let extensions read files whose address has a host name, such as `file://wsl.localhost/…` or `file://server/share/…`. The document displays normally, but the Files tab, auto-reload and saving checked tasks don't work there. To use them, keep the file on a local drive, for example under `D:\` or in your home folder.
+Chrome doesn't let extensions read files whose address has a host name, such as `file://wsl.localhost/…` or `file://server/share/…`. The document displays normally, but the Files tab, live reload and saving checked tasks don't work there. To use them, keep the file on a local drive, for example under `D:\` or in your home folder.
 
 **Text diagrams in code blocks don't line up perfectly.**<br>
 Markloupe scales the system font so Chinese, Japanese and Korean characters are exactly two columns wide. That makes them look slightly larger. For the best result, install [Sarasa Gothic](https://github.com/be5invis/Sarasa-Gothic):
@@ -217,9 +228,9 @@ Markloupe scales the system font so Chinese, Japanese and Korean characters are 
 In documents with more than 3,000 top-level blocks (around 400 KB), Markloupe hides folded sections in a faster way. Ctrl+F can't see them. Unfold them first (`]`).
 
 **I want my own colors.**<br>
-Set **Colors** to *Custom* and pick the background, text and accent colors for the light and dark themes. You can type color codes such as `#1e1e2e`. Markloupe works out the other colors. When the text color has 4.5:1 contrast with the background, secondary text, code colors and alert titles get at least 4.5:1 too. The popup warns when the text or accent color falls below 4.5:1.
+In the popup, choose the *Custom* colors and pick the background, text and accent colors for the light and dark themes. You can type color codes such as `#1e1e2e`. Markloupe works out the other colors. When the text color has 4.5:1 contrast with the background, secondary text, code colors and alert titles get at least 4.5:1 too. The popup warns when the text or accent color falls below 4.5:1.
 
-For finer control, keep **Colors** on *GitHub* and override the color variables in **Custom CSS**. This example changes the dark theme only:
+For finer control, keep the *GitHub* colors and override the color variables in the popup → **More** → **Custom CSS**. This example changes the dark theme only:
 
 ```css
 html.markloupe[data-ml-theme="dark"] { --bg: #1e1e2e; --fg: #cdd6f4; --link: #89b4fa; }

@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-import { check, chromium, ctx, errors, exportFrom, extDir, extId, gotoPopup, localMd, localUrl, openDoc, page, pageUntil, port, root, run, setMacLanguage, shotDir, sw, temp, until, work } from './harness.mjs'
+import { check, chromium, ctx, errors, exportFrom, extDir, extId, gotoPopup, localMd, localUrl, openDoc, page, pageUntil, popupPage, port, root, run, setMacLanguage, shotDir, sw, temp, until, work } from './harness.mjs'
 
 await run(async () => {
   await check('用編輯器開啟：預設不顯示；選 VS Code 後跳到目前章節的行號；自訂網址不能用網頁協定', async () => {
@@ -15,7 +15,7 @@ await run(async () => {
     await ep.waitForFunction(() => document.querySelector('.ml-toc-list li.active > a')?.textContent === '程式碼')
     const before = errors.length
     await ep.click('.ml-tool-edit')
-    const href = await ep.getAttribute('.ml-tool-edit', 'data-ml-href')
+    const href = await ep.getAttribute('#ml-root', 'data-ml-href')
     const line = readFileSync(localMd, 'utf8').split('\n').findIndex(l => l === '## 程式碼') + 1
     const path = encodeURI(decodeURIComponent(new URL(localUrl).pathname).replace(/^\/+/, ''))
     assert.equal(href, `vscode://file/${path}:${line}`)
@@ -36,8 +36,10 @@ await run(async () => {
 
   /* ---------- popup ---------- */
   const pop = await ctx.newPage()
+  await pop.setViewportSize({ width: 380, height: 600 })
   await gotoPopup(pop)
   await check('popup 載入並寫入設定', async () => {
+    await popupPage(pop, 'layout')
     await pop.selectOption('[name=textWidth]', '1600')
     await until(async () => (await sw.evaluate(() => Markloupe.loadSettings())).textWidth === 1600)
     assert.equal(await pop.locator('#custom-width-row').isVisible(), false)
@@ -68,6 +70,7 @@ await run(async () => {
       }, id)
       await pp.clock.install()
       await gotoPopup(pp)
+      await popupPage(pp, 'layout')
       const ask = async width => {
         await pp.selectOption('[name=textWidth]', width)
         await pp.locator('#status button', { hasText: '重新整理分頁' }).waitFor()
@@ -123,17 +126,18 @@ await run(async () => {
     }
     const view = pp =>
       pp.evaluate(() => ({
-        row: document.querySelector('#site-access-row').hidden ? null : [document.querySelector('#site-access-text').textContent, document.querySelector('#site-access').checked],
+        row: document.querySelector('#site-access-row').hidden ? null : [document.querySelector('#site-host').textContent, document.querySelector('#site-access').checked],
         sites: [...document.querySelectorAll('#sites:not([hidden]) li span')].map(el => el.textContent),
         origins: [...window.mlOrigins],
       }))
     const site = 'https://docs.example.com/*'
     let pp = await open('https://docs.example.com:8443/a/b.md?x=1', 'text/plain', ['https://other.test/*'])
     try {
-      assert.deepEqual(await view(pp), { row: ['在 docs.example.com 啟用', false], sites: ['other.test'], origins: ['https://other.test/*'] })
+      assert.deepEqual(await view(pp), { row: ['docs.example.com', false], sites: ['other.test'], origins: ['https://other.test/*'] })
       await pp.check('#site-access')
       await pp.waitForFunction(() => document.querySelector('#site-access').checked && window.mlOrigins.size === 2)
       assert.deepEqual((await sw.evaluate(async () => (await chrome.storage.session.get(Markloupe.GRANT_RELOAD_KEY))[Markloupe.GRANT_RELOAD_KEY])), { tabId: 1, origins: [site] })
+      await popupPage(pp, 'files')
       await pp.click('#sites button[aria-label="移除 other.test 的權限"]')
       await pp.waitForFunction(() => document.querySelector('#sites').hidden)
       assert.deepEqual((await view(pp)).origins, [site])
@@ -141,6 +145,7 @@ await run(async () => {
       await pp.waitForFunction(() => document.querySelector('#site-access-row').hidden)
       await pp.uncheck('#web-access')
       await pp.waitForFunction(() => !document.querySelector('#site-access-row').hidden)
+      await pp.keyboard.press('Escape')
       await pp.uncheck('#site-access')
       await pp.waitForFunction(() => !window.mlOrigins.size)
     } finally {
@@ -175,6 +180,7 @@ await run(async () => {
   })
   await check('popup：自訂寬度超出範圍時，欄位改為實際儲存的值', async () => {
     try {
+      await popupPage(pop, 'layout')
       await pop.selectOption('[name=textWidth]', 'custom')
       await pop.fill('[name=customWidth]', '200')
       await pop.locator('[name=customWidth]').blur()
@@ -192,12 +198,18 @@ await run(async () => {
     const refused = await sw.evaluate(() => HANDLERS['clear-positions']({}, { url: 'file:///a.md' }))
     assert.equal(refused.status, 'error')
     assert.ok(await read())
-    await pop.evaluate(() => document.querySelector('#positions-clear').closest('details').setAttribute('open', ''))
+    await popupPage(pop, 'reading')
+    const kept = await pop.isChecked('[name=rememberScroll]')
     await pop.click('#positions-clear')
     await pop.waitForFunction(() => document.querySelector('#status').textContent === '已清除閱讀位置')
     assert.equal(await read(), undefined)
+    // 按鈕與開關在同一列：點文字是切換開關，不是按按鈕
+    assert.equal(await pop.isChecked('[name=rememberScroll]'), kept)
+    await pop.click('[data-i18n=optRememberScroll]')
+    assert.equal(await pop.isChecked('[name=rememberScroll]'), !kept)
+    await pop.click('[data-i18n=optRememberScroll]')
   })
-  await check('popup：網站的開關不必捲動就看得到；釘選的平常列 5 份，按「還有 N 份」全部列出', async () => {
+  await check('popup：首頁列出釘選與最近的文件，在自己的範圍裡捲動；主題、配色與分類不必捲動就看得到', async () => {
     const saved = await sw.evaluate(async () => {
       const keys = [Markloupe.RECENT_KEY, Markloupe.PINNED_KEY]
       const old = await chrome.storage.local.get(keys)
@@ -207,20 +219,77 @@ await run(async () => {
     })
     const pp = await ctx.newPage()
     try {
-      await pp.setViewportSize({ width: 328, height: 600 }) // popup 最高 600px
-      await gotoPopup(pp)
-      await pp.waitForSelector('.recent-item')
-      const titles = () => pp.$$eval('.recent-title', els => els.map(el => el.textContent[0]).join(''))
-      assert.equal(await titles(), 'ppppprrrrr')
-      assert.equal(await pp.textContent('#recent-more'), '還有 10 份')
-      const box = await pp.locator('#web-access').boundingBox()
-      assert.ok(box.y + box.height <= 600, `開關在 ${box.y}`)
-      await pp.click('#recent-more')
-      assert.equal(await titles(), 'p'.repeat(12) + 'r'.repeat(8))
-      assert.equal(await pp.locator('#recent-more').isVisible(), false)
+      for (const width of [380, 328]) {
+        await pp.setViewportSize({ width, height: 600 }) // popup 最高 600px
+        await gotoPopup(pp)
+        await pp.waitForSelector('.doc')
+        assert.equal(await pp.$$eval('.doc b', els => els.map(el => el.textContent[0]).join('')), 'p'.repeat(12) + 'r'.repeat(8))
+        const r = await pp.evaluate(() => ({
+          bottom: document.querySelector('.links').getBoundingClientRect().bottom,
+          page: [document.documentElement.scrollWidth - innerWidth, document.querySelector('#pages').scrollHeight - document.querySelector('#pages').clientHeight],
+          list: document.querySelector('.docs').scrollHeight > document.querySelector('.docs').clientHeight,
+        }))
+        assert.ok(r.bottom <= 600 && r.page.every(x => x <= 0) && r.list, `${width}px：${JSON.stringify(r)}`)
+      }
     } finally {
       await pp.close()
       await sw.evaluate(old => chrome.storage.local.set(old), saved)
+    }
+  })
+  await check('popup：搜尋直接列出符合的設定並可以修改，英文名稱也找得到；Esc 先清除、再回首頁', async () => {
+    const pp = await ctx.newPage()
+    const shown = () => pp.$$eval('.item, .look, .doc', els => els.filter(e => e.checkVisibility()).map(e => e.querySelector('[data-i18n], b')?.textContent))
+    try {
+      await pp.setViewportSize({ width: 380, height: 600 })
+      await gotoPopup(pp)
+      await pp.keyboard.press('/')
+      await pp.keyboard.type('行號')
+      assert.deepEqual(await shown(), ['程式碼顯示行號', '使用的編輯器'])
+      await pp.click('[data-i18n=optCodeLineNumbers]')
+      await until(async () => (await sw.evaluate(() => Markloupe.loadSettings())).codeLineNumbers === true)
+      await pp.fill('#ask', 'line numbers')
+      assert.deepEqual(await shown(), ['程式碼顯示行號'])
+      for (const q of ['配色', '背景', 'accent']) {
+        await pp.fill('#ask', q)
+        assert.equal(await pp.locator('.pals').isVisible(), true, q)
+      }
+      await pp.fill('#ask', '沒有這種設定')
+      assert.equal(await pp.locator('#no-hits').isVisible(), true)
+      await popupPage(pp, 'reading')
+      await pp.fill('#ask', '行高')
+      await pp.focus('#ask')
+      await pp.keyboard.press('Escape')
+      assert.equal(await pp.inputValue('#ask'), '')
+      assert.equal(await pp.locator('[data-page=reading]').isVisible(), true)
+      await pp.keyboard.press('Escape')
+      assert.equal(await pp.locator('[data-page=home]').isVisible(), true)
+    } finally {
+      await sw.evaluate(() => Markloupe.saveSettings({ codeLineNumbers: false }))
+      await pp.close()
+    }
+  })
+  await check('popup：主題、介面與字體大小的按鈕立即存檔並套用到閱讀頁', async () => {
+    const pp = await ctx.newPage()
+    const saved = async () => {
+      const { theme, shell, fontSize, palette } = await sw.evaluate(() => Markloupe.loadSettings())
+      return { theme, shell, fontSize, palette }
+    }
+    const before = await saved()
+    try {
+      await gotoPopup(pp)
+      await pp.click('#theme [data-v=dark]')
+      await pp.click('.num:has([name=fontSize]) button >> nth=1')
+      await pp.click('.pal[data-palette=green]')
+      await popupPage(pp, 'layout')
+      await pp.click('.ml-pick[data-shell=tabs]')
+      await until(async () => JSON.stringify(await saved()) === JSON.stringify({ theme: 'dark', shell: 'tabs', fontSize: 17, palette: 'green' }))
+      await pageUntil(page, () => document.documentElement.dataset.mlShell === 'tabs' && document.documentElement.dataset.mlPalette === 'green')
+      await pp.click('.back:visible')
+      assert.equal(await pp.textContent('[data-go=layout] small'), '側邊標籤・1200')
+    } finally {
+      await sw.evaluate(s => Markloupe.saveSettings(s), before)
+      await pageUntil(page, () => document.documentElement.dataset.mlShell === 'toolbar')
+      await pp.close()
     }
   })
   await check('popup：Word 字級、紙張與記錄最近文件立即生效，不提示重新整理', async () => {
@@ -281,6 +350,7 @@ await run(async () => {
         await sw.evaluate(l => Markloupe.saveSettings({ uiLang: l }), lang)
         await pop.reload()
         await pop.waitForFunction(l => document.documentElement.lang === l.replace('_', '-'), lang)
+        await pop.evaluate(() => document.querySelectorAll('.page').forEach(el => (el.hidden = false))) // 看不見的頁面量不到寬度
         too.push(
           ...(await pop.evaluate(() =>
             [...document.querySelectorAll('select')].flatMap(s => {
@@ -308,17 +378,16 @@ await run(async () => {
       await pop.locator('#status').filter({ hasText: /./ }).waitFor()
     }
     try {
-      assert.equal(await pop.locator('#custom-colors').isVisible(), false)
-      await pop.selectOption('[name=palette]', 'custom')
+      assert.equal(await pop.locator('.cc').isVisible(), false)
+      await pop.click('.pal[data-palette=custom]')
       await until(async () => (await sw.evaluate(() => Markloupe.loadSettings())).palette === 'custom')
-      assert.equal(await pop.locator('#custom-colors').isVisible(), true)
+      assert.equal(await pop.locator('.cc').isVisible(), true)
       assert.equal(await pop.inputValue('input[type=text][data-cc="dark.bg"]'), '#0d1117', '預設值')
 
       await setText('light.bg', '123')
       await until(async () => (await colors()).light?.bg === '#112233')
       assert.equal(await pop.$eval('[data-swatch="light.bg"]', el => getComputedStyle(el).backgroundColor), 'rgb(17, 34, 51)') // 色塊同步
       // 深色文字在深底上：對比不足
-      assert.equal(await pop.locator('#cc-warning').isVisible(), true)
       assert.match(await pop.textContent('#cc-warning'), /淺色・文字 1\.\d:1/)
 
       // 連續修改兩個顏色，前一次還沒存完：兩個修改都要留下
@@ -347,15 +416,15 @@ await run(async () => {
       await pop.click('#cc-reset')
       await until(async () => (await colors()).light.bg === '#ffffff')
       await until(async () => (await pop.inputValue('input[type=text][data-cc="light.bg"]')) === '#ffffff')
-      assert.equal(await pop.locator('#cc-warning').isVisible(), false)
+      assert.equal(await pop.textContent('#cc-warning'), '')
 
-      await pop.selectOption('[name=palette]', 'github')
-      assert.equal(await pop.locator('#custom-colors').isVisible(), false)
+      await pop.click('.back:visible')
+      await pop.click('.pal[data-palette=github]')
+      await until(async () => (await sw.evaluate(() => Markloupe.loadSettings())).palette === 'github')
     } finally {
       await sw.evaluate(() => Markloupe.saveSettings({ palette: 'github', customColors: Markloupe.DEFAULTS.customColors }))
     }
   })
-  await pop.setViewportSize({ width: 330, height: 700 })
   await pop.screenshot({ path: join(shotDir, 'ml-popup.png') })
   await pop.close()
   await check('內文字型：襯線與自訂字型即時套用到內文，介面不受影響；自訂名稱不能注入樣式', async () => {
@@ -364,6 +433,7 @@ await run(async () => {
     const ui = await font('.ml-toolbar')
     try {
       await gotoPopup(pp)
+      await popupPage(pp, 'layout')
       await pp.selectOption('select[data-font="bodyFont"]', 'serif')
       await pageUntil(page, () => getComputedStyle(document.querySelector('.ml-body')).fontFamily.startsWith('Georgia'))
       assert.equal(await font('.ml-toolbar'), ui, '介面元件維持原字型')
@@ -424,6 +494,7 @@ await run(async () => {
     try {
       await sw.evaluate(() => Markloupe.saveSettings({ theme: 'dark', customCss: 'h1 { color: red }', editorUrl: 'vscode-insiders://file/{path}' }))
       await gotoPopup(pp)
+      await popupPage(pp, 'more')
       const [dl] = await Promise.all([pp.waitForEvent('download'), pp.click('#settings-export')])
       assert.equal(dl.suggestedFilename(), 'markloupe-settings.json')
       const file = join(work, `settings-${Date.now()}.json`)
@@ -444,7 +515,7 @@ await run(async () => {
       writeFileSync(bad, JSON.stringify({ markloupe: 1, settings: { theme: 'light', fontSize: 18, palette: 'nope', lineHeight: 9, mermaid: 'yes', tocWidth: 400 } }))
       await chooser.setFiles(bad)
       await pp.waitForFunction(() => document.querySelector('#status').textContent.startsWith('已匯入'))
-      assert.equal(await pp.textContent('#status'), '已匯入 2 項設定，略過 3 個不合法的值')
+      assert.equal(await pp.textContent('#status'), '已匯入 2 項設定，有 3 項格式不對，沒有匯入')
       const s = await sw.evaluate(() => Markloupe.loadSettings())
       assert.deepEqual([s.theme, s.fontSize, s.palette, s.lineHeight, s.mermaid, s.tocWidth], ['light', 18, before.palette, before.lineHeight, before.mermaid, before.tocWidth])
       assert.equal(await pp.inputValue('[name=fontSize]'), '18', '匯入後表單跟著更新')
@@ -521,6 +592,7 @@ await run(async () => {
       assert.equal((await local()).customCss, big, '本機的大 CSS 保留')
       // popup 與 background 同時寫入不同的鍵：兩個變更都留下（用不同步的鍵，不佔 storage.sync 的寫入次數）
       const pop = await ctx.newPage()
+  await pop.setViewportSize({ width: 380, height: 600 })
       try {
         await gotoPopup(pop)
         await Promise.all([
@@ -599,7 +671,7 @@ await run(async () => {
   })
 
   /* ---------- 介面多語系 ---------- */
-  await check('語系檔：各語系的鍵與 $1 參數都與 en 一致，程式與頁面用到的鍵都存在', async () => {
+  await check('語系檔：各語系的鍵與 $1 參數都與 en 一致，程式與頁面用到的鍵都存在，沒有用不到的鍵', async () => {
     const load = loc => JSON.parse(readFileSync(join(root, `_locales/${loc}/messages.json`), 'utf8'))
     const en = load('en')
     const locales = readdirSync(join(root, '_locales')).filter(l => l !== 'en')
@@ -623,14 +695,17 @@ await run(async () => {
     }
     const missing = [...used].filter(k => !(k in en))
     assert.deepEqual(missing, [])
+    // 鍵也會放在物件或陣列裡再交給 t()：整個字串等於鍵名就算用到
+    const strings = new Set(files.filter(f => /\.(js|html|json)$/.test(f)).flatMap(f => readFileSync(join(root, f), 'utf8').match(/(?<=["'`])\w+(?=["'`])/g) || []))
+    assert.deepEqual(Object.keys(en).filter(k => !strings.has(k) && !used.has(k)), [], '沒有用到的鍵')
   })
   await check('介面語言設定：指定简体中文，閱讀頁與 popup 改為簡體中文', async () => {
     await sw.evaluate(() => Markloupe.saveSettings({ uiLang: 'zh_CN' }))
     try {
       const lp = await openDoc()
       const tools = (await lp.locator('.ml-toolbar').innerText()).replace(/\s+/g, ' ')
-      assert.ok(tools.includes('全部折叠') && tools.includes('导出'), tools)
-      assert.equal(await lp.locator('.ml-toc-search').getAttribute('placeholder'), '搜索标题')
+      assert.ok(tools.includes('布局') && tools.includes('输出'), tools)
+      assert.equal(await lp.locator('.ml-ask-input').getAttribute('placeholder'), '搜索章节、文件或功能')
       await lp.close()
       const pp = await ctx.newPage()
       await gotoPopup(pp)
@@ -646,8 +721,8 @@ await run(async () => {
     try {
       const lp = await openDoc()
       const tools = (await lp.locator('.ml-toolbar').innerText()).replace(/\s+/g, ' ')
-      assert.ok(tools.includes('Fold all') && tools.includes('Export'), tools)
-      assert.equal(await lp.locator('.ml-toc-search').getAttribute('placeholder'), 'Search headings', 'placeholder')
+      assert.ok(tools.includes('Layout') && tools.includes('Output'), tools)
+      assert.equal(await lp.locator('.ml-ask-input').getAttribute('placeholder'), 'Sections, files, tools', 'placeholder')
       await lp.close()
       const wp = await ctx.newPage()
       await wp.goto(`chrome-extension://${extId}/src/welcome/welcome.html`)
@@ -659,9 +734,10 @@ await run(async () => {
       const pp = await ctx.newPage()
       await gotoPopup(pp)
       // popup 的文字是非同步填入的，等填好再檢查
-      await pp.waitForFunction(() => document.querySelector('[data-i18n="secLayout"]').textContent === 'Layout defaults', null, { timeout: 3000 })
+      await pp.waitForFunction(() => document.querySelector('[data-go=layout] b').textContent === 'Layout', null, { timeout: 3000 })
+      await popupPage(pp, 'more')
       await pp.selectOption('[name=uiLang]', 'auto')
-      await pp.waitForFunction(() => document.querySelector('[data-i18n="secLayout"]').textContent === '版面預設值')
+      await pp.waitForFunction(() => document.querySelector('[data-go=layout] b').textContent === '版面')
       assert.equal((await sw.evaluate(() => Markloupe.loadSettings())).uiLang, 'auto')
       await pp.close()
     } finally {
@@ -678,17 +754,18 @@ await run(async () => {
     setMacLanguage('zh-TW')
     try {
       const enSw = enCtx.serviceWorkers()[0] || (await enCtx.waitForEvent('serviceworker'))
+      await enSw.evaluate(() => Markloupe.saveSettings({ shell: 'toolbar' }))
       const ep = await enCtx.newPage()
       await ep.goto(localUrl)
       await ep.waitForSelector('#ml-root .markdown-body h1')
       const tools = (await ep.locator('.ml-toolbar').innerText()).replace(/\s+/g, ' ')
-      assert.ok(tools.includes('Fold all') && tools.includes('Unfold all') && tools.includes('Theme: Auto'), tools)
-      assert.match(await ep.textContent('.ml-toc-stats'), /^About [\d,]+ words · \d+ min$/)
+      assert.ok(tools.includes('Layout') && tools.includes('Output') && tools.includes('Auto'), tools)
+      assert.match(await ep.textContent('.ml-toc-stats'), /^[\d,]+ words · \d+ min$/)
       assert.equal(await ep.getAttribute('img[alt="示意圖"]', 'aria-label'), 'Enlarge image: 示意圖')
       const pp = await enCtx.newPage()
       await pp.goto(`chrome-extension://${enSw.url().split('/')[2]}/src/popup/popup.html`)
-      await pp.waitForFunction(() => document.body.textContent.includes('Layout defaults'), null, { timeout: 3000 })
-      assert.equal(await pp.locator('[name=theme] option[value=auto]').textContent(), 'System')
+      await pp.waitForFunction(() => document.querySelector('[data-go=layout] b').textContent === 'Layout', null, { timeout: 3000 })
+      assert.equal(await pp.locator('#theme [data-v=auto]').textContent(), 'System')
       assert.equal(await pp.evaluate(() => document.documentElement.lang), 'en-US')
     } finally {
       await enCtx.close()

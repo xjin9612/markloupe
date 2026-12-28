@@ -4,309 +4,344 @@
   <meta charset="utf-8">
   <title data-i18n="popupTitle">Markloupe</title>
   <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../shared/ui.css">
   <link rel="stylesheet" href="popup.css">
   <script src="../shared/theme.js"></script>
 </head>
 <body>
-  <header>
-    <strong>Markloupe</strong>
-    <button type="button" id="help" class="icon-btn" data-i18n-label="help"></button>
-    <button type="button" id="shortcuts" class="icon-btn" data-i18n-label="shortcutSettings"></button>
-    <label class="switch" data-i18n-title="popupEnableTitle">
-      <input type="checkbox" name="enabled"> <span data-i18n="popupEnable"></span>
-    </label>
+  <header class="head">
+    <label class="ask"><input id="ask" type="text" autocomplete="off" spellcheck="false" data-i18n-placeholder="popupSearch" data-i18n-label="popupSearch"><button type="button" id="ask-clear" class="ml-x ml-gone" data-i18n-label="clear"></button></label>
+    <label class="enable" data-i18n-title="popupEnableTitle"><span data-i18n="popupEnable"></span><input type="checkbox" role="switch" class="switch" name="enabled"></label>
   </header>
 
-  <p id="file-warning" class="warning" hidden>
-    <span data-i18n-html="popupFileWarning"></span>
-    <button type="button" id="open-details" data-i18n="openSettings"></button>
-  </p>
-
-  <!-- 網頁上的 .md：目前的分頁是這種網頁時，可以只授權那個網站 -->
-  <section id="web">
-    <label class="check" id="site-access-row" hidden><input type="checkbox" id="site-access"> <span id="site-access-text"></span></label>
-    <label class="check"><input type="checkbox" id="web-access"> <span data-i18n="optWebAccess"></span></label>
-    <p class="hint" data-i18n="optWebAccessHint"></p>
-    <ul id="sites" class="site-list" hidden></ul>
-  </section>
-
-  <!-- 釘選與最近開過的文件：點了在新分頁開啟 -->
-  <section id="recent">
-    <h2 data-i18n="secRecent"></h2>
-    <ul id="recent-list" class="recent-list"></ul>
-    <p id="recent-empty" class="hint" data-i18n="recentEmpty" hidden></p>
-    <button type="button" id="recent-more" class="link-btn" hidden></button>
-    <div class="recent-actions">
-      <label class="check"><input type="checkbox" name="recentFiles"> <span data-i18n="optRecentFiles"></span></label>
-      <button type="button" id="recent-clear" data-i18n="recentClear"></button>
-    </div>
-  </section>
-
-  <!-- 常用設定直接顯示，其餘可收合（展開狀態記在本機） -->
-  <!-- 介面語言只有 popup 立即套用，不放在「即時套用到所有分頁」的外觀區 -->
-  <section>
-    <label><span data-i18n="uiLang"></span>
-      <select name="uiLang">
-        <option value="auto" data-i18n="langAuto"></option>
-        <option value="en">English</option>
-        <option value="zh_TW">繁體中文</option>
-        <option value="zh_CN">简体中文</option>
-      </select>
-    </label>
-  </section>
-
-  <section>
-    <h2><span data-i18n="secAppearance"></span> <small data-i18n="secAppearanceNote"></small></h2>
-    <label><span data-i18n="theme"></span>
-      <select name="theme">
-        <option value="auto" data-i18n="themeSystem"></option>
-        <option value="light" data-i18n="themeLight"></option>
-        <option value="dark" data-i18n="themeDark"></option>
-      </select>
-    </label>
-    <label><span data-i18n="palette"></span>
-      <select name="palette">
-        <option value="github" data-i18n="paletteGithub"></option>
-        <option value="sepia" data-i18n="paletteSepia"></option>
-        <option value="contrast" data-i18n="paletteContrast"></option>
-        <option value="green" data-i18n="paletteGreen"></option>
-        <option value="graphite" data-i18n="paletteGraphite"></option>
-        <option value="custom" data-i18n="paletteCustom"></option>
-      </select>
-    </label>
-    <!-- 自訂配色：調色區塊放在 popup 裡；瀏覽器原生的取色器會超出 popup 邊界，部分平台還會讓 popup 關閉 -->
-    <div id="custom-colors" class="custom-colors" hidden>
-      <div class="cc-row cc-head"><span></span><span data-i18n="themeLight"></span><span data-i18n="themeDark"></span></div>
-      <div class="cc-row">
-        <span data-i18n="colorBg"></span>
-        <span class="cc-cell"><button type="button" class="cc-swatch" data-swatch="light.bg" aria-expanded="false"></button><input type="text" data-cc="light.bg" maxlength="7" spellcheck="false"></span>
-        <span class="cc-cell"><button type="button" class="cc-swatch" data-swatch="dark.bg" aria-expanded="false"></button><input type="text" data-cc="dark.bg" maxlength="7" spellcheck="false"></span>
+  <!-- 一次顯示一頁；搜尋時各頁符合的設定（.item）排成一列，直接在結果裡改 -->
+  <main id="pages">
+    <section class="page home" data-page="home">
+      <div id="file-warning" class="warn" role="alert" hidden>
+        <p data-i18n-html="popupFileWarning"></p>
+        <button type="button" id="open-details" class="ml-button ml-main-button" data-i18n="openSettings"></button>
       </div>
-      <div class="cc-row">
-        <span data-i18n="colorFg"></span>
-        <span class="cc-cell"><button type="button" class="cc-swatch" data-swatch="light.fg" aria-expanded="false"></button><input type="text" data-cc="light.fg" maxlength="7" spellcheck="false"></span>
-        <span class="cc-cell"><button type="button" class="cc-swatch" data-swatch="dark.fg" aria-expanded="false"></button><input type="text" data-cc="dark.fg" maxlength="7" spellcheck="false"></span>
-      </div>
-      <div class="cc-row">
-        <span data-i18n="colorAccent"></span>
-        <span class="cc-cell"><button type="button" class="cc-swatch" data-swatch="light.accent" aria-expanded="false"></button><input type="text" data-cc="light.accent" maxlength="7" spellcheck="false"></span>
-        <span class="cc-cell"><button type="button" class="cc-swatch" data-swatch="dark.accent" aria-expanded="false"></button><input type="text" data-cc="dark.accent" maxlength="7" spellcheck="false"></span>
-      </div>
-      <div id="cc-picker" class="cc-picker" hidden>
-        <strong id="cc-picker-name"></strong>
-        <div class="cc-sv" tabindex="0" role="slider" data-i18n-label="colorSv"><span class="cc-sv-thumb"></span></div>
-        <input type="range" class="cc-hue" min="0" max="359" step="1" data-i18n-label="colorHue">
-        <div class="cc-picker-actions">
-          <button type="button" id="cc-cancel" data-i18n="colorCancel"></button>
-          <button type="button" id="cc-done" data-i18n="colorDone"></button>
+      <!-- 目前的分頁：網頁上的 .md 可以只授權那個網站；本機文件顯示檔名 -->
+      <label id="site-access-row" class="card" hidden><span class="card-icon"></span><span class="card-text"><b id="site-host"></b><small data-i18n="popupSiteNow"></small></span><input type="checkbox" role="switch" class="switch" id="site-access"></label>
+      <div id="local-row" class="card" hidden><span class="card-icon"></span><span class="card-text"><b id="local-name"></b><small data-i18n="popupLocalNow"></small></span><span class="card-ok" data-i18n-title="popupLocalOk"></span></div>
+      <ul id="recent-list" class="docs" data-i18n-label="secRecent"></ul>
+      <p id="recent-empty" class="blank" data-i18n="recentEmpty" hidden></p>
+      <div class="look">
+        <div class="look-line"><div id="theme"></div><input type="number" name="fontSize" min="10" max="32" step="1" data-i18n-label="fontSize"></div>
+        <div class="pals" role="radiogroup" data-i18n-label="palette">
+          <label class="pal" data-palette="github"><input type="radio" name="palette" value="github"><i aria-hidden="true">Aa</i><span data-i18n="paletteGithub"></span></label>
+          <label class="pal" data-palette="sepia"><input type="radio" name="palette" value="sepia"><i aria-hidden="true">Aa</i><span data-i18n="paletteSepia"></span></label>
+          <label class="pal" data-palette="green"><input type="radio" name="palette" value="green"><i aria-hidden="true">Aa</i><span data-i18n="paletteGreen"></span></label>
+          <label class="pal" data-palette="graphite"><input type="radio" name="palette" value="graphite"><i aria-hidden="true">Aa</i><span data-i18n="paletteGraphite"></span></label>
+          <label class="pal" data-palette="contrast"><input type="radio" name="palette" value="contrast"><i aria-hidden="true">Aa</i><span data-i18n="paletteContrast"></span></label>
+          <label class="pal" data-palette="custom"><input type="radio" name="palette" value="custom"><i aria-hidden="true">Aa</i><span data-i18n="paletteCustom"></span></label>
         </div>
       </div>
-      <p id="cc-warning" class="hint cc-warning" hidden></p>
-      <button type="button" id="cc-reset" data-i18n="colorReset"></button>
-    </div>
-    <label><span data-i18n="bodyFont"></span>
-      <select data-font="bodyFont">
-        <option value="sans" data-i18n="bodyFontSans"></option>
-        <option value="serif" data-i18n="bodyFontSerif"></option>
-        <option value="" data-i18n="custom"></option>
-      </select>
-    </label>
-    <label class="stack" hidden><span data-i18n="bodyFontName"></span>
-      <input type="text" data-font-custom="bodyFont" maxlength="128" spellcheck="false" placeholder="LXGW WenKai, Georgia">
-    </label>
-    <label><span data-i18n="fontSize"></span>
-      <input type="number" name="fontSize" min="10" max="32" step="1">
-    </label>
-    <label><span data-i18n="lineHeight"></span>
-      <input type="number" name="lineHeight" min="1.2" max="2.4" step="0.1">
-    </label>
-  </section>
+      <nav class="cats">
+        <button type="button" class="cat" data-go="layout" data-icon="width"><b data-i18n="layoutTab"></b><small></small></button>
+        <button type="button" class="cat" data-go="reading" data-icon="section"><b data-i18n="secReading"></b><small></small></button>
+        <button type="button" class="cat" data-go="files" data-icon="folder"><b data-i18n="tabFiles"></b><small></small></button>
+        <button type="button" class="cat" data-go="word" data-icon="word"><b data-i18n="secDocx"></b><small></small></button>
+        <button type="button" class="cat" data-go="more" data-icon="sliders"><b data-i18n="popupMore"></b><small></small></button>
+        <div class="links">
+          <button type="button" id="help" class="ml-lk" data-icon="help"><span data-i18n="help"></span></button>
+          <button type="button" id="shortcuts" class="ml-lk" data-icon="keyboard" data-i18n-title="shortcutSettings"><span data-i18n="popupShortcuts"></span></button>
+        </div>
+      </nav>
+    </section>
 
-  <section>
-    <h2><span data-i18n="secLayout"></span> <small data-i18n="secLayoutNote"></small></h2>
-    <label><span data-i18n="textWidth"></span>
-      <select name="textWidth" data-type="number">
-        <option value="0" data-i18n="widthFull"></option>
-        <option value="1600">1600 px</option>
-        <option value="1200">1200 px</option>
-        <option value="960">960 px</option>
-        <option value="custom" data-i18n="custom"></option>
-      </select>
-    </label>
-    <label id="custom-width-row" hidden><span data-i18n="customWidth"></span>
-      <input type="number" name="customWidth" min="480" max="4000" step="20">
-    </label>
-    <label><span data-i18n="tableWidth"></span>
-      <select name="tableWidth">
-        <option value="text" data-i18n="tableWidthText"></option>
-        <option value="full" data-i18n="tableWidthFull"></option>
-      </select>
-    </label>
-    <label><span data-i18n="tocDepth"></span>
-      <select name="tocDepth" data-type="number">
-        <option value="1">H1</option>
-        <option value="2">H1–H2</option>
-        <option value="3">H1–H3</option>
-        <option value="4">H1–H4</option>
-        <option value="6" data-i18n="all"></option>
-      </select>
-    </label>
-    <label class="check"><input type="checkbox" name="tocHidden"> <span data-i18n="optTocHidden"></span></label>
-    <label class="check"><input type="checkbox" name="tableWrap"> <span data-i18n="optTableWrap"></span></label>
-    <label class="check"><input type="checkbox" name="codeWrap"> <span data-i18n="optCodeWrap"></span></label>
-    <label class="check"><input type="checkbox" name="codeLineNumbers"> <span data-i18n="optCodeLineNumbers"></span></label>
-  </section>
-
-  <section>
-    <label class="check"><input type="checkbox" name="syncEnabled"> <span data-i18n="optSync"></span></label>
-    <p class="hint" data-i18n="optSyncNote"></p>
-    <div class="settings-file">
-      <button type="button" id="settings-export" data-i18n="settingsExport"></button>
-      <button type="button" id="settings-import" data-i18n="settingsImport"></button>
-      <input type="file" id="settings-file" accept="application/json,.json" hidden>
-    </div>
-    <p id="settings-import-hint" class="hint" data-i18n="settingsImportHint" hidden></p>
-  </section>
-
-  <details class="sec" data-sec="reading">
-    <summary><span data-i18n="secReading"></span> <small data-i18n="secLayoutNote"></small></summary>
-    <div class="sec-body">
-      <label class="check"><input type="checkbox" name="rememberScroll"> <span data-i18n="optRememberScroll"></span></label>
-      <label class="check"><input type="checkbox" name="linkNewTab"> <span data-i18n="optLinkNewTab"></span></label>
-      <label class="check"><input type="checkbox" name="linkCheck"> <span data-i18n="optLinkCheck"></span></label>
-      <label class="check"><input type="checkbox" name="singleKeys"> <span data-i18n="optSingleKeys"></span></label>
-      <label class="check"><input type="checkbox" name="mermaid"> <span data-i18n="optMermaid"></span></label>
-      <label class="check"><input type="checkbox" name="math"> <span data-i18n="optMath"></span></label>
-      <button type="button" id="positions-clear" data-i18n="positionsClear"></button>
-    </div>
-  </details>
-
-  <details class="sec" data-sec="task">
-    <summary><span data-i18n="secTaskWrite"></span> <small data-i18n="secTaskWriteNote"></small></summary>
-    <div class="sec-body">
-      <label class="check"><input type="checkbox" name="taskWrite"> <span data-i18n="optTaskWrite"></span></label>
-      <button type="button" id="manage-roots" data-i18n="manageFolders"></button>
-    </div>
-  </details>
-
-  <details class="sec" data-sec="refresh">
-    <summary><span data-i18n="secRefresh"></span> <small data-i18n="secLayoutNote"></small></summary>
-    <div class="sec-body">
-      <label><span data-i18n="mode"></span>
-        <select name="autoRefresh">
-          <option value="off" data-i18n="refreshOff"></option>
-          <option value="local" data-i18n="refreshLocal"></option>
-          <option value="all" data-i18n="refreshAll"></option>
-        </select>
-      </label>
-      <label><span data-i18n="refreshInterval"></span>
-        <input type="number" name="refreshInterval" min="300" max="10000" step="100">
-      </label>
-      <label class="check"><input type="checkbox" name="refreshHighlight"> <span data-i18n="optRefreshHighlight"></span></label>
-    </div>
-  </details>
-
-  <details class="sec" data-sec="editor">
-    <summary><span data-i18n="secEditor"></span> <small data-i18n="secEditorNote"></small></summary>
-    <div class="sec-body">
-      <label><span data-i18n="editor"></span>
-        <select name="editor">
-          <option value="none" data-i18n="editorNone"></option>
-          <option value="vscode">VS Code</option>
-          <option value="custom" data-i18n="editorCustom"></option>
-        </select>
-      </label>
-      <label class="stack" id="editor-url-row" hidden><span data-i18n="editorUrl"></span>
-        <input type="text" name="editorUrl" spellcheck="false" placeholder="vscode-insiders://file/{path}:{line}">
-      </label>
-      <p class="hint" data-i18n="editorHint"></p>
-    </div>
-  </details>
-
-  <details class="sec" data-sec="files">
-    <summary><span data-i18n="secFiles"></span> <small data-i18n="secFilesNote"></small></summary>
-    <div class="sec-body">
-      <label class="stack"><span data-i18n="fileIgnore"></span>
-        <input type="text" name="fileIgnore" spellcheck="false" data-i18n-title="fileIgnoreTitle">
-      </label>
-    </div>
-  </details>
-
-  <details class="sec" data-sec="docx">
-    <summary><span data-i18n="secDocx"></span> <small data-i18n="secDocxNote"></small></summary>
-    <div class="sec-body">
-      <!-- 選「自訂」時出現字型名稱欄位；存的是字型名稱本身 -->
-      <label><span data-i18n="docxCjkFont"></span>
-        <select data-font="docxCjkFont">
-          <option value="auto" data-i18n="docxFontAuto"></option>
-          <option value="Microsoft JhengHei" data-i18n="fontJhengHei"></option>
-          <option value="PMingLiU" data-i18n="fontMingLiU"></option>
-          <option value="DFKai-SB" data-i18n="fontKai"></option>
-          <option value="Microsoft YaHei" data-i18n="fontYaHei"></option>
-          <option value="SimSun" data-i18n="fontSimSun"></option>
-          <option value="" data-i18n="custom"></option>
-        </select>
-      </label>
-      <label class="stack" hidden><span data-i18n="docxFontName"></span>
-        <input type="text" data-font-custom="docxCjkFont" maxlength="64" spellcheck="false">
-      </label>
-      <label><span data-i18n="docxLatinFont"></span>
-        <select data-font="docxLatinFont">
-          <option value="Calibri">Calibri</option>
-          <option value="Aptos">Aptos</option>
-          <option value="Arial">Arial</option>
-          <option value="Times New Roman">Times New Roman</option>
-          <option value="" data-i18n="custom"></option>
-        </select>
-      </label>
-      <label class="stack" hidden><span data-i18n="docxFontName"></span>
-        <input type="text" data-font-custom="docxLatinFont" maxlength="64" spellcheck="false">
-      </label>
-      <label><span data-i18n="docxCodeFont"></span>
-        <select data-font="docxCodeFont">
-          <option value="Consolas">Consolas</option>
-          <option value="Courier New">Courier New</option>
-          <option value="" data-i18n="custom"></option>
-        </select>
-      </label>
-      <label class="stack" hidden><span data-i18n="docxFontName"></span>
-        <input type="text" data-font-custom="docxCodeFont" maxlength="64" spellcheck="false">
-      </label>
-      <label><span data-i18n="docxFontSize"></span>
-        <input type="number" name="docxFontSize" min="10" max="14" step="0.5">
-      </label>
-      <label><span data-i18n="docxPaper"></span>
-        <select name="docxPaper">
-          <option value="A4">A4</option>
-          <option value="Letter">Letter</option>
-        </select>
-      </label>
-      <!-- Word 範本：只存在這台電腦，不同步 -->
-      <div class="docx-template">
-        <span data-i18n="docxTemplate"></span>
-        <span id="docx-template-name" class="hint"></span>
+    <section class="page" data-page="layout" hidden>
+      <div class="top"><button type="button" class="ml-x back" data-i18n-label="popupBack"></button><h2 data-i18n="layoutTab"></h2></div>
+      <h3 class="sec"><span data-i18n="shell"></span><small data-i18n="secAppearanceNote"></small></h3>
+      <div class="set">
+        <div class="item">
+          <div id="shell"></div>
+        </div>
       </div>
-      <div class="settings-file">
-        <button type="button" id="docx-template-pick" data-i18n="docxTemplatePick"></button>
-        <button type="button" id="docx-template-remove" data-i18n="docxTemplateRemove" hidden></button>
-        <input type="file" id="docx-template-file" accept=".docx,.dotx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.wordprocessingml.template" hidden>
+      <h3 class="sec"><span data-i18n="popupText"></span><small data-i18n="secAppearanceNote"></small></h3>
+      <div class="set">
+        <div class="item">
+          <label class="row"><span data-i18n="bodyFont"></span>
+            <select data-font="bodyFont">
+              <option value="sans" data-i18n="bodyFontSans"></option>
+              <option value="serif" data-i18n="bodyFontSerif"></option>
+              <option value="" data-i18n="custom"></option>
+            </select>
+          </label>
+          <label class="row col" hidden><span data-i18n="bodyFontName"></span><input type="text" class="field" data-font-custom="bodyFont" maxlength="128" placeholder="LXGW WenKai, Georgia" spellcheck="false"></label>
+        </div>
+        <div class="item">
+          <label class="row"><span data-i18n="lineHeight"></span><input type="number" name="lineHeight" min="1.2" max="2.4" step="0.1"></label>
+        </div>
       </div>
-      <p class="hint" data-i18n="docxTemplateHint"></p>
-    </div>
-  </details>
+      <h3 class="sec"><span data-i18n="layoutTab"></span><small data-i18n="secLayoutNote"></small></h3>
+      <div class="set">
+        <div class="item">
+          <label class="row"><span data-i18n="textWidth"></span>
+            <select name="textWidth" data-type="number">
+              <option value="0" data-i18n="widthFull"></option>
+              <option value="1600">1600 px</option>
+              <option value="1200">1200 px</option>
+              <option value="960">960 px</option>
+              <option value="custom" data-i18n="custom"></option>
+            </select>
+          </label>
+          <label class="row" id="custom-width-row" hidden><span data-i18n="customWidth"></span><input type="number" name="customWidth" min="480" max="4000" step="20"></label>
+        </div>
+        <div class="item">
+          <label class="row"><span data-i18n="tableWidth"></span>
+            <select name="tableWidth">
+              <option value="text" data-i18n="tableWidthText"></option>
+              <option value="full" data-i18n="tableWidthFull"></option>
+            </select>
+          </label>
+        </div>
+        <div class="item">
+          <label class="row"><span data-i18n="tocDepth"></span>
+            <select name="tocDepth" data-type="number">
+              <option value="1">H1</option>
+              <option value="2">H1–H2</option>
+              <option value="3">H1–H3</option>
+              <option value="4">H1–H4</option>
+              <option value="6" data-i18n="all"></option>
+            </select>
+          </label>
+        </div>
+        <div class="item">
+          <label class="row" for="f-tocHidden"><span data-i18n="optTocHidden"></span><input type="checkbox" role="switch" class="switch" name="tocHidden" id="f-tocHidden"></label>
+        </div>
+        <div class="item">
+          <label class="row" for="f-tableWrap"><span data-i18n="optTableWrap"></span><input type="checkbox" role="switch" class="switch" name="tableWrap" id="f-tableWrap"></label>
+        </div>
+        <div class="item">
+          <label class="row" for="f-codeWrap"><span data-i18n="optCodeWrap"></span><input type="checkbox" role="switch" class="switch" name="codeWrap" id="f-codeWrap"></label>
+        </div>
+        <div class="item">
+          <label class="row" for="f-codeLineNumbers"><span data-i18n="optCodeLineNumbers"></span><input type="checkbox" role="switch" class="switch" name="codeLineNumbers" id="f-codeLineNumbers"></label>
+        </div>
+      </div>
+    </section>
 
-  <details class="sec" data-sec="css">
-    <summary><span data-i18n="secCustomCss"></span> <small data-i18n="secCustomCssNote"></small></summary>
-    <div class="sec-body">
-      <textarea name="customCss" rows="6" spellcheck="false" data-i18n-placeholder="customCssPlaceholder"></textarea>
-    </div>
-  </details>
+    <section class="page" data-page="reading" hidden>
+      <div class="top"><button type="button" class="ml-x back" data-i18n-label="popupBack"></button><h2 data-i18n="secReading"></h2></div>
+      <h3 class="sec"><span data-i18n="secReading"></span><small data-i18n="secLayoutNote"></small></h3>
+      <div class="set">
+        <div class="item">
+          <label class="row" for="f-rememberScroll"><span data-i18n="optRememberScroll"></span><button type="button" id="positions-clear" class="ml-lk" data-i18n="positionsClear"></button><input type="checkbox" role="switch" class="switch" name="rememberScroll" id="f-rememberScroll"></label>
+        </div>
+        <div class="item">
+          <label class="row" for="f-linkNewTab"><span data-i18n="optLinkNewTab"></span><input type="checkbox" role="switch" class="switch" name="linkNewTab" id="f-linkNewTab"></label>
+        </div>
+        <div class="item">
+          <label class="row" for="f-linkCheck"><span data-i18n="optLinkCheck"></span><input type="checkbox" role="switch" class="switch" name="linkCheck" id="f-linkCheck"></label>
+        </div>
+        <div class="item">
+          <label class="row" for="f-singleKeys"><span data-i18n="optSingleKeys"></span><input type="checkbox" role="switch" class="switch" name="singleKeys" id="f-singleKeys"></label>
+        </div>
+        <div class="item">
+          <label class="row" for="f-mermaid"><span data-i18n="optMermaid"></span><input type="checkbox" role="switch" class="switch" name="mermaid" id="f-mermaid"></label>
+        </div>
+        <div class="item">
+          <label class="row" for="f-math"><span data-i18n="optMath"></span><input type="checkbox" role="switch" class="switch" name="math" id="f-math"></label>
+        </div>
+      </div>
+      <h3 class="sec"><span data-i18n="secRefresh"></span><small data-i18n="secLayoutNote"></small></h3>
+      <div class="set">
+        <div class="item">
+          <label class="row"><span data-i18n="mode"></span>
+            <select name="autoRefresh">
+              <option value="off" data-i18n="refreshOff"></option>
+              <option value="local" data-i18n="refreshLocal"></option>
+              <option value="all" data-i18n="refreshAll"></option>
+            </select>
+          </label>
+        </div>
+        <div class="item">
+          <label class="row"><span data-i18n="refreshInterval"></span><input type="number" name="refreshInterval" min="300" max="10000" step="100"></label>
+        </div>
+        <div class="item">
+          <label class="row" for="f-refreshHighlight"><span data-i18n="optRefreshHighlight"></span><input type="checkbox" role="switch" class="switch" name="refreshHighlight" id="f-refreshHighlight"></label>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" data-page="files" hidden>
+      <div class="top"><button type="button" class="ml-x back" data-i18n-label="popupBack"></button><h2 data-i18n="tabFiles"></h2></div>
+      <h3 class="sec"><span data-i18n="popupWeb"></span></h3>
+      <div class="set">
+        <div class="item">
+          <label class="row" for="web-access"><span data-i18n="optWebAccess"></span><input type="checkbox" role="switch" class="switch" id="web-access"></label>
+          <p class="hint" data-i18n="optWebAccessHint"></p>
+          <ul id="sites" class="sites" hidden></ul>
+        </div>
+      </div>
+      <h3 class="sec"><span data-i18n="secTaskWrite"></span></h3>
+      <div class="set">
+        <div class="item">
+          <label class="row" for="f-taskWrite"><span data-i18n="optTaskWrite"></span><button type="button" id="manage-roots" class="ml-lk" data-i18n="manageFolders"></button><input type="checkbox" role="switch" class="switch" name="taskWrite" id="f-taskWrite"></label>
+        </div>
+      </div>
+      <h3 class="sec"><span data-i18n="secEditor"></span></h3>
+      <div class="set">
+        <div class="item">
+          <label class="row"><span data-i18n="editor"></span>
+            <select name="editor">
+              <option value="none" data-i18n="editorNone"></option>
+              <option value="vscode">VS Code</option>
+              <option value="custom" data-i18n="editorCustom"></option>
+            </select>
+          </label>
+          <label class="row col" id="editor-url-row" hidden><span data-i18n="editorUrl"></span><input type="text" class="field mono" name="editorUrl" placeholder="vscode-insiders://file/{path}:{line}" spellcheck="false"></label>
+          <p class="hint" data-i18n="editorHint"></p>
+        </div>
+      </div>
+      <h3 class="sec"><span data-i18n="secFiles"></span></h3>
+      <div class="set">
+        <div class="item">
+          <label class="row col"><span data-i18n="fileIgnore"></span><input type="text" class="field mono" name="fileIgnore" data-i18n-title="fileIgnoreTitle" spellcheck="false"></label>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" data-page="word" hidden>
+      <div class="top"><button type="button" class="ml-x back" data-i18n-label="popupBack"></button><h2 data-i18n="secDocx"></h2></div>
+      <div class="set">
+        <!-- 選「自訂」時出現字型名稱欄位；存的是字型名稱本身 -->
+        <div class="item">
+          <label class="row"><span data-i18n="docxCjkFont"></span>
+            <select data-font="docxCjkFont">
+              <option value="auto" data-i18n="docxFontAuto"></option>
+              <option value="Microsoft JhengHei" data-i18n="fontJhengHei"></option>
+              <option value="PMingLiU" data-i18n="fontMingLiU"></option>
+              <option value="DFKai-SB" data-i18n="fontKai"></option>
+              <option value="Microsoft YaHei" data-i18n="fontYaHei"></option>
+              <option value="SimSun" data-i18n="fontSimSun"></option>
+              <option value="" data-i18n="custom"></option>
+            </select>
+          </label>
+          <label class="row col" hidden><span data-i18n="docxFontName"></span><input type="text" class="field" data-font-custom="docxCjkFont" maxlength="64" spellcheck="false"></label>
+        </div>
+        <div class="item">
+          <label class="row"><span data-i18n="docxLatinFont"></span>
+            <select data-font="docxLatinFont">
+              <option value="Calibri">Calibri</option>
+              <option value="Aptos">Aptos</option>
+              <option value="Arial">Arial</option>
+              <option value="Times New Roman">Times New Roman</option>
+              <option value="" data-i18n="custom"></option>
+            </select>
+          </label>
+          <label class="row col" hidden><span data-i18n="docxFontName"></span><input type="text" class="field" data-font-custom="docxLatinFont" maxlength="64" spellcheck="false"></label>
+        </div>
+        <div class="item">
+          <label class="row"><span data-i18n="docxCodeFont"></span>
+            <select data-font="docxCodeFont">
+              <option value="Consolas">Consolas</option>
+              <option value="Courier New">Courier New</option>
+              <option value="" data-i18n="custom"></option>
+            </select>
+          </label>
+          <label class="row col" hidden><span data-i18n="docxFontName"></span><input type="text" class="field" data-font-custom="docxCodeFont" maxlength="64" spellcheck="false"></label>
+        </div>
+        <div class="item">
+          <label class="row"><span data-i18n="docxFontSize"></span><input type="number" name="docxFontSize" min="10" max="14" step="0.5"></label>
+        </div>
+        <div class="item">
+          <label class="row"><span data-i18n="docxPaper"></span>
+            <select name="docxPaper">
+              <option value="A4">A4</option>
+              <option value="Letter">Letter</option>
+            </select>
+          </label>
+        </div>
+        <!-- Word 範本：只存在這台電腦，不同步 -->
+        <div class="item">
+          <div class="row"><span data-i18n="docxTemplate"></span><span id="docx-template-name" class="value"></span></div>
+          <div class="btns">
+            <button type="button" id="docx-template-pick" class="ml-button" data-i18n="docxTemplatePick"></button>
+            <button type="button" id="docx-template-remove" class="ml-button" data-i18n="docxTemplateRemove" hidden></button>
+            <input type="file" id="docx-template-file" accept=".docx,.dotx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.wordprocessingml.template" hidden>
+          </div>
+          <p class="hint" data-i18n="docxTemplateHint"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" data-page="more" hidden>
+      <div class="top"><button type="button" class="ml-x back" data-i18n-label="popupBack"></button><h2 data-i18n="popupMore"></h2></div>
+      <div class="set">
+        <div class="item">
+          <label class="row"><span data-i18n="uiLang"></span>
+            <select name="uiLang">
+              <option value="auto" data-i18n="langAuto"></option>
+              <option value="en">English</option>
+              <option value="zh_TW">繁體中文</option>
+              <option value="zh_CN">简体中文</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <h3 class="sec"><span data-i18n="secRecent"></span></h3>
+      <div class="set">
+        <div class="item">
+          <label class="row" for="f-recentFiles"><span data-i18n="optRecentFiles"></span><button type="button" id="recent-clear" class="ml-lk" data-i18n="recentClear"></button><input type="checkbox" role="switch" class="switch" name="recentFiles" id="f-recentFiles"></label>
+        </div>
+      </div>
+      <h3 class="sec"><span data-i18n="popupSync"></span></h3>
+      <div class="set">
+        <div class="item">
+          <label class="row" for="f-syncEnabled"><span data-i18n="optSync"></span><input type="checkbox" role="switch" class="switch" name="syncEnabled" id="f-syncEnabled"></label>
+          <p class="hint" data-i18n="optSyncNote"></p>
+        </div>
+        <div class="item">
+          <div class="btns">
+            <button type="button" id="settings-export" class="ml-button" data-i18n="settingsExport"></button>
+            <button type="button" id="settings-import" class="ml-button" data-i18n="settingsImport"></button>
+            <input type="file" id="settings-file" accept="application/json,.json" hidden>
+          </div>
+          <p id="settings-import-hint" class="hint" data-i18n="settingsImportHint" hidden></p>
+        </div>
+      </div>
+      <h3 class="sec"><span data-i18n="secCustomCss"></span><small data-i18n="secCustomCssNote"></small></h3>
+      <div class="set">
+        <div class="item">
+          <textarea name="customCss" class="field mono" spellcheck="false" data-i18n-placeholder="customCssPlaceholder" data-i18n-label="secCustomCss"></textarea>
+        </div>
+      </div>
+    </section>
+
+    <!-- 調色區塊放在 popup 裡：瀏覽器原生的取色器會超出 popup 邊界，部分平台還會讓 popup 關閉 -->
+    <section class="page" data-page="colors" hidden>
+      <div class="top"><button type="button" class="ml-x back" data-i18n-label="popupBack"></button><h2 data-i18n="popupCustomColors"></h2></div>
+      <div class="cc">
+        <div class="cc-grid">
+          <span></span><span class="cc-head" data-i18n="themeLight"></span><span class="cc-head" data-i18n="themeDark"></span>
+          <span data-i18n="colorBg"></span>
+          <span class="cc-cell"><button type="button" class="cc-swatch" data-swatch="light.bg" aria-pressed="false"></button><input type="text" data-cc="light.bg" maxlength="7" spellcheck="false"></span>
+          <span class="cc-cell"><button type="button" class="cc-swatch" data-swatch="dark.bg" aria-pressed="false"></button><input type="text" data-cc="dark.bg" maxlength="7" spellcheck="false"></span>
+          <span data-i18n="colorFg"></span>
+          <span class="cc-cell"><button type="button" class="cc-swatch" data-swatch="light.fg" aria-pressed="false"></button><input type="text" data-cc="light.fg" maxlength="7" spellcheck="false"></span>
+          <span class="cc-cell"><button type="button" class="cc-swatch" data-swatch="dark.fg" aria-pressed="false"></button><input type="text" data-cc="dark.fg" maxlength="7" spellcheck="false"></span>
+          <span data-i18n="colorAccent"></span>
+          <span class="cc-cell"><button type="button" class="cc-swatch" data-swatch="light.accent" aria-pressed="false"></button><input type="text" data-cc="light.accent" maxlength="7" spellcheck="false"></span>
+          <span class="cc-cell"><button type="button" class="cc-swatch" data-swatch="dark.accent" aria-pressed="false"></button><input type="text" data-cc="dark.accent" maxlength="7" spellcheck="false"></span>
+        </div>
+        <div class="cc-sv" tabindex="0" role="slider" data-i18n-label="colorSv"><span class="cc-thumb"></span></div>
+        <input type="range" class="cc-hue" min="0" max="359" step="1" data-i18n-label="colorHue">
+        <button type="button" id="cc-reset" class="ml-button" data-i18n="colorReset"></button>
+        <p id="cc-warning" class="cc-warning" role="status"></p>
+      </div>
+    </section>
+
+    <p id="no-hits" class="blank" data-i18n="popupNone" hidden></p>
+  </main>
 
   <p id="status" role="status"></p>
 
   <script src="../shared/settings.js"></script>
   <script src="../shared/palette.js"></script>
   <script src="../shared/i18n.js"></script>
+  <script src="../shared/feel.js"></script>
   <script src="../content/icons.js"></script>
   <script src="../shared/web-access.js"></script>
   <script src="docx-template.js"></script>

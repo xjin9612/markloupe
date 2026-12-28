@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-import { check, ctx, exportFrom, extId, openDoc, port, root, run, skip, work } from './harness.mjs'
+import { act, check, ctx, exportFrom, extId, openDoc, port, root, run, skip, work } from './harness.mjs'
 
 await run(async () => {
   await check('網站無法以固定的擴充功能網址探測 Markloupe 的資源', async () => {
@@ -85,10 +85,10 @@ await run(async () => {
         // KaTeX 輸出（含 MathML 與錯誤提示的紅字樣式）另外檢查
         const inMath = !!el.closest('.katex, .katex-error')
         const tag = el.tagName.toUpperCase()
-        // 介面的「複製這一節」按鈕圖示（文件中的 HTML 不能使用 ml- 開頭的 class，無法冒用）
-        const inUi = !!el.closest('.ml-heading-copy')
+        // 標題旁與區塊上方的按鈕（文件中的 HTML 不能使用 ml- 開頭的 class，無法冒用）
+        const inUi = !!el.closest('.ml-heading-tools, .ml-tray')
         if (!inDiagram && !inUi && !(inMath && tag === 'MATH') && /^(SCRIPT|IFRAME|OBJECT|EMBED|FORM|INPUT|TEXTAREA|META|BASE|LINK|STYLE|SVG|MATH|TEMPLATE|NOSCRIPT|FRAME|FRAMESET)$/.test(tag)) out.push(tag)
-        if (!inDiagram && tag === 'BUTTON' && !/\bml-/.test(el.className)) out.push('BUTTON')
+        if (!inDiagram && !inUi && tag === 'BUTTON' && !/\bml-/.test(el.className)) out.push('BUTTON')
         if (inDiagram && /^(SCRIPT|IFRAME|OBJECT|EMBED)$/.test(tag)) out.push(`mermaid ${tag}`)
         if (inMath && /^(A|IMG|SCRIPT)$/.test(tag)) out.push(`katex ${tag}`)
         if (inMath && /\bml-/.test(el.getAttribute('class') || '')) out.push(`katex class ${el.getAttribute('class')}`)
@@ -115,9 +115,9 @@ await run(async () => {
     })
     assert.deepEqual(r, { fakes: 0, roots: 1, forgedTask: 0 })
     // 工具列沒有被遮住，可以正常點擊
-    await sp.click('.ml-toolbar button:has-text("全部摺疊")', { timeout: 2000 })
+    await act(sp, 'foldAll')
     assert.ok((await inSec(() => Document.prototype.querySelectorAll.call(document, '.ml-folded').length)) > 0)
-    await sp.click('.ml-toolbar button:has-text("全部展開")', { timeout: 2000 })
+    await act(sp, 'unfoldAll')
   })
   await check('安全性：指向其他主機的 file:// 網址移除，同主機的保留', async () => {
     const src = id => sp.evaluate(i => Document.prototype.getElementById.call(document, i)?.getAttribute('src'), id)

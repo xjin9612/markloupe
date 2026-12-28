@@ -3,9 +3,9 @@
 importScripts('/src/shared/settings.js', '/src/shared/i18n.js', '/src/shared/roots.js', '/src/shared/hash.js', '/src/shared/lines.js', '/src/shared/web-access.js')
 
 // 首次安裝：開啟引導頁（說明如何開啟「允許存取檔案網址」）；更新時不打擾
-chrome.runtime.onInstalled.addListener(({ reason }) => {
+chrome.runtime.onInstalled.addListener(({ reason, previousVersion }) => {
   if (reason === 'install') chrome.tabs.create({ url: chrome.runtime.getURL('src/welcome/welcome.html') })
-  if (reason === 'update') migrateLegacy()
+  if (reason === 'update') migrateLegacy().then(() => keepToolbar(previousVersion))
   syncWebScripts()
   // 新裝置：先套用雲端已有的設定，之後在這台改設定時才不會以預設值蓋掉其他電腦的設定
   if (reason === 'install') Markloupe.isSyncEnabled().then(on => on && Markloupe.pullSync())
@@ -14,6 +14,13 @@ chrome.runtime.onInstalled.addListener(({ reason }) => {
 /** 舊名稱 MarkLens 的設定與授權資料夾搬到目前的名稱；具名函式方便測試直接呼叫 */
 function migrateLegacy() {
   return Promise.all([Markloupe.migrateLegacyStorage(), Markloupe.Roots.migrateLegacy()])
+}
+
+/** 從 2.0 以前的版本更新：維持原本的工具列介面，下一次開啟文件時提示可以換 */
+async function keepToolbar(previousVersion) {
+  if (parseInt(previousVersion, 10) >= 2) return
+  await Markloupe.saveSettings({ shell: 'toolbar' })
+  await chrome.storage.local.set({ [Markloupe.SHELL_NOTICE_KEY]: true })
 }
 
 /*
@@ -177,6 +184,7 @@ const isDocUrl = url => typeof url === 'string' && /^(file|https?):/i.test(url) 
 const POS_LIMIT = 300 // 閱讀位置最多記幾份文件，超過時丟掉最久沒讀的
 let positions = Promise.resolve() // 閱讀位置依序寫入，各分頁同時捲動也不會互相蓋掉
 
+let shellNotice = Promise.resolve()
 const HANDLERS = {
   /**
    * 代 content script 讀取「它自己所在頁面」的本機檔案
@@ -213,11 +221,21 @@ const HANDLERS = {
     return { text: null, notUtf8: await read.digest }
   },
 
-  /** 開啟授權頁；完成後可切回原分頁 */
+  /** 開啟授權頁；完成後可切回原分頁。doc 用來找出資料夾的完整路徑 */
   async 'open-grant'(_msg, sender) {
-    const back = sender.tab?.id != null ? `?back=${sender.tab.id}` : ''
-    await chrome.tabs.create({ url: chrome.runtime.getURL(`src/grant/grant.html${back}`) })
+    const query = sender.tab?.id != null ? `?${new URLSearchParams({ back: sender.tab.id, doc: sender.url.split('#')[0] })}` : ''
+    await chrome.tabs.create({ url: chrome.runtime.getURL(`src/grant/grant.html${query}`) })
     return { status: 'ok' }
+  },
+
+  /** 授權頁：以文件網址 doc 找出還不知道的完整路徑 */
+  async 'find-paths'(msg, sender) {
+    if (!sender.url?.startsWith(chrome.runtime.getURL(''))) return { status: 'unsupported' }
+    if (typeof msg.doc !== 'string' || !msg.doc.startsWith('file:')) return { status: 'unsupported' }
+    // 會短暫寫入暫存檔：與勾選任務依序執行
+    const run = taskWrites.then(() => findPaths(msg.doc))
+    taskWrites = run.catch(() => {})
+    return { status: 'ok', found: await run }
   },
 
   'toggle-task': toggleTask,
@@ -258,6 +276,18 @@ const HANDLERS = {
     positions = done.catch(() => {})
     await done
     return { status: 'ok' }
+  },
+
+  /** 要不要提示可以換介面；依序處理，同時開好幾份文件時只有一份提示 */
+  async 'take-shell-notice'() {
+    const take = async () => {
+      const show = !!(await chrome.storage.local.get(Markloupe.SHELL_NOTICE_KEY))[Markloupe.SHELL_NOTICE_KEY]
+      if (show) await chrome.storage.local.remove(Markloupe.SHELL_NOTICE_KEY)
+      return { status: 'ok', show }
+    }
+    const run = shellNotice.then(take, take)
+    shellNotice = run
+    return run
   },
 
   /** 閱讀頁開啟時記進最近開過的文件；無痕視窗與關閉這項設定時不記 */
@@ -594,7 +624,7 @@ function ignorePatterns(text) {
 }
 const NATURAL = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 
-const ASSET_RE = /^(?:src\/shared\/tokens\.css|src\/content\/content\.css|vendor\/katex\/katex\.min\.css|vendor\/katex\/fonts\/KaTeX_[A-Za-z0-9-]+\.woff2)$/
+const ASSET_RE = /^(?:src\/shared\/(?:tokens|ui)\.css|src\/content\/content\.css|vendor\/katex\/katex\.min\.css|vendor\/katex\/fonts\/KaTeX_[A-Za-z0-9-]+\.woff2)$/
 
 /* ---------- 任務勾選寫回 ---------- */
 
@@ -706,6 +736,12 @@ async function writeTask(msg, sender) {
       await writable.abort().catch(() => {})
       throw err
     }
+    // 位置已經確認：網址就是這個資料夾裡的檔案，可以記下完整路徑
+    try {
+      for (const c of candidates) if (await c.file.isSameEntry(found.file)) await Markloupe.Roots.setPath(c.root.id, c.path)
+    } catch {
+      // 檔案已經寫好，記不下路徑不影響結果
+    }
     // 寫入後又被改過（例如編輯器剛存檔）：頁面改讀新的內容，不再寫入
     let after = null
     for (let n = 0; !after && n < 5; n++) {
@@ -723,6 +759,28 @@ async function writeTask(msg, sender) {
   }
   if (failure) throw failure
   return notFound
+}
+
+/**
+ * 記下 url 所在的授權資料夾的完整路徑，不改動檔案
+ * @returns {Promise<boolean>} 有沒有找到新的路徑
+ */
+async function findPaths(url) {
+  const { found: candidates } = await Markloupe.Roots.locate(url)
+  let any = false
+  for (const c of candidates) {
+    if (c.root.path) continue
+    try {
+      const writable = await openVerified(c, url)
+      if (!writable) continue
+      await writable.abort()
+      await Markloupe.Roots.setPath(c.root.id, c.path)
+      any = true
+    } catch {
+      // 檔案被鎖住或剛被移走：之後存檔時再找
+    }
+  }
+  return any
 }
 
 /**
