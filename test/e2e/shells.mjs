@@ -342,6 +342,25 @@ await run(async () => {
     }
   })
 
+  await check('引用與清單裡的標題：不能摺疊，其他章節動作照常', async () => {
+    const file = join(work, 'nested-heading.md')
+    writeFileSync(file, `# 文件\n\n> ## 引用標題\n>\n> 內容\n\n${'段落\n\n'.repeat(60)}`)
+    const pg = await openWith('toolbar', pathToFileURL(file).href)
+    try {
+      const found = async q => {
+        await pg.fill('.ml-ask-input', q)
+        return pg.$$eval('#ml-hits [role=option] .ml-row-name', els => els.map(e => e.textContent))
+      }
+      assert.ok((await found('這一節')).includes('摺疊這一節'))
+      await pg.fill('.ml-ask-input', '')
+      await pg.click('.ml-toc-list a:text("引用標題")')
+      const names = await found('這一節')
+      assert.ok(!names.includes('摺疊這一節') && names.includes('複製這一節'), names.join('、'))
+    } finally {
+      await pg.close()
+    }
+  })
+
   await check('原始文字：每種介面都能返回；目錄照樣可以跳章節', async () => {
     for (const shell of SHELLS) {
       const pg = await openWith(shell, longUrl)
