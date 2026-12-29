@@ -322,6 +322,25 @@ await run(async () => {
     }
   })
 
+  await check('原始文字加專注模式：返回與離開兩個按鈕維持原本的高度，不重疊', async () => {
+    for (const shell of ['entry', 'tabs']) {
+      for (const width of [1440, 820, 420]) {
+        const pg = await openWith(shell, longUrl, { width, height: 800 })
+        try {
+          await pg.keyboard.press('r')
+          const box = sel => pg.locator(sel).boundingBox()
+          const { height } = await box('.ml-back')
+          await pg.keyboard.press('f')
+          const [back, exit] = [await box('.ml-back'), await box('.ml-focus-exit')]
+          assert.equal(back.height, height, `${shell} ${width}px`)
+          assert.ok(back.y >= exit.y + exit.height, `${shell} ${width}px：重疊`)
+        } finally {
+          await pg.close()
+        }
+      }
+    }
+  })
+
   await check('列印與匯出：不管哪一種介面都不印出介面，匯出檔不帶介面的樣式', async () => {
     for (const shell of SHELLS) {
       const pg = await openWith(shell)

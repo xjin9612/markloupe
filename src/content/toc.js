@@ -13,6 +13,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.activeIndex = -1
       this.target = null // 從目錄或網址 #… 跳到的標題，見 update()
       this.hovering = false
+      this.holding = false // 自動更新途中，見 keep()
       this.list = h('ul', { class: 'ml-toc-list' })
       this.el = h('nav', { class: 'ml-toc-nav ml-list' }, [this.list])
       this.el.addEventListener('mouseenter', () => (this.hovering = true))
@@ -127,6 +128,27 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.update()
     }
 
+    /**
+     * 自動更新重建清單前呼叫；目前章節沒變時，清單維持使用者捲到的地方。回傳更新後還原的函式
+     * @returns {(pairs: Map<Element, Element>) => void} pairs：更新前後標題的對應
+     */
+    keep() {
+      this.holding = true
+      const { target } = this
+      const active = this.items[this.activeIndex]?.heading
+      const focused = this.items.find(it => it.li.contains(document.activeElement))?.heading
+      const top = this.el.scrollTop
+      return pairs => {
+        this.setTarget(pairs.get(target))
+        this.el.scrollTop = top
+        this.holding = false
+        const now = this.items[this.activeIndex]?.heading
+        if (now !== pairs.get(active) && !this.hovering) this.revealActive()
+        const link = focused && this.items.find(it => it.heading === pairs.get(focused))?.li.firstChild
+        link?.focus({ preventScroll: true })
+      }
+    }
+
     /** 使用者自己操作捲動時放掉跳轉目標；在面板、工具列與選單上的操作不算 */
     bindTargetRelease() {
       const release = e => {
@@ -187,7 +209,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       cur?.li.classList.add('active')
       cur?.li.firstChild.setAttribute('aria-current', 'location')
       // 滑鼠在目錄上時不要自動捲動目錄，避免干擾操作
-      if (!this.hovering) this.revealActive()
+      if (!this.hovering && !this.holding) this.revealActive()
       this.app.ui?.sync('section')
     }
 
