@@ -9,13 +9,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - When the file changes, live reload keeps more of what you set up:
   - opened or closed `<details>`, front matter and foldable callouts
   - the horizontal scroll position of code blocks and tables, and the wrapping of a single code block
-  - diagrams shown as source, and which diagram is full screen and its zoom
-  - sorting and filters of a table when another table is added above it
+  - diagrams shown as source, and which diagram is full screen and its zoom, even when you edit that diagram
+  - sorting and filters of a table when another table is added above it, even when both have the same header
   - the folded section when another section with the same title is added above it, or when its title changes
   - the scroll position and keyboard focus in the outline
 - When the file changes while text is selected, the copy buttons are hidden. They used to stay and copy the wrong lines
 - Search results that were open when the file changed go to the right section again, and the result you chose with the arrow keys stays selected
 - Updating the extension no longer replaces the interface and other settings that you chose on another computer
+- The page can be scrolled again after a full-screen table or diagram is moved into a folded section or a closed `<details>`: the section opens
 - **Fold this section** is unavailable for headings inside quotes and lists, which **Unfold all** could not open again
 - The popup offers access to a website only for file names that Markloupe opens, so not for `.Md` or `.MarkDown`
 - **Back to reading** no longer covers the text in narrow windows when focus mode is on
