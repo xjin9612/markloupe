@@ -1,9 +1,10 @@
 // 安裝引導頁、渲染、版面、無障礙、摺疊、擴充語法、網頁上的文件
+import { createServer } from 'node:http'
 import { writeFileSync, copyFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-import { act, check, ctx, exportFrom, gotoPopup, openDoc, page, pageUntil, PNG, port, realManifest, root, run, shotDir, sw, until, visible, widthOf, work } from './harness.mjs'
+import { act, check, ctx, exportFrom, gotoPopup, listen, openDoc, page, pageUntil, PNG, port, realManifest, root, run, shotDir, sw, until, visible, widthOf, work } from './harness.mjs'
 
 await run(async () => {
   /* ---------- 首次安裝引導頁 ---------- */
@@ -63,6 +64,29 @@ await run(async () => {
     // 網站存取限制為特定網站時，只註冊到那些網站
     const sites = await sw.evaluate(() => webMatches(['file:///*.md', 'file:///*.markdown'], ['https://example.com/*', 'file:///*', '*://*.test.org/*']))
     assert.deepEqual(sites, ['https://example.com/*.md', 'https://example.com/*.markdown', '*://*.test.org/*.md', '*://*.test.org/*.markdown'])
+  })
+
+  await check('副檔名的大小寫：提供網站授權的網址都會接管，不接管的不提供', async () => {
+    const server = createServer((_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' })
+      res.end('# 標題\n')
+    })
+    const webPort = await listen(server)
+    const pg = await ctx.newPage()
+    try {
+      for (const [ext, want] of [['md', true], ['MD', true], ['Markdown', true], ['Md', false], ['MarkDown', false]]) {
+        const url = `http://127.0.0.1:${webPort}/a.${ext}`
+        await pg.goto(url)
+        if (want) await pg.waitForSelector('#ml-root .markdown-body h1')
+        else await pg.waitForTimeout(500)
+        assert.equal(await pg.locator('#ml-root').count(), want ? 1 : 0, `${ext} 接管`)
+        assert.equal(await sw.evaluate(u => Markloupe.isMarkdownUrl(u), url), want, `${ext} 提供授權`)
+      }
+    } finally {
+      await pg.close()
+      server.closeAllConnections()
+      server.close()
+    }
   })
 
   /* ---------- 渲染 ---------- */

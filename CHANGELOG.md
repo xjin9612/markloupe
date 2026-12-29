@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - When the file changes while text is selected, the copy buttons are hidden. They used to stay and copy the wrong lines
 - Search results that were open when the file changed go to the right section again, and the result you chose with the arrow keys stays selected
 - Updating the extension no longer replaces the interface and other settings that you chose on another computer
+- The popup offers access to a website only for file names that Markloupe opens, so not for `.Md` or `.MarkDown`
 - **Back to reading** no longer covers the text in narrow windows when focus mode is on
 
 ## [2.0.0] - 2026-12-28
