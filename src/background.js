@@ -5,20 +5,27 @@ importScripts('/src/shared/settings.js', '/src/shared/i18n.js', '/src/shared/roo
 // 首次安裝：開啟引導頁（說明如何開啟「允許存取檔案網址」）；更新時不打擾
 chrome.runtime.onInstalled.addListener(({ reason, previousVersion }) => {
   if (reason === 'install') chrome.tabs.create({ url: chrome.runtime.getURL('src/welcome/welcome.html') })
-  if (reason === 'update') migrateLegacy().then(() => keepToolbar(previousVersion))
+  if (reason === 'update') onUpdated(previousVersion)
   syncWebScripts()
   // 新裝置：先套用雲端已有的設定，之後在這台改設定時才不會以預設值蓋掉其他電腦的設定
   if (reason === 'install') Markloupe.isSyncEnabled().then(on => on && Markloupe.pullSync())
 })
+
+/** 先套用雲端的設定才寫入本機設定：更新前的版本不認得的設定只存在雲端 */
+async function onUpdated(previousVersion) {
+  await migrateLegacy()
+  await Markloupe.pullSync().catch(() => {}) // 同步失敗不影響本機
+  await keepToolbar(previousVersion)
+}
 
 /** 舊名稱 MarkLens 的設定與授權資料夾搬到目前的名稱；具名函式方便測試直接呼叫 */
 function migrateLegacy() {
   return Promise.all([Markloupe.migrateLegacyStorage(), Markloupe.Roots.migrateLegacy()])
 }
 
-/** 從 2.0 以前的版本更新：維持原本的工具列介面，下一次開啟文件時提示可以換 */
+/** 從 2.0 以前的版本更新：維持原本的工具列介面，下一次開啟文件時提示可以換；其他電腦已經選過介面時照那個選擇 */
 async function keepToolbar(previousVersion) {
-  if (parseInt(previousVersion, 10) >= 2) return
+  if (parseInt(previousVersion, 10) >= 2 || (await Markloupe.syncedElsewhere('shell'))) return
   await Markloupe.saveSettings({ shell: 'toolbar' })
   await chrome.storage.local.set({ [Markloupe.SHELL_NOTICE_KEY]: true })
 }

@@ -287,6 +287,7 @@ await run(async () => {
     await use('tabs')
     await sw.evaluate(() => keepToolbar('2.0.0'))
     assert.equal((await sw.evaluate(() => Markloupe.loadSettings())).shell, 'tabs')
+    await sw.evaluate(() => chrome.storage.sync.clear())
     await sw.evaluate(() => keepToolbar('1.14.0'))
     assert.equal((await sw.evaluate(() => Markloupe.loadSettings())).shell, 'toolbar')
     const pg = await openDoc(demo)
@@ -302,6 +303,42 @@ await run(async () => {
       await next.close()
     } finally {
       await pg.close()
+    }
+  })
+
+  await check('從舊版更新：其他電腦同步過來的介面與設定保留，不提示；雲端沒有介面設定時維持工具列', async () => {
+    const KEY = 'markloupe:settings'
+    /** 雲端是其他電腦寫的 remote，本機是舊版留下、沒有這幾個鍵的設定，然後更新 */
+    const update = async remote => {
+      await sw.evaluate(async ([key, remote]) => {
+        await Markloupe.setSyncEnabled(false)
+        await chrome.storage.local.remove(Markloupe.SHELL_NOTICE_KEY)
+        await chrome.storage.sync.set({ [key]: { ...remote, _from: 'other-computer' } })
+        const local = await Markloupe.loadSettings()
+        for (const k of ['shell', 'singleKeys']) delete local[k]
+        await chrome.storage.local.set({ [key]: local, [Markloupe.SYNC_FLAG_KEY]: true })
+        await onUpdated('1.13.0')
+        await new Promise(done => setTimeout(done, 1200)) // 合併的上傳在一秒內完成
+      }, [KEY, remote])
+      return sw.evaluate(async key => {
+        const pick = ({ shell, singleKeys }) => ({ shell, singleKeys })
+        const notice = (await chrome.storage.local.get(Markloupe.SHELL_NOTICE_KEY))[Markloupe.SHELL_NOTICE_KEY] === true
+        return { local: pick(await Markloupe.loadSettings()), cloud: pick((await chrome.storage.sync.get(key))[key]), notice }
+      }, KEY)
+    }
+    try {
+      for (const shell of ['tabs', 'entry']) {
+        const want = { shell, singleKeys: false }
+        assert.deepEqual(await update(want), { local: want, cloud: want, notice: false })
+      }
+      const want = { shell: 'toolbar', singleKeys: false }
+      assert.deepEqual(await update({ singleKeys: false }), { local: want, cloud: want, notice: true })
+    } finally {
+      await sw.evaluate(async () => {
+        await chrome.storage.local.remove(Markloupe.SHELL_NOTICE_KEY)
+        await chrome.storage.sync.clear()
+        await Markloupe.saveSettings({ singleKeys: true })
+      })
     }
   })
 
