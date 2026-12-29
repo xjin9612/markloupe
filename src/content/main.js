@@ -117,6 +117,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.paused = null // 列印等待期間不更新文件：恢復時完成的 Promise，見 pauseUpdates
       // 下一次自動更新讀完整內容，不問背景程式有沒有變；讀取途中設為 true 時，那一次讀到的不採用
       this.fullRead = !!rawError
+      this.hiddenScrolls = null // 原始文字模式中，內文裡程式碼與表格的捲動位置，見 Markloupe.scrollsOf
       this.lightHolds = new Set() // 正在使用淺色的操作，見 holdLight
       this.linkGen = 0 // 每次渲染加一；檢查連結的結果回來時已重新渲染就丟棄
       this.darkQuery = matchMedia('(prefers-color-scheme: dark)')
@@ -526,9 +527,6 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       Markloupe.closeMenu({ restoreFocus: true })
       this.hideSelectBar()
       const restore = this.keepState()
-      const mermaidFull = this.article.querySelector('.ml-mermaid-full')
-      const mermaidZoom = mermaidFull && Markloupe.mermaidZoom(mermaidFull)
-      const mermaidIndex = mermaidFull ? [...this.article.querySelectorAll('.ml-mermaid')].indexOf(mermaidFull) : -1
       // 全螢幕的表格與圖表鎖住頁面捲動、不佔版面，先解除才量得到閱讀位置，還原狀態時再套回
       document.documentElement.classList.remove('ml-noscroll')
       Markloupe.currentFullscreen()?.classList.remove('ml-table-full', 'ml-mermaid-full')
@@ -549,13 +547,12 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       if (rawMode) Markloupe.scrollToRawPosition(this.rawView, target, this.viewTop())
       else this.holdPosition(target)
       const pairs = last()
-      if (mermaidFull) this.restoreMermaidFull(pairs.get(mermaidFull), mermaidFull.dataset.mlMermaidCode, mermaidIndex, mermaidZoom)
       Markloupe.tools.near()
       this.panel.refreshHits(pairs)
     }
 
     /**
-     * 記下重新渲染會失去的狀態：摺疊、展開的 <details>、程式碼的換行與捲動、圖表顯示的原始碼、表格、目錄的捲動與焦點
+     * 記下重新渲染會失去的狀態：摺疊、展開的 <details>、程式碼的換行與捲動、圖表顯示的原始碼、表格、全螢幕、目錄的捲動與焦點
      * @returns {(lineOf: (line: number) => number) => () => Map<Element, Element>} 重新渲染後還原；回傳的函式在捲到閱讀位置後呼叫，結果是更新前後元素的對應
      */
     keepState() {
@@ -568,7 +565,10 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       const flipped = codes.filter(b => b.el.classList.contains('ml-code-wrap-toggled'))
       const sources = codes.filter(b => Markloupe.mermaidSourceChosen(b.el))
       const states = this.tables.map(t => [t.el, t.getState()])
-      const scrolls = Markloupe.keepScrolls([...codes, ...tables])
+      const chart = article.querySelector('.ml-mermaid-full')
+      const chartAt = [...article.querySelectorAll('.ml-mermaid')].indexOf(chart)
+      const zoom = chart && Markloupe.mermaidZoom(chart)
+      const scrolls = this.hiddenScrolls ?? Markloupe.scrollsOf(article)
       // 只還原使用者動過的，其餘照原文寫的展開或收起
       const toggled = [...article.querySelectorAll('details')].filter(el => el.open !== this.detailsOpen.get(el))
       const details = toggled.length ? blocks('details') : []
@@ -583,26 +583,41 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         const kept = states.map(([el, st]) => [tableOf.get(now.tables.get(el)), st]).filter(([t]) => t)
         for (const [t, st] of kept) t.setState({ ...st, full: false })
         const all = new Map([...now.headings, ...now.codes, ...now.tables])
-        scrolls(all) // 收合之後就捲不動，要在摺疊之前
+        const moved = new Map([...scrolls].filter(([el]) => all.has(el)).map(([el, xy]) => [all.get(el), xy]))
+        if (this.hiddenScrolls) this.hiddenScrolls = moved
+        else Markloupe.setScrolls(moved) // 收合之後就捲不動，要在摺疊之前
         Markloupe.foldHeadings(article, folded.map(b => now.headings.get(b.el)))
+        const fullTable = kept.find(([, st]) => st.full)
+        const fullChart = chart && this.chartFor(now.codes.get(chart), chart.dataset.mlMermaidCode, chartAt)
+        // 可能移進了收合的地方：看不到的全螢幕會鎖住頁面捲動
+        for (const el of [fullTable?.[0].el, fullChart]) if (el) this.uncover(el)
         return () => {
           toc(now.headings)
-          const full = kept.filter(([, st]) => st.full)
-          for (const [t, st] of full) t.setState(st)
-          if (full.length) scrolls(all)
+          if (fullTable) {
+            fullTable[0].setState(fullTable[1])
+            Markloupe.setScrolls(moved)
+          }
+          if (fullChart) {
+            Markloupe.setFullscreen(fullChart, true)
+            Markloupe.mermaidZoom(fullChart, zoom)
+          }
           return all
         }
       }
     }
 
-    /** 自動更新前全螢幕的 Mermaid 圖表：重新開啟同一處的 paired；沒有對應或原始碼不同時，找原始碼相同、位置最接近的一張 */
-    restoreMermaidFull(paired, code, index, zoom) {
+    /** 更新後對應的圖表；paired 不是圖表時，取原始碼相同、位置最接近的一張 */
+    chartFor(paired, code, index) {
+      if (paired?.matches('.ml-mermaid')) return paired
       const wraps = [...this.article.querySelectorAll('.ml-mermaid')]
-      const same = wraps.filter(w => w.dataset.mlMermaidCode === code)
-      const wrap = same.includes(paired) ? paired : same.sort((a, b) => Math.abs(wraps.indexOf(a) - index) - Math.abs(wraps.indexOf(b) - index))[0]
-      if (!wrap) return
-      Markloupe.setFullscreen(wrap, true)
-      Markloupe.mermaidZoom(wrap, zoom)
+      const far = w => Math.abs(wraps.indexOf(w) - index)
+      return wraps.filter(w => w.dataset.mlMermaidCode === code).sort((a, b) => far(a) - far(b))[0]
+    }
+
+    /** 展開遮住 el 的章節與 <details> */
+    uncover(el) {
+      Markloupe.revealElement(this.article, el)
+      for (let d = el.closest('details'); d; d = d.parentElement.closest('details')) d.open = true
     }
 
     /** 本機文件裡指向不存在的本機檔案或資料夾的連結，加上 ml-link-broken 與提示 */
@@ -1191,7 +1206,12 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       // 切換後捲到畫面頂端的同一行；在頁首時留在頁首
       const line = scrollY > 0 ? (on ? this.readingTopLine() : Markloupe.rawTopLine(this.rawView, this.viewTop())) : null
       if (!this.panel.docked) this.panel.close(false)
+      if (on) this.hiddenScrolls = Markloupe.scrollsOf(this.article)
       root.classList.toggle('ml-raw', on)
+      if (!on) {
+        Markloupe.setScrolls(this.hiddenScrolls)
+        this.hiddenScrolls = null
+      }
       this.syncRawView()
       if (line == null) scrollTo(0, 0)
       else if (on) Markloupe.scrollToRawLine(this.rawView, line, this.viewTop())

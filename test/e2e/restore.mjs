@@ -93,6 +93,19 @@ await run(async () => {
     })
   })
 
+  await check('原始文字模式中更新：返回閱讀後，程式碼與表格維持橫向捲動的位置', async () => {
+    const code = fence('js', `const x = '${'a'.repeat(400)}'`)
+    await withDoc(`# T\n\n${code}`, async (pg, update) => {
+      const left = () => pg.$$eval('.ml-code pre', els => els.map(e => e.scrollLeft))
+      await pg.$eval('.ml-code pre', el => (el.scrollLeft = 120))
+      await pg.keyboard.press('r')
+      await update(`# T\n\n${fence('js', 'new()')}\n${code}`)
+      await update(`# T\n\n${fence('js', 'new()')}\n${code}\n結尾`)
+      await pg.keyboard.press('r')
+      assert.deepEqual(await left(), [0, 120])
+    })
+  })
+
   await check('更新後還原：前面插入表頭相同的表格時，排序與篩選留在原本的表格；全螢幕表格維持捲動位置', async () => {
     const table = first => `| 名稱 | 數量 |\n|---|---:|\n| ${first} | 30 |\n| b | 5 |\n| c | 120 |\n| d | 8 |\n| e | 60 |\n`
     await withDoc(`# T\n\n${table('a')}`, async (pg, update) => {
@@ -110,6 +123,37 @@ await run(async () => {
       await update(long)
       assert.equal(await pg.$eval('.ml-table-full .ml-table-scroll', el => el.scrollTop), 700)
     })
+  })
+
+  await check('更新後還原：同時插入表頭相同的表格並修改原本的，篩選仍留在原本的表格；程式碼也一樣', async () => {
+    const table = (name, n) => `| 名稱 | 數量 |\n|---|---:|\n| ${name} | 30 |\n| b | ${n} |\n| c | 120 |\n| d | 8 |\n| e | 60 |\n`
+    const code = (name, n) => fence('js', `const ${name} = 1\nshared()\n${name}(${n})\nreturn ${name}`)
+    await withDoc(`# T\n\n${table('a', 5)}\n${code('a', 5)}`, async (pg, update) => {
+      await pg.fill('.ml-table-filter', '0')
+      await pg.click('.ml-code-wrap-btn')
+      await update(`# T\n\n${table('z', 5)}\n${code('z', 5)}\n中間\n\n${table('a', 6)}\n${code('a', 6)}`)
+      assert.deepEqual(await pg.$$eval('.ml-table-filter', els => els.map(e => e.value)), ['', '0'])
+      assert.deepEqual(await pg.$$eval('.ml-code', els => els.map(e => e.classList.contains('ml-code-wrap-toggled'))), [false, true])
+    })
+  })
+
+  await check('更新後還原：全螢幕的表格或圖表移進摺疊的章節、收合的 <details> 時展開，離開後頁面可以捲動', async () => {
+    const table = '| 名稱 | 數量 |\n|---|---|\n| a | 1 |\n'
+    const chart = fence('mermaid', 'flowchart LR\n  A --> B')
+    for (const [block, cls] of [[table, 'ml-table'], [chart, 'ml-mermaid']]) {
+      for (const wrap of [s => s, s => `<details><summary>更多</summary>\n\n${s}\n</details>\n`]) {
+        await withDoc(`# T\n\n## 甲\n\n${block}\n## 乙\n\n內容\n`, async (pg, update) => {
+          if (cls === 'ml-mermaid') await pg.waitForSelector('.ml-mermaid-view svg', { timeout: 20000 })
+          await pg.locator('h2 .ml-fold').nth(1).click()
+          await pg.click(`.${cls}-full-btn`)
+          await update(`# T\n\n## 甲\n\n## 乙\n\n內容\n\n${wrap(block)}`)
+          const box = await pg.locator(`.${cls}-full`).boundingBox()
+          assert.ok(box?.height > 300, `${cls}：${box?.height}`)
+          await pg.keyboard.press('Escape')
+          assert.equal(await pg.evaluate(() => document.documentElement.classList.contains('ml-noscroll')), false)
+        })
+      }
+    }
   })
 
   await check('更新後還原：圖表顯示的原始碼與全螢幕的縮放；語法錯誤修好後顯示圖表', async () => {
@@ -140,14 +184,17 @@ await run(async () => {
     })
   })
 
-  await check('更新後還原：前面插入原始碼相同的圖表時，全螢幕的仍是原本那一張', async () => {
-    const chart = fence('mermaid', 'flowchart LR\n  A --> B')
+  await check('更新後還原：有原始碼相同的圖表時，插入另一張或修改這一張，全螢幕的仍是原本那一張', async () => {
+    const chartTo = to => fence('mermaid', `flowchart LR\n  A --> ${to}`)
+    const chart = chartTo('B')
     await withDoc(`# T\n\n## 甲\n\n${chart}\n## 乙\n\n${chart}`, async (pg, update) => {
       await pg.waitForFunction(() => document.querySelectorAll('.ml-mermaid-view svg').length === 2, null, { timeout: 20000 })
       const section = () => pg.$eval('.ml-mermaid-full', el => el.previousElementSibling.dataset.mlText)
       await pg.locator('.ml-mermaid-full-btn').first().click()
       assert.equal(await section(), '甲')
       await update(`# T\n\n## 新\n\n${chart}\n## 甲\n\n${chart}\n## 乙\n\n${chart}`)
+      assert.equal(await section(), '甲')
+      await update(`# T\n\n## 新\n\n${chart}\n## 甲\n\n${chartTo('C')}\n## 乙\n\n${chart}`)
       assert.equal(await section(), '甲')
     })
   })
@@ -202,6 +249,23 @@ await run(async () => {
       await pageUntil(pg, () => scrollY > 0, 3000)
       const near = await pg.$$eval('.markdown-body h2', els => els.filter(e => Math.abs(e.getBoundingClientRect().top - 70) < 30).map(e => e.nextElementSibling.textContent))
       assert.deepEqual(near, ['乙'])
+    })
+  })
+
+  await check('更新時開著的搜尋結果：選到的章節刪掉後改選相鄰的章節；沒有章節可選時按 Enter 不動作', async () => {
+    const sec = name => `## 摺疊${name}\n\n內容\n\n`
+    await withDoc(`# T\n\n${sec('甲')}${sec('乙')}`, async (pg, update) => {
+      const picked = () => pg.$$eval('#ml-hits [aria-selected=true]', els => els.map(e => e.textContent))
+      await pg.keyboard.press('/')
+      await pg.keyboard.type('摺疊')
+      await pg.keyboard.press('ArrowDown')
+      assert.match((await picked())[0], /摺疊乙/)
+      await update(`# T\n\n${sec('甲')}`)
+      assert.match((await picked())[0], /摺疊甲/)
+      await update('# T\n\n## 別的\n\n內容')
+      assert.deepEqual(await picked(), [])
+      await pg.keyboard.press('Enter')
+      assert.equal(await pg.locator('.ml-folded').count(), 0)
     })
   })
 

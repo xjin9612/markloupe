@@ -4,6 +4,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
 ;(() => {
   const SELECTOR = { headings: 'h1, h2, h3, h4, h5, h6', details: 'details', codes: '.ml-code', tables: '.ml-table' }
+  const WORD = /[\p{L}\p{N}]+/u
+  const MAX_COMPARES = 2500 // 第一行相同的區塊太多時不逐一比較內容
   const HEAD_LINES = 3 // 辨認章節時，標題加上後面內容的非空白行數
 
   /**
@@ -23,11 +25,24 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     return { el, line, name, first: own[0], all: own.join('\n'), rest: own.slice(1).join('\n') }
   }
 
+  /** 第一行以外，相同的行數加上開頭詞相同的行數（改寫一行時開頭通常還在）；沒有相同的行時為 0。只有符號的行不算 */
+  function likeness(a, b) {
+    const count = (xs, ys) => {
+      const has = new Set(ys)
+      return xs.filter(x => has.has(x)).length
+    }
+    const [as, bs] = [a, b].map(x => x.rest.split('\n').filter(s => WORD.test(s)))
+    const same = count(as, bs)
+    const head = s => WORD.exec(s)[0]
+    return same && same + count(as.map(head), bs.map(head))
+  }
+
   /** @param {keyof SELECTOR} kind */
   Markloupe.blocksOf = (article, kind, lines) => Array.from(article.querySelectorAll(SELECTOR[kind]), el => describe(kind, el, lines))
 
   /**
-   * 更新前的元素 → 更新後同一處的元素。依序以原文完全相同且只有一處、原文行號、名稱對應；已刪除的不在結果裡
+   * 更新前的元素 → 更新後同一處的元素；已刪除的不在結果裡。
+   * 依序比對：原文相同而且只有一處、同一行而且原文相同、第一行相同之中內容最接近的、同一行、名稱
    * @param {(line: number) => number} lineOf 見 Markloupe.lineMapper
    */
   Markloupe.pairBlocks = function (before, after, lineOf) {
@@ -50,12 +65,25 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     for (const [all, list] of was) if (list.length === 1 && now.get(all)?.length === 1) take(list[0], now.get(all)[0])
 
     const byLine = new Map(after.map(a => [a.line, a]))
-    for (const b of before) {
-      if (pairs.has(b.el) || b.line < 0) continue
-      const a = byLine.get(lineOf(b.line))
-      // 第一行改寫過而其餘也不同，是換成了別的內容
-      if (a && a.line >= 0 && left.has(a) && (a.first === b.first || a.rest === b.rest)) take(b, a)
+    const takeSameLine = accept => {
+      for (const b of before) {
+        if (pairs.has(b.el) || b.line < 0) continue
+        const a = byLine.get(lineOf(b.line))
+        if (a && a.line >= 0 && left.has(a) && accept(a, b)) take(b, a)
+      }
     }
+    takeSameLine((a, b) => a.all === b.all)
+
+    const rivals = group(left, 'first')
+    for (const [first, list] of group(before.filter(b => !pairs.has(b.el)), 'first')) {
+      const others = rivals.get(first) ?? []
+      if (list.length * others.length > MAX_COMPARES) continue
+      const scored = list.flatMap(b => others.map(a => ({ a, b, score: likeness(a, b) }))).filter(x => x.score)
+      for (const { a, b } of scored.sort((x, y) => y.score - x.score)) if (left.has(a) && !pairs.has(b.el)) take(b, a)
+    }
+
+    // 第一行改寫過而其餘也不同，是換成了別的內容
+    takeSameLine((a, b) => a.first === b.first || a.rest === b.rest)
 
     const named = group(left, 'name')
     for (const b of before) if (!pairs.has(b.el) && b.name !== undefined) take(b, named.get(b.name)?.find(a => left.has(a)))
@@ -65,11 +93,14 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
   /** 可以捲動的區塊裡，實際捲動的元素 */
   const scrollerOf = el => el.querySelector('.ml-table-scroll') ?? el.querySelector('pre')
 
-  /** 更新前捲動過的程式碼與表格；回傳在更新後還原的函式，傳入更新前後元素的對應 */
-  Markloupe.keepScrolls = function (blocks) {
-    const moved = blocks.map(({ el }) => [el, scrollerOf(el)]).map(([el, s]) => [el, s?.scrollLeft, s?.scrollTop]).filter(([, x, y]) => x || y)
-    return pairs => {
-      for (const [el, x, y] of moved) if (pairs.has(el)) scrollerOf(pairs.get(el)).scrollTo({ left: x, top: y, behavior: 'instant' })
-    }
+  /** 捲動過的程式碼與表格 → [x, y]。內文隱藏時（原始文字模式）量不到 */
+  Markloupe.scrollsOf = function (article) {
+    const all = Array.from(article.querySelectorAll('.ml-code, .ml-table'), el => [el, scrollerOf(el)])
+    return new Map(all.filter(([, s]) => s && (s.scrollLeft || s.scrollTop)).map(([el, s]) => [el, [s.scrollLeft, s.scrollTop]]))
+  }
+
+  /** @param {Map<Element, [number, number]>} scrolls 見 scrollsOf */
+  Markloupe.setScrolls = function (scrolls) {
+    for (const [el, [left, top]] of scrolls) scrollerOf(el).scrollTo({ left, top, behavior: 'instant' })
   }
 })()
