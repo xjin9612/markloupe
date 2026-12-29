@@ -27,6 +27,9 @@
   "foldSection": {
     "message": "折叠或展开这一节"
   },
+  "foldNested": {
+    "message": "引用与列表里的标题不能折叠"
+  },
   "copy": {
     "message": "复制"
   },

@@ -27,6 +27,9 @@
   "foldSection": {
     "message": "摺疊或展開這一節"
   },
+  "foldNested": {
+    "message": "引用與清單裡的標題不能摺疊"
+  },
   "copy": {
     "message": "複製"
   },

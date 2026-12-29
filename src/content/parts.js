@@ -64,6 +64,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       const folded = !!cur?.classList.contains('ml-folded')
       const hasLines = cur?.dataset.mlLine != null // 原文中以 HTML 寫的標題沒有行號，切不出章節
       const needSection = cur ? undefined : t('printSectionNoneTitle')
+      const nested = cur && cur.parentElement !== app.article ? t('foldNested') : undefined
       const key = k => (s.singleKeys ? k : undefined)
       const output = { busy: app.exporting }
       const print = { busy: !!app.paused }
@@ -81,7 +82,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         ],
         shell: Markloupe.SHELLS.map(v => ({ id: `shell-${v}`, label: t('shellOf', t(SHELL_LABELS[v])), icon: 'dock', on: s.shell === v, words: 'interface layout 版面 布局', run: () => app.setShell(v) })),
         section: [
-          { id: 'sectionFold', label: t(folded ? 'unfoldThis' : 'foldThis'), icon: folded ? 'unfold-all' : 'fold-all', words: 'fold section', disabled: needSection, run: () => app.foldSection(cur) },
+          { id: 'sectionFold', label: t(folded ? 'unfoldThis' : 'foldThis'), icon: folded ? 'unfold-all' : 'fold-all', words: 'fold section', disabled: needSection ?? nested, run: () => app.foldSection(cur) },
           { id: 'sectionCopy', label: t('headingCopy'), icon: 'copy', words: 'copy section', disabled: hasLines ? undefined : t('printSectionNoneTitle'), run: () => app.copyContent(cur) },
           { id: 'sectionLink', label: t('headingAnchor'), icon: 'link', words: 'anchor link 錨點 锚点', disabled: needSection, run: () => app.copyAnchor(cur) },
           { id: 'printSection', label: t('printThis'), icon: 'print', words: 'print pdf section', disabled: needSection, ...print, run: () => app.print({ section: cur }) },
