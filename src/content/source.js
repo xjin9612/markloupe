@@ -35,6 +35,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     return start < end ? [start, end] : null
   }
 
+  Markloupe.innerRange = inner
+
   /** 去掉範圍頭尾的空白行，至少保留一行 */
   function trim(lines, [start, end]) {
     while (start < end - 1 && !lines[start]?.trim()) start++

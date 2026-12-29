@@ -26,8 +26,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       // 「檔案」與「最近」只有本機文件才有：網路上的資料夾無法列出內容；
       // 面板畫在頁面的 DOM 裡，網頁上同源的視窗讀得到，最近的清單（其他文件的網址與標題）不能放在網頁上
       if (location.protocol === 'file:') {
-        this.files = new Markloupe.FileTree(() => this.search())
-        this.recent = new Markloupe.RecentList(() => this.search())
+        this.files = new Markloupe.FileTree(() => this.refreshHits())
+        this.recent = new Markloupe.RecentList(() => this.refreshHits())
       }
 
       this.ask = h('input', {
@@ -252,6 +252,22 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     loadLists() {
       if (this.files && !this.files.started) this.files.init()
       if (this.recent && !this.recent.started) this.recent.load()
+    }
+
+    /**
+     * 內文、檔案清單或最近的文件變了：重新搜尋，選取停在同一項
+     * @param {Map<Element, Element>} [pairs] 內文重新渲染時，更新前後元素的對應
+     */
+    refreshHits(pairs) {
+      if (!this.ask.value.trim()) return
+      const picked = this.hits[this.hitAt]
+      const same = x => (picked?.el ? x.el === (pairs ? pairs.get(picked.el) : picked.el) : !x.el && x.label === picked?.label && x.href === picked?.href)
+      const untouched = !pairs && !this.hitAt
+      const top = this.hitBox.scrollTop
+      this.search()
+      // 清單載入後可能有更符合的排到前面：還沒用方向鍵選過就停在第一項
+      this.pickHit(untouched ? 0 : Math.max(0, this.hits.findIndex(same)), false)
+      this.hitBox.scrollTop = top
     }
 
     search() {

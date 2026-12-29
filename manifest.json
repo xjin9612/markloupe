@@ -111,6 +111,7 @@
         "src/content/recent.js",
         "src/content/source.js",
         "src/content/changes.js",
+        "src/content/restore.js",
         "src/content/toc.js",
         "src/content/position.js",
         "src/content/print.js",

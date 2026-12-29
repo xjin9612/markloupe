@@ -504,6 +504,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.panel.setStats(Markloupe.readingStats(this.article)) // 在加上程式碼、表格等按鈕之前，按鈕文字才不會算進字數
       this.enableTaskBoxes()
       Markloupe.processAlerts(this.article)
+      this.detailsOpen = new Map(Array.from(this.article.querySelectorAll('details'), el => [el, el.open]))
       Markloupe.processCodeBlocks(this.article)
       this.drawn = Promise.all([Markloupe.renderMermaid(this.article, this.settings.mermaid), Markloupe.renderMath(this.article, this.settings.math)])
       Markloupe.processImages(this.article)
@@ -523,9 +524,10 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.staleToast?.close()
       // 選單的項目可能指向即將被換掉的標題、表格或圖表
       Markloupe.closeMenu({ restoreFocus: true })
-      const folded = Array.from(this.article.querySelectorAll(':scope > .ml-folded'), el => el.id)
-      const tableStates = this.tables.map(t => t.getState())
+      this.hideSelectBar()
+      const restore = this.keepState()
       const mermaidFull = this.article.querySelector('.ml-mermaid-full')
+      const mermaidZoom = mermaidFull && Markloupe.mermaidZoom(mermaidFull)
       const mermaidIndex = mermaidFull ? [...this.article.querySelectorAll('.ml-mermaid')].indexOf(mermaidFull) : -1
       // 全螢幕的表格與圖表鎖住頁面捲動、不佔版面，先解除才量得到閱讀位置，還原狀態時再套回
       document.documentElement.classList.remove('ml-noscroll')
@@ -540,24 +542,67 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       // 表格還原排序前標記，標在列上的 class 才會跟著列移動
       this.showChanges(old, src)
       this.syncRawView()
-      Markloupe.foldHeadings(this.article, folded)
       // 全螢幕的表格不佔版面：先還原其他狀態並捲到閱讀位置，最後才套回全螢幕
-      this.tables.forEach((t, i) => t.setState({ ...tableStates[i], full: false }))
+      const last = restore(Markloupe.lineMapper(old, src))
       const target = typeof pos === 'number' ? pos : { ...pos, line: Markloupe.mapLine(old, src, pos.line) }
       this.held = null
       if (rawMode) Markloupe.scrollToRawPosition(this.rawView, target, this.viewTop())
       else this.holdPosition(target)
-      this.tables.forEach((t, i) => tableStates[i]?.full && t.setState(tableStates[i]))
-      if (mermaidFull) this.restoreMermaidFull(mermaidFull.dataset.mlMermaidCode, mermaidIndex)
+      const pairs = last()
+      if (mermaidFull) this.restoreMermaidFull(pairs.get(mermaidFull), mermaidFull.dataset.mlMermaidCode, mermaidIndex, mermaidZoom)
       Markloupe.tools.near()
+      this.panel.refreshHits(pairs)
     }
 
-    /** 自動更新前全螢幕的 Mermaid 圖表：找原文相同、位置最接近的一張重新開啟 */
-    restoreMermaidFull(code, index) {
+    /**
+     * 記下重新渲染會失去的狀態：摺疊、展開的 <details>、程式碼的換行與捲動、圖表顯示的原始碼、表格、目錄的捲動與焦點
+     * @returns {(lineOf: (line: number) => number) => () => Map<Element, Element>} 重新渲染後還原；回傳的函式在捲到閱讀位置後呼叫，結果是更新前後元素的對應
+     */
+    keepState() {
+      const { article } = this
+      const blocks = kind => Markloupe.blocksOf(article, kind, this.lines())
+      const headings = blocks('headings')
+      const codes = blocks('codes')
+      const tables = blocks('tables')
+      const folded = headings.filter(b => b.el.classList.contains('ml-folded'))
+      const flipped = codes.filter(b => b.el.classList.contains('ml-code-wrap-toggled'))
+      const sources = codes.filter(b => Markloupe.mermaidSourceChosen(b.el))
+      const states = this.tables.map(t => [t.el, t.getState()])
+      const scrolls = Markloupe.keepScrolls([...codes, ...tables])
+      // 只還原使用者動過的，其餘照原文寫的展開或收起
+      const toggled = [...article.querySelectorAll('details')].filter(el => el.open !== this.detailsOpen.get(el))
+      const details = toggled.length ? blocks('details') : []
+      const toc = this.toc.keep()
+      return lineOf => {
+        const now = {}
+        for (const [kind, before] of Object.entries({ headings, codes, tables, details })) now[kind] = before.length ? Markloupe.pairBlocks(before, blocks(kind), lineOf) : new Map()
+        for (const el of toggled) if (now.details.has(el)) now.details.get(el).open = el.open
+        for (const { el } of flipped) now.codes.get(el)?.classList.add('ml-code-wrap-toggled')
+        for (const { el } of sources) if (now.codes.get(el)?.matches('.ml-mermaid')) Markloupe.showMermaidSource(now.codes.get(el), true)
+        const tableOf = new Map(this.tables.map(t => [t.el, t]))
+        const kept = states.map(([el, st]) => [tableOf.get(now.tables.get(el)), st]).filter(([t]) => t)
+        for (const [t, st] of kept) t.setState({ ...st, full: false })
+        const all = new Map([...now.headings, ...now.codes, ...now.tables])
+        scrolls(all) // 收合之後就捲不動，要在摺疊之前
+        Markloupe.foldHeadings(article, folded.map(b => now.headings.get(b.el)))
+        return () => {
+          toc(now.headings)
+          const full = kept.filter(([, st]) => st.full)
+          for (const [t, st] of full) t.setState(st)
+          if (full.length) scrolls(all)
+          return all
+        }
+      }
+    }
+
+    /** 自動更新前全螢幕的 Mermaid 圖表：重新開啟同一處的 paired；沒有對應或原始碼不同時，找原始碼相同、位置最接近的一張 */
+    restoreMermaidFull(paired, code, index, zoom) {
       const wraps = [...this.article.querySelectorAll('.ml-mermaid')]
       const same = wraps.filter(w => w.dataset.mlMermaidCode === code)
-      const wrap = same.sort((a, b) => Math.abs(wraps.indexOf(a) - index) - Math.abs(wraps.indexOf(b) - index))[0]
-      if (wrap) Markloupe.setFullscreen(wrap, true)
+      const wrap = same.includes(paired) ? paired : same.sort((a, b) => Math.abs(wraps.indexOf(a) - index) - Math.abs(wraps.indexOf(b) - index))[0]
+      if (!wrap) return
+      Markloupe.setFullscreen(wrap, true)
+      Markloupe.mermaidZoom(wrap, zoom)
     }
 
     /** 本機文件裡指向不存在的本機檔案或資料夾的連結，加上 ml-link-broken 與提示 */
@@ -907,9 +952,15 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       document.addEventListener('selectionchange', () => getSelection().isCollapsed && (bar.hidden = true))
     }
 
-    async copySelection(kind) {
+    /** 內容換掉後，記下的選取範圍指到別的地方，不能再複製 */
+    hideSelectBar() {
       this.selectBar.hidden = true
+      this.selRange = null
+    }
+
+    async copySelection(kind) {
       const range = this.selRange
+      this.hideSelectBar()
       if (!range) return
       const r = document.documentElement.classList.contains('ml-raw') ? Markloupe.rawSelectionRange(this.rawView, range) : Markloupe.selectionRange(this.article, range, this.lines())
       if (!r) return Markloupe.toast(t('locationUnknown'))
@@ -1217,6 +1268,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         el.dataset.n = i + 1
         frag.append(el)
       })
+      this.hideSelectBar()
       this.rawView.replaceChildren(frag)
       this.rawView.style.setProperty('--ml-gutter', `${String(lines.length).length}ch`)
       this.rawView.title = t('rawLineTitle')

@@ -115,7 +115,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       return this.app.tables
         .filter(x => x.filterInput)
         .slice(0, 40)
-        .map(x => ({ id: 'tableFilter', label: t('tableFilterNamed', Markloupe.sectionTitle(x.el)), icon: 'filter', words: 'table filter 表格', run: () => this.app.focusFilter(x) }))
+        .map(x => ({ id: 'tableFilter', label: t('tableFilterNamed', Markloupe.sectionTitle(x.el)), icon: 'filter', el: x.el, words: 'table filter 表格', run: () => this.app.focusFilter(x) }))
     }
 
     /* ---------- 頁面的零件；每一個都有 el 與 sync（狀態變了就更新） ---------- */
@@ -283,13 +283,13 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     }
 
     /* ---------- 搜尋：章節、功能、檔案、最近一起找 ---------- */
-    /** @returns {Array<[group: string, Array<{label: string, sub?: string, icon: string, key?: string, on?: boolean, run?: () => void, href?: string}>]>} 最符合的一組在前 */
+    /** @returns {Array<[group: string, Array<{label: string, sub?: string, icon: string, key?: string, on?: boolean, run?: () => void, href?: string, el?: Element}>]>} 最符合的一組在前；el：結果指向的標題或表格 */
     find(q) {
       const { app } = this
       const { toc, files, recent } = app.panel
       const commands = [...Object.values(this.actions()).flat(), ...this.tableActions()].filter(a => !a.busy && !a.disabled)
       const groups = [
-        [t('searchHeadings'), toc.items.map((it, i) => ({ label: it.heading.dataset.mlText, icon: 'section', item: i, run: () => toc.go(it), s: best(q, it.text) }))],
+        [t('searchHeadings'), toc.items.map((it, i) => ({ label: it.heading.dataset.mlText, icon: 'section', item: i, el: it.heading, run: () => toc.go(it), s: best(q, it.text) }))],
         [t('tabDo'), commands.map(a => ({ ...a, s: best(q, a.label, a.words) }))],
         ...(files ? [[t('tabFiles'), files.loaded().map(f => ({ label: f.name, sub: f.dir, icon: 'file', on: f.current, href: f.url, s: best(q, f.name, f.dir) }))]] : []),
         ...(recent ? [[t('tabRecent'), recent.entries().map(e => ({ label: e.name, sub: e.where, icon: 'clock', on: e.current, href: e.url, s: best(q, e.name, e.where) }))]] : []),

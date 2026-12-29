@@ -111,6 +111,10 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
   const ZOOM_MIN = 0.25
   const ZOOM_MAX = 8
 
+  const zooms = new WeakMap() // 圖表 → 讀取或設定全螢幕的縮放與位移
+  /** 全螢幕圖表的縮放與位移；傳入 state 時改成那個狀態 */
+  Markloupe.mermaidZoom = (wrap, state) => zooms.get(wrap)?.(state)
+
   function fullscreenControls(wrap) {
     const view = () => wrap.querySelector('.ml-mermaid-view')
     let zoom = 1
@@ -121,6 +125,13 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       wrap.style.setProperty('--ml-pan-x', `${x}px`)
       wrap.style.setProperty('--ml-pan-y', `${y}px`)
     }
+    zooms.set(wrap, state => {
+      if (state) {
+        ;({ zoom, x, y } = state)
+        apply()
+      }
+      return { zoom, x, y }
+    })
     /** 以畫面上的 (cx, cy) 為中心縮放到 next 倍 */
     const zoomAt = (next, cx, cy) => {
       next = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, next))
@@ -327,6 +338,9 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     wrap.classList.toggle('ml-mermaid-source', on)
     syncSource(wrap)
   }
+  Markloupe.showMermaidSource = showSource
+  /** 使用者切到原始碼；語法錯誤時自動顯示的不算 */
+  Markloupe.mermaidSourceChosen = wrap => wrap.classList.contains('ml-mermaid-source') && !wrap.querySelector('.ml-mermaid-error')
 
   function setSvg(wrap, svg, theme) {
     const view = wrap.querySelector('.ml-mermaid-view')

@@ -164,10 +164,10 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     notify(article)
   }
 
-  /** 摺疊 ids 中仍可摺疊的標題，全部完成後通知一次 */
-  Markloupe.foldHeadings = function (article, ids) {
-    const want = new Set(ids)
-    const changed = foldableHeadings(article).filter(el => want.has(el.id) && fold(el, true))
+  /** 摺疊 headings 中可摺疊的標題，全部完成後通知一次 */
+  Markloupe.foldHeadings = function (article, headings) {
+    const want = new Set(headings)
+    const changed = foldableHeadings(article).filter(el => want.has(el) && fold(el, true))
     if (changed.length) notify(article)
   }
 
