@@ -177,6 +177,69 @@ await run(async () => {
     })
   })
 
+  await check('更新後還原：兩章的內容互換或輪換時跟著內容走；內容依序移到下一章時留在原本的章節', async () => {
+    const rows = { 亞洲: ['Taipei', 'Tokyo', 'Seoul', 'Osaka', 'Bangkok'], 歐洲: ['Paris', 'Berlin', 'Rome', 'Madrid', 'Vienna'], 美洲: ['Lima', 'Quito', 'Bogota', 'Havana', 'Boston'], 非洲: ['Cairo', 'Lagos', 'Accra', 'Tunis', 'Dakar'] }
+    const table = (name, n = 1) => `| 城市 | 數量 |\n|---|---:|\n${rows[name].map((r, i) => `| ${r} | ${i ? i * 10 : n} |`).join('\n')}\n`
+    const doc = (...bodies) => `# T\n\n${bodies.map((b, i) => `## 第 ${i} 章\n\n${b}\n`).join('')}`
+    const [asia, europe, america, africa] = Object.keys(rows).map(name => table(name))
+    const similar = n => table('亞洲', n).replace('Seoul', 'Busan').replace('Osaka', 'Kyoto')
+    const plus = (t, ...names) => t + names.map(n => `| ${n} | 0 |\n`).join('')
+    const totals = ['Other', 'Total', 'Tax', 'Fee', 'Net', 'Sum']
+    for (const [name, before, after, want] of [
+      ['互換', [asia, europe], [europe, asia], ['', 'Taipei']],
+      ['互換後各改一列', [asia, europe], [table('歐洲', 2), table('亞洲', 2)], ['', 'Taipei']],
+      ['三章輪換', [asia, europe, america], [europe, america, asia], ['', '', 'Taipei']],
+      ['互換並新增第三張', [asia, europe], [`${europe}\n${america}`, asia], ['', '', 'Taipei']],
+      ['互換並修改第三張', [`${asia}\n${america}`, europe], [`${europe}\n${table('美洲', 2)}`, asia], ['', '', 'Taipei']],
+      ['互換並修改第三張，第三張和換走的有相同的列', [`${asia}\n${similar(1)}`, europe], [`${europe}\n${similar(2)}`, asia], ['', '', 'Taipei']],
+      ['三章輪換並新增', [asia, europe, america], [`${europe}\n${africa}`, america, asia], ['', '', '', 'Taipei']],
+      ['互換並新增第三張，三張有相同的列', [plus(asia, 'Other'), plus(europe, 'Other')], [`${plus(europe, 'Other')}\n${plus(america, 'Other')}`, plus(asia, 'Other')], ['', '', 'Taipei']],
+      ['互換並新增第三張，只和換走的有相同的列', [plus(asia, 'Other'), europe], [`${europe}\n${plus(america, 'Other')}`, plus(asia, 'Other')], ['', '', 'Taipei']],
+      ['互換並新增第三張，三張大半的列相同', [plus(asia, ...totals), plus(europe, ...totals)], [`${plus(europe, ...totals)}\n${plus(america, ...totals)}`, plus(asia, ...totals)], ['', '', 'Taipei']],
+      ['依序移到下一章', [asia, europe], [america, asia], ['Taipei', '']],
+      ['依序移到下一章並新增', [asia, europe], [`${america}\n${africa}`, asia], ['Taipei', '', '']],
+      ['互相複製到對方的章節後修改', [asia, europe], [`${table('亞洲', 2)}\n${europe}`, `${table('歐洲', 2)}\n${asia}`], ['Taipei', '', '', '']],
+    ]) {
+      await withDoc(doc(...before), async (pg, update) => {
+        await pg.locator('.ml-table-filter').first().fill('Taipei')
+        await update(doc(...after))
+        assert.deepEqual(await pg.$$eval('.ml-table-filter', els => els.map(e => e.value)), want, name)
+      })
+    }
+
+    const chapters = (...bodies) => doc(...bodies.map(b => `### 範例\n\n${b}\n`))
+    await withDoc(chapters('甲', '乙'), async (pg, update) => {
+      await pg.locator('h3 .ml-fold').first().click()
+      await update(chapters('乙', '甲'))
+      assert.deepEqual(await pg.$$eval('.markdown-body h3', els => els.map(e => e.classList.contains('ml-folded'))), [false, true], '同名的小節')
+    })
+  })
+
+  await check('更新後還原：複製到別的章節後，改寫原本的圖表或表頭，狀態不會跑到複製的那一份', async () => {
+    const chart = body => fence('mermaid', body)
+    const other = chart('sequenceDiagram\n  Bob->>Al: hi')
+    const start = 'flowchart LR\n  A[Start] --> B[Done]'
+    for (const [name, before, after, rest] of [
+      ['單行', 'flowchart LR; A-->B', 'flowchart LR; A-->C', ''],
+      ['方向與節點都改', start, 'flowchart TD\n  X[Begin] --> Y[End]', ''],
+      ['同一章還有另一張', start, 'flowchart TD\n  X[Begin] --> Y[End]', `\n${other}`],
+    ]) {
+      await withDoc(`# T\n\n## 原本\n\n${chart(before)}${rest}`, async (pg, update) => {
+        await pg.waitForSelector('.ml-mermaid-view svg', { timeout: 20000 })
+        await pg.locator('.ml-mermaid-full-btn').first().click()
+        await update(`# T\n\n## 複製\n\n${chart(before)}\n## 原本\n\n${chart(after)}${rest}`)
+        assert.equal(await pg.$eval('.ml-mermaid-full', el => [...document.querySelectorAll('.ml-mermaid')].indexOf(el)), 1, name)
+      })
+    }
+
+    const table = head => `| ${head} | 數量 |\n|---|---:|\n| a | 1 |\n| b | 2 |\n| c | 3 |\n| d | 4 |\n| e | 5 |\n`
+    await withDoc(`# T\n\n## 原本\n\n${table('名稱')}`, async (pg, update) => {
+      await pg.fill('.ml-table-filter', 'a')
+      await update(`# T\n\n## 複製\n\n${table('名稱')}\n## 原本\n\n${table('品名')}`)
+      assert.deepEqual(await pg.$$eval('.ml-table-filter', els => els.map(e => e.value)), ['', ''])
+    })
+  })
+
   await check('更新後還原：全螢幕的表格或圖表移進摺疊的章節、收合的 <details> 時展開，離開後頁面可以捲動', async () => {
     const table = '| 名稱 | 數量 |\n|---|---|\n| a | 1 |\n'
     const chart = fence('mermaid', 'flowchart LR\n  A --> B')

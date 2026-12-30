@@ -10,7 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - opened or closed `<details>`, front matter and foldable callouts
   - the horizontal scroll position of code blocks and tables, and the wrapping of a single code block
   - diagrams shown as source, and which diagram is full screen and its zoom, even when you edit that diagram
-  - sorting and filters of a table when another table is added above it, even when both have the same header
+  - sorting and filters of a table when another table is added above it, even when both have the same header, and when tables are swapped between sections
   - the folded section when another section with the same title is added above it, or when its title changes
   - the scroll position and keyboard focus in the outline
 - When the file changes while text is selected, the copy buttons are hidden. They used to stay and copy the wrong lines
