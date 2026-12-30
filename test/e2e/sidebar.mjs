@@ -432,6 +432,36 @@ await run(async () => {
       await pg.close()
     }
   })
+  await check('清單標題旁的「清除」：側邊欄與 popup 都清除最近的紀錄、保留釘選，可以復原；清單空了就不顯示', async () => {
+    const saved = await sw.evaluate(() => chrome.storage.local.get([Markloupe.RECENT_KEY, Markloupe.PINNED_KEY]))
+    const entry = n => ({ url: `file:///d/${n}.md`, title: n, at: 1 })
+    const lists = () => sw.evaluate(async () => { const s = await chrome.storage.local.get([Markloupe.RECENT_KEY, Markloupe.PINNED_KEY]); return [s[Markloupe.RECENT_KEY], s[Markloupe.PINNED_KEY]].map(l => l.map(e => e.title).filter(t => /^[ap]\d$/.test(t)).join()) })
+    const pg = await openDoc()
+    const pop = await ctx.newPage()
+    try {
+      await sw.evaluate(([r, p]) => chrome.storage.local.set({ [Markloupe.RECENT_KEY]: r, [Markloupe.PINNED_KEY]: p }), [['a1', 'a2'].map(entry), [entry('p1')]])
+      await gotoPopup(pop)
+      for (const [doc, button, undo] of [[pg, '.ml-recent-head button', '.ml-toast button'], [pop, '#recent-head button', '#status button']]) {
+        await doc.bringToFront()
+        if (doc === pg) {
+          await pg.click('.ml-side-tabs button:has-text("最近")')
+          // 清單可能比回覆先更新，固定成這個順序
+          await inContentScript(pg, "{ const r = Markloupe.app.panel.recent, send = r.send; r.send = async m => { const res = await send.call(r, m); await new Promise(done => setTimeout(done, 300)); return res } }")
+        }
+        await doc.click(button)
+        await doc.waitForSelector(button, { state: 'hidden' })
+        assert.deepEqual(await lists(), ['', 'p1'])
+        if (doc === pg) assert.equal(await pg.evaluate(() => document.activeElement.textContent.trim()), '最近', '焦點移到分頁標籤')
+        await doc.click(undo)
+        await doc.waitForSelector(button)
+        assert.deepEqual(await lists(), ['a1,a2', 'p1'])
+      }
+    } finally {
+      await sw.evaluate(s => chrome.storage.local.set(s), { 'markloupe:recent': saved['markloupe:recent'] || [], 'markloupe:pinned': saved['markloupe:pinned'] || [] })
+      await pop.close()
+      await pg.close()
+    }
+  })
   await check('最近的清單讀不到時說明，切換分頁回來就再讀一次', async () => {
     const pg = await openDoc()
     try {
@@ -562,7 +592,7 @@ await run(async () => {
         await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false })
         const rows = await rp.$$eval('.ml-recent-list > li', els => els.map(li => `${li.className.includes('active') ? '*' : ''}${li.querySelector('.ml-files-name')?.textContent ?? li.textContent}`))
         const title = await rp.title()
-        assert.deepEqual(rows, ['釘選', '網頁文件', '最近開過', `*${title}`, '另一份'])
+        assert.deepEqual(rows, ['釘選', '網頁文件', '最近開過清除', `*${title}`, '另一份'])
         // 搜尋
         await rp.keyboard.press('/')
         await rp.keyboard.type('另一')

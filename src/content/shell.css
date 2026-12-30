@@ -173,6 +173,8 @@ html.markloupe .active > .ml-row > .ml-icon { color: inherit; }
 html.markloupe .active :is(.ml-recent-where, .ml-toc-tasks) { color: color-mix(in srgb, var(--muted) 70%, var(--fg)); }
 html.markloupe .ml-group { position: relative; padding: 12px 10px 4px; color: var(--muted); font-size: 13px; line-height: 1.5; }
 html.markloupe .ml-group b { color: var(--fg); font-weight: 600; }
+html.markloupe .ml-recent-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
+html.markloupe .ml-recent-head .ml-lk { min-height: 28px; padding: 0 9px; font-size: 12px; }
 html.markloupe :is(.ml-hits, .ml-page, .ml-pop, .ml-files-list) > .ml-group:first-child { padding-top: 2px; }
 
 /* 目錄 */
@@ -748,6 +750,7 @@ html.markloupe .ml-rail > .ml-bar { inset: 0 auto 0 -1px; width: 2px; height: au
   html.markloupe .ml-toc-list .ml-row { padding-block: 12px; }
   html.markloupe .ml-toc-tasks { top: 12px; }
   html.markloupe .ml-step .ml-button { width: 48px; min-height: 44px; }
+  html.markloupe .ml-recent-head .ml-lk { min-height: 44px; }
   html.markloupe .ml-foot { min-height: 48px; }
   html.markloupe .ml-foot :is(.ml-button, .ml-x) { min-width: 44px; height: 44px; min-height: 44px; }
   html.markloupe .ml-toast.ml-in-host { top: 9px; height: 46px; } /* 扣掉上下的框線後仍放得下按鈕 */

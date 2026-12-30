@@ -249,6 +249,12 @@
   "undo": {
     "message": "復原"
   },
+  "restored": {
+    "message": "已復原"
+  },
+  "undoStale": {
+    "message": "無法復原：之後又有改動"
+  },
   "cancel": {
     "message": "取消"
   },
@@ -504,6 +510,9 @@
   "docxTemplateRemove": {
     "message": "不使用範本"
   },
+  "docxTemplateRemoved": {
+    "message": "已不使用範本"
+  },
   "docxTemplateHint": {
     "message": "套用範本的樣式，沒有的部分用上面的設定。範本只存在這台電腦。"
   },
@@ -533,6 +542,15 @@
   },
   "recentClear": {
     "message": "清除最近紀錄"
+  },
+  "recentClearShort": {
+    "message": "清除"
+  },
+  "recentCleared": {
+    "message": "已清除最近紀錄"
+  },
+  "recentFilesHint": {
+    "message": "關閉時會清除最近紀錄，釘選的保留。"
   },
   "recentPin": {
     "message": "釘選"
@@ -971,6 +989,9 @@
   },
   "colorReset": {
     "message": "重設顏色"
+  },
+  "colorsReset": {
+    "message": "已重設顏色"
   },
   "colorInvalid": {
     "message": "請輸入色碼，例如 #1e1e2e"

@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-import { check, chromium, ctx, errors, exportFrom, extDir, extId, fontOf, gotoPopup, localMd, localUrl, openDoc, page, pageUntil, popupPage, port, root, run, setMacLanguage, shotDir, sw, temp, until, work } from './harness.mjs'
+import { check, chromium, ctx, errors, exportFrom, extDir, extId, fontOf, gotoPopup, opened, localMd, localUrl, openDoc, page, pageUntil, popupPage, port, root, run, setMacLanguage, shotDir, sw, temp, until, work } from './harness.mjs'
 
 await run(async () => {
   await check('用編輯器開啟：預設不顯示；選 VS Code 後跳到目前章節的行號；自訂網址不能用網頁協定', async () => {
@@ -284,19 +284,426 @@ await run(async () => {
     const key = await sw.evaluate(() => Markloupe.POS_KEY)
     const read = () => sw.evaluate(async key => (await chrome.storage.local.get(key))[key], key)
     await sw.evaluate(key => chrome.storage.local.set({ [key]: { 'file:///a.md': { line: 3, gap: 0 } } }), key)
-    const refused = await sw.evaluate(() => HANDLERS['clear-positions']({}, { url: 'file:///a.md' }))
+    const refused = await sw.evaluate(() => HANDLERS.clear({ what: 'positions' }, { url: 'file:///a.md' }))
     assert.equal(refused.status, 'error')
     assert.ok(await read())
     await popupPage(pop, 'reading')
     const kept = await pop.isChecked('[name=rememberScroll]')
     await pop.click('#positions-clear')
-    await pop.waitForFunction(() => document.querySelector('#status').textContent === '已清除閱讀位置')
+    await pop.waitForFunction(() => document.querySelector('#status span').textContent === '已清除閱讀位置')
     assert.equal(await read(), undefined)
+    // 清除之後又讀了別的文件，再復原：兩邊都留下
+    await sw.evaluate(key => chrome.storage.local.set({ [key]: { 'file:///b.md': { line: 5, gap: 0 } } }), key)
+    await pop.click('#status button')
+    await pop.waitForFunction(() => document.querySelector('#status').textContent === '已復原')
+    assert.deepEqual(await read(), { 'file:///a.md': { line: 3, gap: 0 }, 'file:///b.md': { line: 5, gap: 0 } })
+    assert.equal((await sw.evaluate(() => HANDLERS.restore({ what: 'positions' }, { url: 'file:///a.md' }))).status, 'error')
+    // 清除之後又讀過的文件算新的：記滿 300 份時，先丟掉別的
+    const full = await sw.evaluate(async key => {
+      const own = { url: chrome.runtime.getURL('') }
+      await chrome.storage.local.set({ [key]: Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`file:///${i}.md`, { line: i, gap: 0 }])) })
+      const { undo } = await HANDLERS.clear({ what: 'positions' }, own)
+      for (const n of [0, 300]) await HANDLERS['save-position']({ pos: { line: 999, gap: 0 } }, { url: `file:///${n}.md` })
+      await HANDLERS.restore({ what: 'positions', undo }, own)
+      const all = (await chrome.storage.local.get(key))[key]
+      return [Object.keys(all).length, all['file:///0.md']?.line, all['file:///1.md']?.line, all['file:///300.md']?.line]
+    }, key)
+    assert.deepEqual(full, [300, 999, undefined, 999])
+    await sw.evaluate(key => chrome.storage.local.remove(key), key)
     // 按鈕與開關在同一列：點文字是切換開關，不是按按鈕
     assert.equal(await pop.isChecked('[name=rememberScroll]'), kept)
     await pop.click('[data-i18n=optRememberScroll]')
     assert.equal(await pop.isChecked('[name=rememberScroll]'), !kept)
     await pop.click('[data-i18n=optRememberScroll]')
+  })
+  await check('popup：清除最近紀錄、關閉記錄、重設顏色、不使用範本都可以復原', async () => {
+    // 其他測試開著的文件也可能在這時記進最近的紀錄
+    const get = async name => {
+      const value = await sw.evaluate(async name => (await chrome.storage.local.get(Markloupe[name]))[Markloupe[name]], name)
+      return Array.isArray(value) ? value.filter(e => e.url.startsWith('file:///d/')) : value
+    }
+    const put = (name, value) => sw.evaluate(([name, value]) => chrome.storage.local.set({ [Markloupe[name]]: value }), [name, value])
+    const settings = () => sw.evaluate(() => Markloupe.loadSettings())
+    const undo = async text => {
+      await pop.waitForFunction(text => document.querySelector('#status span')?.textContent === text, text)
+      await pop.click('#status button')
+      await pop.waitForFunction(() => document.querySelector('#status').textContent === '已復原')
+    }
+    const list = [1, 2].map(i => ({ url: `file:///d/r${i}.md`, title: `r${i}`, at: i }))
+    const colors = { light: { bg: '#fafafa', fg: '#111111', accent: '#aa0000' }, dark: { bg: '#101010', fg: '#eeeeee', accent: '#ff8800' } }
+    const template = { name: '範本.docx', styles: '<w:styles/>' }
+    try {
+      await put('RECENT_KEY', list)
+      await put('DOCX_TEMPLATE_KEY', template)
+      await sw.evaluate(customColors => Markloupe.saveSettings({ customColors }), colors)
+      await gotoPopup(pop)
+      await popupPage(pop, 'more')
+      await pop.click('#recent-clear')
+      await until(async () => (await get('RECENT_KEY')).length === 0)
+      await undo('已清除最近紀錄')
+      assert.deepEqual(await get('RECENT_KEY'), list)
+
+      await pop.click('[name=recentFiles]')
+      await until(async () => (await get('RECENT_KEY')).length === 0)
+      await undo('已清除最近紀錄')
+      assert.deepEqual(await get('RECENT_KEY'), list)
+      assert.equal((await settings()).recentFiles, true)
+      await until(() => pop.isChecked('[name=recentFiles]')) // 先說明結果，畫面隨後才更新
+
+      await popupPage(pop, 'word')
+      await pop.click('#docx-template-remove')
+      await until(async () => !(await get('DOCX_TEMPLATE_KEY')))
+      await undo('已不使用範本')
+      assert.deepEqual(await get('DOCX_TEMPLATE_KEY'), template)
+      await until(async () => (await pop.textContent('#docx-template-name')) === '範本.docx')
+
+      await gotoPopup(pop)
+      await pop.click('.pal[data-palette=custom]')
+      await pop.click('#cc-reset')
+      await until(async () => (await settings()).customColors.light.bg === '#ffffff')
+      await undo('已重設顏色')
+      assert.deepEqual((await settings()).customColors, colors)
+    } finally {
+      await sw.evaluate(async () => {
+        await chrome.storage.local.remove([Markloupe.RECENT_KEY, Markloupe.DOCX_TEMPLATE_KEY])
+        await Markloupe.saveSettings({ recentFiles: true, palette: 'github', customColors: Markloupe.DEFAULTS.customColors })
+      })
+      await gotoPopup(pop)
+    }
+  })
+  await check('清除與復原：別處又清除或改過時不蓋掉，只完成一半時算失敗，復原失敗可以再按', async () => {
+    const settings = () => sw.evaluate(() => Markloupe.loadSettings())
+    const titles = async () => (await sw.evaluate(async () => (await chrome.storage.local.get(Markloupe.RECENT_KEY))[Markloupe.RECENT_KEY])).map(e => e.title).filter(t => /^u\d$/.test(t)).join()
+    const recents = (...names) => sw.evaluate(list => chrome.storage.local.set({ [Markloupe.RECENT_KEY]: list }), names.map(n => ({ url: `file:///d/${n}.md`, title: n, at: 1 })))
+    const template = name => sw.evaluate(name => chrome.storage.local.set({ [Markloupe.DOCX_TEMPLATE_KEY]: { name } }), name)
+    /** 只讓寫入這個鍵的失敗；null 時恢復 */
+    const block = key => sw.evaluate(key => {
+      const { local } = chrome.storage
+      self.realSet ??= local.set
+      local.set = key ? items => (Markloupe[key] in items ? Promise.reject(new Error('QUOTA_BYTES')) : self.realSet.call(local, items)) : self.realSet
+    }, key)
+    const says = async (pg, text) => {
+      await pg.waitForFunction(text => document.querySelector('#status span')?.textContent === text, text)
+    }
+    const other = await ctx.newPage()
+    try {
+      // 清單沒清掉：設定也不改，不說已清除
+      await recents('u1')
+      await gotoPopup(pop)
+      await popupPage(pop, 'more')
+      await block('RECENT_KEY')
+      await pop.click('[name=recentFiles]')
+      await says(pop, '無法儲存，請再試一次')
+      assert.deepEqual([await titles(), (await settings()).recentFiles], ['u1', true])
+      await until(() => pop.isChecked('[name=recentFiles]'))
+      await block(null)
+
+      // 復原失敗時什麼都不變，按鈕還在，可以再按
+      await pop.click('[name=recentFiles]')
+      await says(pop, '已清除最近紀錄')
+      await block('RECENT_KEY')
+      await pop.click('#status button')
+      await says(pop, '無法儲存，請再試一次')
+      assert.equal((await settings()).recentFiles, false)
+      await block(null)
+      await pop.click('#status button')
+      await says(pop, '已復原')
+      assert.deepEqual([await titles(), (await settings()).recentFiles], ['u1', true])
+      await until(() => pop.isChecked('[name=recentFiles]'))
+
+      // 清除之後才在別處關閉記錄：不放回去
+      await pop.click('#recent-clear')
+      await says(pop, '已清除最近紀錄')
+      await gotoPopup(other)
+      await popupPage(other, 'more')
+      await other.click('[name=recentFiles]')
+      await until(async () => !(await settings()).recentFiles)
+      await pop.bringToFront()
+      await pop.click('#status button')
+      await says(pop, '無法復原：之後又有改動')
+      assert.equal(await titles(), '')
+      await sw.evaluate(() => Markloupe.saveSettings({ recentFiles: true }))
+
+      // 清除當下別處才開的文件也在復原的範圍裡
+      await recents('u1')
+      const back = await sw.evaluate(async () => {
+        const own = { url: chrome.runtime.getURL('') }
+        const visit = HANDLERS['record-visit']({ title: 'u2' }, { url: 'file:///d/u2.md' })
+        const { undo } = await HANDLERS.clear({ what: 'recent-off' }, own)
+        await visit
+        return (await HANDLERS.restore({ what: 'recent', undo }, own)).status
+      })
+      assert.deepEqual([back, await titles()], ['ok', 'u2,u1'])
+
+      // 範本：別處已經換上新的
+      await template('甲')
+      await gotoPopup(pop)
+      await popupPage(pop, 'word')
+      await pop.click('#docx-template-remove')
+      await says(pop, '已不使用範本')
+      await template('乙')
+      await pop.click('#status button')
+      await says(pop, '無法復原：之後又有改動')
+      assert.equal(await sw.evaluate(async () => (await chrome.storage.local.get(Markloupe.DOCX_TEMPLATE_KEY))[Markloupe.DOCX_TEMPLATE_KEY].name), '乙')
+
+      // 顏色：popup 開著時別處改過的一起復原，重設之後才改的保留
+      const def = await sw.evaluate(() => Markloupe.DEFAULTS.customColors)
+      await sw.evaluate(c => Markloupe.saveSettings({ customColors: c }), { ...def, dark: { ...def.dark, accent: '#abcdef' } })
+      await gotoPopup(pop)
+      await pop.click('.pal[data-palette=custom]')
+      await sw.evaluate(c => Markloupe.saveSettings({ customColors: c }), { ...def, dark: { ...def.dark, accent: '#ff8800' } })
+      await pop.click('#cc-reset')
+      await says(pop, '已重設顏色')
+      await sw.evaluate(c => Markloupe.saveSettings({ customColors: c }), { ...def, light: { ...def.light, bg: '#fafafa' } })
+      await pop.click('#status button')
+      await says(pop, '已復原')
+      const { light, dark } = (await settings()).customColors
+      assert.deepEqual([light.bg, dark.accent], ['#fafafa', '#ff8800'])
+    } finally {
+      await block(null)
+      await sw.evaluate(async () => {
+        await chrome.storage.local.remove([Markloupe.RECENT_KEY, Markloupe.DOCX_TEMPLATE_KEY])
+        await Markloupe.saveSettings({ recentFiles: true, palette: 'github', customColors: Markloupe.DEFAULTS.customColors })
+      })
+      await other.close()
+      await gotoPopup(pop)
+    }
+  })
+  await check('清除與復原：同時進行的依先後完成，關閉記錄後舊的不能再復原，資料寫好之後的失敗不算失敗', async () => {
+    const def = await sw.evaluate(() => Markloupe.DEFAULTS.customColors)
+    const got = await sw.evaluate(async def => {
+      const own = { url: chrome.runtime.getURL('') }
+      const { local, session } = chrome.storage
+      const clear = what => HANDLERS.clear({ what }, own)
+      const restore = async (what, undo) => (await HANDLERS.restore({ what, undo }, own)).status
+      const save = value => HANDLERS['save-settings']({ value }, own)
+      const fg = light => ({ ...def, light: { ...def.light, fg: light } })
+      const color = async () => (await Markloupe.loadSettings()).customColors.light.fg
+      const template = async () => (await local.get(Markloupe.DOCX_TEMPLATE_KEY))[Markloupe.DOCX_TEMPLATE_KEY]?.name
+      const recents = async () => ((await local.get(Markloupe.RECENT_KEY))[Markloupe.RECENT_KEY] || []).filter(e => /^v\d$/.test(e.title)).length
+      const visit = n => HANDLERS['record-visit']({ title: `v${n}` }, { url: `file:///d/v${n}.md` })
+      const tpl = name => HANDLERS['save-template']({ value: { name, styles: '<w:styles/>' } }, own)
+      const out = {}
+      const real = { remove: session.remove, sync: Markloupe.isSyncEnabled, get: local.get, set: local.set }
+      try {
+        // 又重設一次的同時按了前一次的復原
+        await save({ customColors: fg('#111111') })
+        const one = await clear('colors')
+        await save({ customColors: fg('#222222') })
+        const [two, old] = await Promise.all([clear('colors'), restore('colors', one.undo)])
+        out.colors = [old, await color(), await restore('colors', two.undo), await color()]
+
+        // 兩個設定頁同時改不同的顏色
+        await save({ customColors: def })
+        await Promise.all([['light.fg', '#333333'], ['light.accent', '#004488']].map(([cc, value]) => HANDLERS['save-color']({ cc, value }, own)))
+        const { light } = (await Markloupe.loadSettings()).customColors
+        out.both = [light.fg, light.accent, (await HANDLERS['save-color']({ cc: 'light.fg', value: 'red' }, own)).status]
+
+        // 復原範本時已經查過沒有範本，寫回之前又選了新的
+        await tpl('甲')
+        const gone = await clear('template')
+        let release
+        const held = new Promise(done => (release = done))
+        local.get = async (...args) => {
+          const res = await real.get.call(local, ...args)
+          if (args[0] === Markloupe.DOCX_TEMPLATE_KEY) await held
+          return res
+        }
+        const both = [restore('template', gone.undo), tpl('乙')]
+        await new Promise(done => setTimeout(done, 100))
+        local.get = real.get
+        release()
+        out.template = [(await Promise.all(both))[0], await template()]
+
+        // 關閉之後馬上又開啟，接著開了一份文件
+        await visit(1)
+        await Promise.all([clear('recent-off'), save({ recentFiles: true }), visit(2)])
+        await new Promise(done => setTimeout(done, 200))
+        out.quick = [(await Markloupe.loadSettings()).recentFiles, await recents()]
+
+        // 匯入一批設定之後才改的，不會被匯入的蓋掉
+        await Promise.all([visit(1), save({ recentFiles: true, customColors: def, theme: 'light' }), HANDLERS['save-color']({ cc: 'light.fg', value: '#123456' }, own), save({ theme: 'dark' })])
+        out.later = [await color(), (await Markloupe.loadSettings()).theme]
+
+        // 快捷鍵也排在先送出的匯入後面
+        await Promise.all([visit(1), save({ theme: 'light' }), new Promise(done => setTimeout(done)).then(() => onCommand('cycle-theme'))])
+        out.key = (await Markloupe.loadSettings()).theme
+
+        // 關閉、開啟、再以匯入或同步關閉：第一次的復原不能把記錄重新開啟
+        await clear('recent')
+        await visit(1)
+        const once = await clear('recent-off')
+        await save({ recentFiles: true })
+        await save({ recentFiles: false })
+        out.again = [await restore('recent', once.undo), (await Markloupe.loadSettings()).recentFiles, await recents()]
+        await save({ recentFiles: true })
+
+        // 寫不進去：設定與清單都維持原狀
+        await visit(1)
+        local.set = () => Promise.reject(new Error('QUOTA_BYTES'))
+        const failed = await clear('recent-off').then(() => 'ok', () => 'error')
+        local.set = real.set
+        out.failed = [failed, (await Markloupe.loadSettings()).recentFiles, await recents()]
+
+        // 讀不到關閉的編號：沒有清掉，或是可以復原
+        for (const what of ['recent', 'recent-off']) {
+          local.get = (...args) => (args[0] === Markloupe.RECENT_OFF_KEY ? Promise.reject(new Error('IO')) : real.get.call(local, ...args))
+          const res = await clear(what).catch(() => ({}))
+          local.get = real.get
+          out[what] = (await recents()) === 1 || (await restore('recent', res.undo)) === 'ok'
+          await save({ recentFiles: true })
+          await visit(1)
+        }
+        await clear('recent')
+
+        // 清除之後，以匯入或同步關閉記錄，再開啟
+        await visit(1)
+        const list = await clear('recent')
+        await save({ recentFiles: false })
+        await save({ recentFiles: true })
+        out.off = [await restore('recent', list.undo), await recents()]
+
+        // 復原已經寫好，只有備份沒刪掉
+        const last = await clear('template')
+        session.remove = () => Promise.reject(new Error('IO'))
+        out.cleanup = [await restore('template', last.undo), await template()]
+        session.remove = real.remove
+
+        // 設定已經寫好，之後才讀不到同步的開關
+        await visit(2)
+        await new Promise(done => setTimeout(done, 2200)) // 先前排定的上傳做完，並超過間隔：這一次寫入時就上傳
+        let asked = 0
+        Markloupe.isSyncEnabled = () => (asked++, Promise.reject(new Error('IO')))
+        const off = await clear('recent-off').catch(() => ({ status: 'error' }))
+        out.sync = [asked, off.status, (await Markloupe.loadSettings()).recentFiles, await recents()]
+      } finally {
+        session.remove = real.remove
+        local.get = real.get
+        local.set = real.set
+        Markloupe.isSyncEnabled = real.sync
+        await local.remove(Markloupe.DOCX_TEMPLATE_KEY)
+        await save({ recentFiles: true, customColors: def, theme: 'auto' })
+        await clear('recent')
+      }
+      return out
+    }, def)
+    assert.deepEqual(got, {
+      colors: ['stale', def.light.fg, 'ok', '#222222'],
+      both: ['#333333', '#004488', 'error'],
+      template: ['ok', '乙'],
+      quick: [true, 1],
+      later: ['#123456', 'dark'],
+      key: 'dark',
+      recent: true,
+      'recent-off': true,
+      again: ['stale', false, 0],
+      failed: ['error', true, 1],
+      off: ['stale', 0],
+      cleanup: ['ok', '乙'],
+      sync: [1, 'ok', false, 0],
+    })
+  })
+  await check('popup：其他版本同步來的值不認得時照樣可以用；清除之後焦點不會掉回頁面', async () => {
+    const focused = () => pop.evaluate(() => document.activeElement.id || document.activeElement.name)
+    try {
+      await sw.evaluate(() => Markloupe.saveSettings({ palette: 'future', shell: 'future', theme: 'future', editor: 'future', autoRefresh: 'future' }))
+      await gotoPopup(pop)
+      assert.equal(await pop.isChecked('.pal[data-palette=github] input, input[name=palette][value=github]'), true)
+      assert.doesNotMatch(await pop.textContent('.home'), /undefined/)
+      assert.deepEqual(await pop.evaluate(() => ['editor', 'autoRefresh'].map(n => document.querySelector(`[name=${n}]`).value)), ['none', 'local'])
+      assert.equal(await pop.locator('#shell [aria-checked=true]').count(), 1)
+      const doc = await openDoc()
+      assert.deepEqual(await doc.evaluate(() => [document.documentElement.dataset.mlShell, !!document.documentElement.dataset.mlPalette]), ['entry', false])
+      await doc.close()
+      await popupPage(pop, 'reading')
+      await pop.click('[name=math]')
+      await pop.waitForFunction(() => /^已儲存/.test(document.querySelector('#status').textContent))
+      await pop.click('[name=math]')
+      await until(async () => (await sw.evaluate(() => Markloupe.loadSettings())).math)
+      assert.equal((await sw.evaluate(() => Markloupe.loadSettings())).shell, 'future', '改別的設定時，不認得的值原樣留著')
+      // 清單先更新、回覆晚到
+      for (const [page, button, want] of [[null, '#recent-head button', 'ask'], ['more', '#recent-clear', 'f-recentFiles']]) {
+        await sw.evaluate(() => chrome.storage.local.set({ [Markloupe.RECENT_KEY]: [{ url: 'file:///d/w1.md', title: 'w1', at: 1 }] }))
+        await gotoPopup(pop)
+        if (page) await popupPage(pop, page)
+        await pop.evaluate(() => {
+          const real = chrome.runtime.sendMessage.bind(chrome.runtime)
+          chrome.runtime.sendMessage = async m => {
+            const res = await real(m)
+            if (m.type === 'clear') await new Promise(done => setTimeout(done, 300))
+            return res
+          }
+        })
+        await pop.focus(button)
+        await pop.keyboard.press('Enter')
+        await pop.waitForFunction(() => document.querySelector('#status button'))
+        assert.equal(await focused(), want)
+      }
+      // 調色盤：存不起來時換回存著的顏色
+      await gotoPopup(pop)
+      await pop.click('.pal[data-palette=custom]')
+      const before = await pop.inputValue('[data-cc="light.bg"]')
+      await sw.evaluate(() => { self.realSet = chrome.storage.local.set; chrome.storage.local.set = () => Promise.reject(new Error('QUOTA_BYTES')) })
+      const box = await pop.locator('.cc-sv').boundingBox()
+      await pop.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+      await pop.waitForFunction(() => document.querySelector('#status span')?.textContent === '無法儲存，請再試一次')
+      await sw.evaluate(() => { chrome.storage.local.set = self.realSet })
+      await until(async () => (await pop.inputValue('[data-cc="light.bg"]')) === before)
+      // 還原之前又換了顏色：以後來的為準
+      await gotoPopup(pop)
+      await pop.click('.pal[data-palette=custom]')
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+      await pop.evaluate(() => {
+        const real = [chrome.runtime.sendMessage.bind(chrome.runtime), Markloupe.loadSettings]
+        chrome.runtime.sendMessage = m => {
+          if (m.type !== 'save-color') return real[0](m)
+          chrome.runtime.sendMessage = real[0]
+          Markloupe.loadSettings = async () => { await new Promise(done => setTimeout(done, 600)); Markloupe.loadSettings = real[1]; return real[1]() }
+          return Promise.reject(new Error('IO'))
+        }
+      })
+      await pop.mouse.click(x, y)
+      await pop.mouse.move(x + 60, y + 30)
+      await pop.mouse.down()
+      await pop.waitForTimeout(900)
+      const wanted = await pop.inputValue('[data-cc="light.bg"]')
+      await pop.mouse.up()
+      await until(async () => (await sw.evaluate(() => Markloupe.loadSettings())).customColors.light.bg === wanted)
+      assert.notEqual(wanted, before)
+      await sw.evaluate(() => Markloupe.saveSettings({ customColors: Markloupe.DEFAULTS.customColors, palette: 'github' }))
+      // 設定已經存好，之後讀不到摘要不算失敗
+      await gotoPopup(pop)
+      await popupPage(pop, 'reading')
+      await pop.evaluate(() => {
+        const real = Markloupe.saveSettings
+        Markloupe.saveSettings = async patch => {
+          const res = await real(patch)
+          Markloupe.loadSettings = () => Promise.reject(new Error('IO'))
+          return res
+        }
+        window.said = []
+        new MutationObserver(() => window.said.push(document.querySelector('#status').textContent)).observe(document.querySelector('#status'), { childList: true })
+      })
+      await pop.click('[name=linkNewTab]')
+      await pop.waitForFunction(() => window.said.some(x => x.startsWith('已儲存')))
+      await pop.waitForTimeout(200)
+      assert.equal(await pop.evaluate(() => window.said.some(x => x.startsWith('無法儲存'))), false)
+      await sw.evaluate(() => Markloupe.saveSettings({ linkNewTab: Markloupe.DEFAULTS.linkNewTab }))
+      // 復原的按鈕在畫面重讀失敗時也要在
+      await sw.evaluate(() => chrome.storage.local.set({ [Markloupe.DOCX_TEMPLATE_KEY]: { name: '丙', styles: '' } }))
+      await gotoPopup(pop)
+      await popupPage(pop, 'word')
+      await pop.evaluate(() => (chrome.storage.local.get = () => Promise.reject(new Error('IO'))))
+      await pop.click('#docx-template-remove')
+      await pop.waitForFunction(() => document.querySelector('#status span')?.textContent === '已不使用範本' && document.querySelector('#status button'))
+    } finally {
+      await sw.evaluate(async () => {
+        const { palette, theme, editor, autoRefresh } = Markloupe.DEFAULTS
+        await Markloupe.saveSettings({ palette, theme, editor, autoRefresh, shell: 'toolbar' })
+        await chrome.storage.local.remove([Markloupe.RECENT_KEY, Markloupe.DOCX_TEMPLATE_KEY])
+      })
+      await gotoPopup(pop)
+    }
   })
   await check('popup：校正數值時不蓋掉正在輸入的；自訂寬度清空時維持原本的值', async () => {
     const settings = () => sw.evaluate(() => Markloupe.loadSettings())
@@ -430,6 +837,44 @@ await run(async () => {
     } finally {
       await pp.close()
       await sw.evaluate(old => chrome.storage.local.set(old), saved)
+    }
+  })
+  await check('popup：觸控時每一頁按得到的範圍至少 44px，首頁仍不必捲動', async () => {
+    const pp = await ctx.newPage()
+    try {
+      await pp.setViewportSize({ width: 380, height: 600 })
+      const cdp = await ctx.newCDPSession(pp)
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 })
+      await sw.evaluate(() => chrome.storage.local.set({ [Markloupe.RECENT_KEY]: [{ url: 'file:///d/k1.md', title: 'k1', at: 1 }] }))
+      for (const [name, must] of [['home', '#recent-head button'], ['layout', '.back'], ['reading', '#positions-clear'], ['files', '.back'], ['word', '#docx-template-pick'], ['more', '#recent-clear'], ['colors', '.cc-swatch']]) {
+        await gotoPopup(pp)
+        if (name === 'colors') await pp.click('.pal[data-palette=custom]')
+        else if (name !== 'home') await popupPage(pp, name)
+        await opened(pp, `.page:not([hidden])`)
+        if (name === 'home') await pp.evaluate(() => (document.querySelector('.warn').hidden = false)) // 測試的瀏覽器一律允許檔案存取，不會自己出現
+        const found = await pp.evaluate(must => {
+          const out = []
+          let seen = false
+          for (const el of document.querySelectorAll('button, .switch, .cc-cell input, .num input')) {
+            if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue
+            el.scrollIntoView({ block: 'center', behavior: 'instant' })
+            const target = el.tagName === 'BUTTON' ? el : el.closest('label') ?? el // 按旁邊的文字也算按到的，只有輸入框與開關
+            const r = el.getBoundingClientRect()
+            const [x, y] = [r.x + r.width / 2, r.y + r.height / 2]
+            const hit = (dx, dy) => target.contains(document.elementFromPoint(x + dx, y + dy))
+            const reach = (dx, dy) => { let n = 0; while (n < 44 && hit(dx * (n + 1), dy * (n + 1))) n++; return n }
+            const [w, h] = [reach(-1, 0) + reach(1, 0) + 1, reach(0, -1) + reach(0, 1) + 1]
+            if (w < 43 || h < 43) out.push({ el: el.id || el.className || el.textContent, w, h })
+            else if (el.matches(must)) seen = true
+          }
+          return { out, seen }
+        }, must)
+        assert.deepEqual(found, { out: [], seen: true }, name)
+        if (name === 'home') assert.equal(await pp.$eval('.home', el => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth), true)
+      }
+    } finally {
+      await sw.evaluate(() => chrome.storage.local.remove(Markloupe.RECENT_KEY))
+      await pp.close()
     }
   })
   await check('popup：搜尋直接列出符合的設定並可以修改，英文名稱也找得到；Esc 先清除、再回首頁', async () => {

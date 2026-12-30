@@ -38,6 +38,7 @@ mark { border-radius: 3px; background: var(--mark); color: inherit; }
 .ask input::placeholder { color: var(--muted); opacity: 1; }
 #ask-clear { width: 28px; height: 28px; margin-right: 4px; border: 0; border-radius: 50%; background: var(--well-2); }
 .enable { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
+#enabled-text { justify-items: end; }
 
 /* ---------- 頁面 ---------- */
 #pages { position: relative; flex: 1; min-height: 0; padding: 4px 0 12px 12px; overflow: hidden auto; scrollbar-gutter: stable; }
@@ -61,6 +62,8 @@ label.card { background: var(--sheen); box-shadow: var(--rim), 0 0 0 1px var(--f
 .warn .ml-button { min-height: 40px; }
 
 /* 釘選與最近開過的文件：在自己的範圍裡捲動 */
+.docs-head { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 8px; padding-left: 12px; color: var(--muted); font-size: 12px; }
+.docs-head .ml-lk { min-height: 28px; padding: 0 7px; color: var(--muted); font-size: 12px; }
 .docs { position: relative; flex: 1; min-height: 88px; margin: 0; padding: 0; overflow: hidden auto; list-style: none; scrollbar-gutter: stable; mask: linear-gradient(#000 calc(100% - 18px), transparent); }
 .doc { position: relative; display: flex; align-items: center; min-height: 44px; border-radius: 11px; }
 .doc-open { flex: 1; min-width: 0; min-height: 44px; padding: 0 4px 0 12px; border: 0; border-radius: 11px; background: none; color: inherit; font: 14px/1.35 var(--ml-font); text-align: start; cursor: pointer; }
@@ -168,7 +171,7 @@ option { background: var(--pane); color: var(--fg); font-weight: 400; }
 /* ---------- 搜尋結果：分類名稱變成一行小字，下面接符合的設定 ---------- */
 .searching .home { display: block; height: auto; min-height: 0; }
 .searching .page { animation: none; }
-.searching :is(.sec, .back, .card, .warn, .cats, #recent-empty, .miss) { display: none !important; }
+.searching :is(.sec, .back, .card, .warn, .cats, .docs-head, #recent-empty, .miss) { display: none !important; }
 .searching .top { position: static; min-height: 0; padding: 16px 4px 4px; }
 .searching .top h2 { color: var(--muted); font-size: 12px; font-weight: 400; }
 .searching .set + .set { margin-top: 8px; }
@@ -180,7 +183,7 @@ option { background: var(--pane); color: var(--fg); font-weight: 400; }
 #status > span { flex: 1; min-width: 0; }
 #status > .ml-icon { color: var(--ok); }
 #status.bad > .ml-icon { color: var(--danger); }
-#status .ml-button { min-height: 34px; padding: 0 12px; }
+#status .ml-button { min-height: 36px; padding: 0 11px; border-radius: 10px; }
 
 /* ---------- 自訂配色 ---------- */
 .cc { display: grid; gap: 16px; padding: 4px; }
@@ -214,7 +217,7 @@ option { background: var(--pane); color: var(--fg); font-weight: 400; }
 @media (pointer: coarse) {
   .ask { height: 44px; }
   .row { position: relative; } /* 下面的說明往上貼，會蓋住這一列的下緣 */
-  .head label, .look .ml-seg > button, .warn .ml-button, #status .ml-button { min-height: 44px; }
+  .head label, .look .ml-seg > button, .docs-head .ml-lk, .warn .ml-button, #status .ml-button { min-height: 44px; }
   .doc .ml-x, .sites .ml-x { width: 44px; height: 44px; }
   .num .ml-button { width: 44px; min-height: 44px; }
   .num input, .cc-cell input { height: 44px; }

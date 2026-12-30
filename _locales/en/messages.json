@@ -249,6 +249,12 @@
   "undo": {
     "message": "Undo"
   },
+  "restored": {
+    "message": "Restored"
+  },
+  "undoStale": {
+    "message": "Can’t undo. It changed after that"
+  },
   "cancel": {
     "message": "Cancel"
   },
@@ -504,6 +510,9 @@
   "docxTemplateRemove": {
     "message": "Stop using template"
   },
+  "docxTemplateRemoved": {
+    "message": "Template removed"
+  },
   "docxTemplateHint": {
     "message": "Uses the template’s styles. Anything missing follows the settings above. The template stays on this computer."
   },
@@ -533,6 +542,15 @@
   },
   "recentClear": {
     "message": "Clear recent"
+  },
+  "recentClearShort": {
+    "message": "Clear"
+  },
+  "recentCleared": {
+    "message": "Recent list cleared"
+  },
+  "recentFilesHint": {
+    "message": "Turning this off clears the recent list. Pinned documents stay."
   },
   "recentPin": {
     "message": "Pin"
@@ -971,6 +989,9 @@
   },
   "colorReset": {
     "message": "Reset colors"
+  },
+  "colorsReset": {
+    "message": "Colors reset"
   },
   "colorInvalid": {
     "message": "Enter a color code such as #1e1e2e"

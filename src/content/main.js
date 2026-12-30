@@ -211,7 +211,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       chrome.storage.onChanged.addListener((changes, area) => {
         const c = area === 'local' && changes[Markloupe.SETTINGS_KEY]
         if (!c) return
-        const next = { ...Markloupe.DEFAULTS, ...c.newValue }
+        const next = Markloupe.known({ ...Markloupe.DEFAULTS, ...c.newValue })
         if (!next.enabled) return location.reload()
         for (const k of Markloupe.LIVE_KEYS) {
           // 本分頁還有這個鍵沒寫完時，通知帶的是較舊的值
@@ -802,7 +802,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     async syncLive(keys) {
       if (keys.some(k => this.liveWrites.get(k)) || !Markloupe.alive()) return
       const epoch = this.liveEpoch
-      const stored = await Markloupe.loadSettings().catch(() => null)
+      const stored = await Markloupe.loadSettings().then(Markloupe.known, () => null)
       if (epoch !== this.liveEpoch) return
       const changed = stored && keys.filter(k => !this.liveWrites.get(k) && stored[k] !== this.settings[k])
       if (!changed?.length) return
@@ -813,7 +813,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     /** 外觀設定換成存著的值之後套用；介面不同時一併換掉 */
     applyStored() {
       const { shell } = this.settings
-      if (Markloupe.SHELLS.includes(shell) && shell !== document.documentElement.dataset.mlShell) this.useShell()
+      if (shell !== document.documentElement.dataset.mlShell) this.useShell()
       this.applyLive()
     }
 
@@ -1707,7 +1707,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
   async function boot() {
     const pre = sourcePre()
     if (!pre) return reveal()
-    const settings = await Markloupe.loadSettings()
+    const settings = Markloupe.known(await Markloupe.loadSettings())
     if (!settings.enabled) {
       reveal()
       // 停用時仍監聽設定，重新啟用後重新整理頁面

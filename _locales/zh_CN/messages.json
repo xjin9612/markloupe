@@ -249,6 +249,12 @@
   "undo": {
     "message": "撤销"
   },
+  "restored": {
+    "message": "已恢复"
+  },
+  "undoStale": {
+    "message": "无法恢复：之后又有改动"
+  },
   "cancel": {
     "message": "取消"
   },
@@ -504,6 +510,9 @@
   "docxTemplateRemove": {
     "message": "不使用模板"
   },
+  "docxTemplateRemoved": {
+    "message": "已不使用模板"
+  },
   "docxTemplateHint": {
     "message": "套用模板的样式，没有的部分用上面的设置。模板只存在这台电脑。"
   },
@@ -533,6 +542,15 @@
   },
   "recentClear": {
     "message": "清除最近记录"
+  },
+  "recentClearShort": {
+    "message": "清除"
+  },
+  "recentCleared": {
+    "message": "已清除最近记录"
+  },
+  "recentFilesHint": {
+    "message": "关闭时会清除最近记录，固定的保留。"
   },
   "recentPin": {
     "message": "固定"
@@ -971,6 +989,9 @@
   },
   "colorReset": {
     "message": "重置颜色"
+  },
+  "colorsReset": {
+    "message": "已重置颜色"
   },
   "colorInvalid": {
     "message": "请输入色值，例如 #1e1e2e"

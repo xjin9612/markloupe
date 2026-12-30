@@ -178,6 +178,39 @@ await run(async () => {
       await pg.close()
     }
   })
+
+  await check('面板蓋在內文上時，按 Tab 到得了提示上的「復原」，再按就回到面板', async () => {
+    for (const [shell, open, want] of [['entry', '.ml-cap', 'float'], ['toolbar', '.ml-tool-side', 'slide']]) {
+      const pg = await openWith(shell, demo, { width: 420, height: 800 })
+      const at = () => pg.evaluate(() => { const a = document.activeElement; return a.closest('.ml-toast') ? '提示' : a.closest('.ml-panel') ? '面板' : '外面' })
+      try {
+        await sw.evaluate(() => chrome.storage.local.set({ [Markloupe.RECENT_KEY]: [{ url: 'file:///d/x1.md', title: 'x1', at: 1 }] }))
+        await pg.locator(open).first().click()
+        assert.equal(await mode(pg), want)
+        await pg.click('.ml-side-tabs button:has-text("最近")')
+        await pg.focus('.ml-recent-head button')
+        await pg.keyboard.press('Enter')
+        await pg.waitForSelector('.ml-toast.show button')
+        const visited = new Set()
+        for (let i = 0; i < 30 && (await at()) !== '提示'; i++) {
+          visited.add(await at())
+          await pg.keyboard.press('Tab')
+        }
+        assert.equal(await at(), '提示', `${shell}：${[...visited]}`)
+        assert.deepEqual([...visited], ['面板'])
+        await pg.keyboard.press('Tab')
+        assert.equal(await at(), '面板')
+        await pg.keyboard.press('Shift+Tab')
+        assert.equal(await at(), '提示')
+        await pg.keyboard.press('Enter')
+        await until(async () => (await sw.evaluate(async () => (await chrome.storage.local.get(Markloupe.RECENT_KEY))[Markloupe.RECENT_KEY])).some(e => e.title === 'x1'))
+      } finally {
+        await sw.evaluate(() => chrome.storage.local.remove(Markloupe.RECENT_KEY))
+        await pg.close()
+      }
+    }
+  })
+
   await check('換介面再換回來，提示的暫停只綁一次', async () => {
     const pg = await openWith('entry', demo, { width: 1100, height: 800 })
     try {

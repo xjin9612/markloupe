@@ -36,11 +36,31 @@ if (chrome.extension.getViews({ type: 'popup' }).includes(window)) document.docu
     clearTimeout(say.t)
     say.t = setTimeout(() => status.replaceChildren(), ms)
   }
-  /** 沒有完成時拋出例外；釘選已滿（full）不算 */
+  /** 沒有完成時拋出例外；釘選已滿（full）與不能復原（stale）不算 */
   async function send(msg) {
     const res = await chrome.runtime.sendMessage(msg)
-    if (!['ok', 'full'].includes(res?.status)) throw new Error(res?.error)
+    if (!['ok', 'full', 'stale'].includes(res?.status)) throw new Error(res?.error)
     return res
+  }
+  /**
+   * 清除 what（見 background 的 clear）並附「復原」；復原沒有完成時按鈕留著，可以再按
+   * @param {() => unknown} [after] 清除與復原之後更新畫面
+   */
+  async function clear(what, text, after = () => {}) {
+    const { had, undo } = await send({ type: 'clear', what })
+    const refresh = async () => after() // 畫面沒更新成功時，結果與「復原」照樣要說
+    const action = {
+      label: t('undo'),
+      fn: async () => {
+        const res = await send({ type: 'restore', what: what.split('-')[0], undo }).catch(() => null)
+        if (!res) return say(t('saveFailed'), { bad: true, ms: 8000, action })
+        say(t(res.status === 'ok' ? 'restored' : 'undoStale'), { bad: res.status !== 'ok' })
+        await refresh().catch(() => {})
+      },
+    }
+    if (undo) say(text, { ms: 8000, action })
+    else say(what === 'recent-off' && !had ? t('statusSaved') : text)
+    await refresh().catch(() => {})
   }
   /** 事件處理函式存檔失敗時說明；選項換回存著的值，輸入的文字與其他欄位不動 */
   const saving = fn => async e => {
@@ -53,7 +73,7 @@ if (chrome.extension.getViews({ type: 'popup' }).includes(window)) document.docu
   }
   /** 把 el 換回存著的值；沒有 el 時是主題與介面的選擇 */
   async function showStored(el) {
-    const s = { ...(await Markloupe.loadSettings()), syncEnabled: await Markloupe.isSyncEnabled() }
+    const s = Markloupe.known({ ...(await Markloupe.loadSettings()), syncEnabled: await Markloupe.isSyncEnabled() })
     if (el?.dataset?.font) fillFonts(s, el.dataset.font)
     else if (el?.name === 'textWidth' || el?.name === 'customWidth') fillWidth(s)
     else if (el?.name) fillField(el, s)
@@ -94,10 +114,7 @@ if (chrome.extension.getViews({ type: 'popup' }).includes(window)) document.docu
     if (value === undefined) return
     if (el.type === 'checkbox') el.checked = !!value
     else if (el.type === 'radio') {
-      // 不認得的值（較新的版本同步來的）顯示成預設值，與閱讀頁相同
-      const group = [...form.querySelectorAll(`[name="${el.name}"]`)]
-      const choice = [value, Markloupe.DEFAULTS[el.name]].map(v => group.find(r => r.value === v)).find(Boolean)
-      if (choice) choice.checked = true
+      for (const r of form.querySelectorAll(`[name="${el.name}"]`)) r.checked = r.value === value
     } else el.value = String(value)
   }
 
@@ -109,7 +126,8 @@ if (chrome.extension.getViews({ type: 'popup' }).includes(window)) document.docu
     customInput.value = preset ? '' : String(s.textWidth)
   }
 
-  function fill(s) {
+  function fill(stored) {
+    const s = Markloupe.known(stored)
     for (const el of form.querySelectorAll('[name]')) fillField(el, s)
     fillWidth(s)
     showUrl()
@@ -143,7 +161,8 @@ if (chrome.extension.getViews({ type: 'popup' }).includes(window)) document.docu
   }
 
   /** 首頁每個分類下面的一行字：目前的設定 */
-  function summarize(s) {
+  function summarize(stored) {
+    const s = Markloupe.known(stored)
     const width = s.textWidth ? String(s.textWidth) : t('widthFull')
     const text = {
       layout: `${t({ entry: 'shellEntry', toolbar: 'shellToolbar', tabs: 'shellTabs' }[s.shell])}・${width}`,
@@ -154,6 +173,9 @@ if (chrome.extension.getViews({ type: 'popup' }).includes(window)) document.docu
     }
     for (const [page, line] of Object.entries(text)) $(`[data-go=${page}] small`).textContent = line
   }
+
+  /** 設定已經存好：讀不到時只是摘要沒更新 */
+  const showSummary = () => Markloupe.loadSettings().then(summarize, () => {})
 
   /** 改用設定中的介面語言，並重寫由程式產生的文字 */
   async function applyLanguage(setting) {
@@ -271,7 +293,7 @@ if (chrome.extension.getViews({ type: 'popup' }).includes(window)) document.docu
     colors = withColor(colors, cc, value)
     showColor(cc, value)
     showContrast()
-    await storeColors(stored => withColor(stored, cc, value))
+    await send({ type: 'save-color', cc, value })
     say(t('statusSaved'))
   }
 
@@ -283,21 +305,6 @@ if (chrome.extension.getViews({ type: 'popup' }).includes(window)) document.docu
     }
     await setColor(el.dataset.cc, value)
     pickColor(el.dataset.cc)
-  }
-
-  /**
-   * customColors 整份寫入，所以存檔依序執行，每次以儲存中的最新值為底：
-   * 連續修改、其他分頁或同步帶來的變更都不會被 popup 開啟時的舊值蓋掉
-   */
-  let colorQueue = Promise.resolve()
-  function storeColors(update) {
-    const run = colorQueue.then(async () => {
-      const cur = (await Markloupe.loadSettings()).customColors
-      const stored = { light: Markloupe.customColorsFor(cur, 'light'), dark: Markloupe.customColorsFor(cur, 'dark') }
-      await Markloupe.saveSettings({ customColors: update(stored) })
-    })
-    colorQueue = run.catch(() => {})
-    return run
   }
 
   /* 調色區塊：拖動時閱讀頁即時預覽，放開才存檔；拖到一半關閉 popup 時回到原本的顏色 */
@@ -350,7 +357,22 @@ if (chrome.extension.getViews({ type: 'popup' }).includes(window)) document.docu
   /** 先存檔再結束預覽，閱讀頁不會閃回舊顏色 */
   function commitColor() {
     cancelAnimationFrame(previewFrame)
-    saving(() => setColor(picker.cc, colorOf(picker.cc)))().finally(() => preview(null))
+    const { cc } = picker
+    const value = colorOf(cc)
+    saving(async () => {
+      try {
+        await setColor(cc, value)
+      } catch (err) {
+        const [theme, key] = cc.split('.')
+        const stored = Markloupe.customColorsFor((await Markloupe.loadSettings()).customColors, theme)[key]
+        if (colorOf(cc) !== value) throw err // 又換了顏色
+        colors = withColor(colors, cc, stored)
+        showColor(cc, colorOf(cc))
+        showContrast()
+        if (picker.cc === cc) pickColor(cc)
+        throw err
+      }
+    })().finally(() => preview(null))
   }
 
   function pickAt(e) {
@@ -484,14 +506,17 @@ if (chrome.extension.getViews({ type: 'popup' }).includes(window)) document.docu
     Markloupe.redrawKeepingFocus(list, { items: '.doc:not(.miss)', keyOf: li => li.dataset.url, empty: () => ask, redraw })
     $('#recent-empty').hidden = !list.hidden
     const any = !!data[Markloupe.RECENT_KEY]?.length
+    const at = document.activeElement
+    $('#recent-head').hidden = !any
     $('#recent-clear').disabled = !any
+    if (any) return
+    // 剛按下的「清除」不能再按了
+    if ($('#recent-head').contains(at)) ask.focus()
+    else if (at === $('#recent-clear')) $('#f-recentFiles').focus()
   }
   Markloupe.glide($('#recent-list'), '.doc')
-  $('#recent-clear').addEventListener('click', saving(() => updateRecent({ action: 'clear' })))
-  $('#positions-clear').addEventListener('click', saving(async () => {
-    await send({ type: 'clear-positions' })
-    say(t('positionsCleared'))
-  }))
+  const CLEARED = { recent: 'recentCleared', positions: 'positionsCleared' }
+  for (const el of form.querySelectorAll('[data-clear]')) el.addEventListener('click', saving(() => clear(el.dataset.clear, t(CLEARED[el.dataset.clear]))))
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && (Markloupe.RECENT_KEY in changes || Markloupe.PINNED_KEY in changes)) renderRecent()
   })
@@ -582,7 +607,7 @@ if (chrome.extension.getViews({ type: 'popup' }).includes(window)) document.docu
     const pick = key => saving(async value => {
       await Markloupe.saveSettings({ [key]: value })
       say(t('statusSaved'))
-      summarize(await Markloupe.loadSettings())
+      await showSummary()
     })
     const now = { theme: theme?.value ?? 'auto', shell: shell?.value ?? Markloupe.DEFAULTS.shell }
     const keep = (key, control) => ({
@@ -675,6 +700,11 @@ if (chrome.extension.getViews({ type: 'popup' }).includes(window)) document.docu
       showUrl()
       if (editorUrlBad(editorUrl)) return
       await Markloupe.saveSettings({ editorUrl })
+    } else if (el.name === 'recentFiles' && !el.checked) {
+      return clear('recent-off', t('recentCleared'), async () => fillField(el, await Markloupe.loadSettings()))
+    } else if (el.name === 'recentFiles') {
+      await Markloupe.saveSettings({ recentFiles: true })
+      el.checked = true // 前一次的關閉可能剛把它換回去
     } else if (el.name === 'uiLang') {
       // 介面語言：popup 立即換成新語言；閱讀頁重新整理後套用
       await Markloupe.saveSettings({ uiLang: el.value })
@@ -700,29 +730,14 @@ if (chrome.extension.getViews({ type: 'popup' }).includes(window)) document.docu
     if (note) say(note, { bad: true })
     else if (Markloupe.LIVE_KEYS.includes(el.name) || IMMEDIATE_KEYS.includes(el.name)) say(t('statusSaved'))
     else sayReload()
-    summarize(await Markloupe.loadSettings())
+    await showSummary()
   }))
 
-  $('#cc-reset').addEventListener('click', saving(async () => {
-    await storeColors(() => Markloupe.DEFAULTS.customColors)
-    fillColors(await Markloupe.loadSettings())
-    say(t('statusSaved'))
-  }))
+  $('#cc-reset').addEventListener('click', saving(() => clear('colors', t('colorsReset'), async () => fillColors(await Markloupe.loadSettings()))))
 
   /* ---------- 設定匯出與匯入 ---------- */
   // 與跨裝置同步的範圍相同，另含自訂編輯器網址；授權資料夾、閱讀位置與側邊欄寬度屬於這台電腦，不匯出
   const EXPORT_KEYS = [...Markloupe.SYNC_KEYS, 'customCss', 'editorUrl']
-  const CHOICES = {
-    uiLang: ['auto', 'en', 'zh_TW', 'zh_CN'],
-    theme: ['auto', 'light', 'dark'],
-    palette: Markloupe.PALETTES,
-    shell: Markloupe.SHELLS,
-    tableWidth: ['text', 'full'],
-    autoRefresh: ['off', 'local', 'all'],
-    editor: ['none', 'vscode', 'custom'],
-    tocDepth: [1, 2, 3, 4, 6],
-    docxPaper: ['A4', 'Letter'],
-  }
   const RANGES = { fontSize: [10, 32], lineHeight: [1.2, 2.4], textWidth: [0, 4000], refreshInterval: [300, 10000], docxFontSize: [10, 14] }
 
   /** 匯入檔的設定逐項檢查型別、選項與範圍；不合法的略過 */
@@ -736,7 +751,7 @@ if (chrome.extension.getViews({ type: 'popup' }).includes(window)) document.docu
       const v = src[key]
       const def = Markloupe.DEFAULTS[key]
       let ok = typeof v === typeof def
-      if (ok && CHOICES[key]) ok = CHOICES[key].includes(v)
+      if (ok && Markloupe.CHOICES[key]) ok = Markloupe.CHOICES[key].includes(v)
       if (ok && RANGES[key]) ok = Number.isFinite(v) && v >= RANGES[key][0] && v <= RANGES[key][1]
       if (ok && key === 'textWidth') ok = v === 0 || v >= 480
       if (ok && key === 'editorUrl') ok = !editorUrlBad(v.trim())
@@ -825,17 +840,14 @@ if (chrome.extension.getViews({ type: 'popup' }).includes(window)) document.docu
       return say(t(err.message.startsWith('docxTemplate') ? err.message : 'docxTemplateInvalid'), { bad: true })
     }
     try {
-      await chrome.storage.local.set({ [Markloupe.DOCX_TEMPLATE_KEY]: tpl })
+      await send({ type: 'save-template', value: tpl })
       say(t('docxTemplateSaved', tpl.name), { ms: 4000 })
     } catch {
       say(t('saveFailed'), { bad: true })
     }
     showTemplate()
   })
-  $('#docx-template-remove').addEventListener('click', saving(async () => {
-    await chrome.storage.local.remove(Markloupe.DOCX_TEMPLATE_KEY)
-    showTemplate()
-  }))
+  $('#docx-template-remove').addEventListener('click', saving(() => clear('template', t('docxTemplateRemoved'), showTemplate)))
   showTemplate()
 
   /* ---------- 網站授權 ---------- */

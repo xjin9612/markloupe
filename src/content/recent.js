@@ -68,15 +68,20 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       const recent = this.recent.filter(e => !pinnedUrls.has(e.url))
       const items = []
       if (pinned.length) items.push(this.head(t('recentPinned')), ...pinned.map(e => this.item(e, true)))
-      if (recent.length) items.push(this.head(t('recentRecent')), ...recent.map(e => this.item(e, false)))
+      if (recent.length) items.push(this.head(t('recentRecent'), this.clearButton()), ...recent.map(e => this.item(e, false)))
       if (!items.length) items.push(h('li', { class: 'ml-files-note', text: t(this.failed ? 'recentError' : 'recentEmpty') }))
       const redraw = () => this.list.replaceChildren(...items)
       Markloupe.redrawKeepingFocus(this.list, { items: '.ml-recent-item', keyOf: li => li.dataset.url, empty: () => Markloupe.app.panel.currentTab(), redraw })
       this.onChange()
     }
 
-    head(text) {
-      return h('li', { class: 'ml-recent-head ml-group', text })
+    head(text, button) {
+      return h('li', { class: 'ml-recent-head ml-group' }, [h('span', { text }), button])
+    }
+
+    clearButton() {
+      const label = t('recentClear')
+      return h('button', { class: 'ml-lk', type: 'button', text: t('recentClearShort'), title: label, attrs: { 'aria-label': label, 'data-act': 'clear' }, on: { click: () => this.clear() } })
     }
 
     item(entry, pinned) {
@@ -101,9 +106,20 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     async send(msg) {
       if (!Markloupe.alive()) return Markloupe.app.onOrphaned(), null
       const res = await chrome.runtime.sendMessage(msg).catch(() => null)
-      if (['ok', 'full'].includes(res?.status)) return res
+      if (['ok', 'full', 'stale'].includes(res?.status)) return res
       Markloupe.toast(t('saveFailed'))
       return null
+    }
+
+    async clear() {
+      const res = await this.send({ type: 'clear', what: 'recent' })
+      if (!res) return
+      const undo = async () => {
+        const back = await this.send({ type: 'restore', what: 'recent', undo: res.undo })
+        if (back) Markloupe.toast(t(back.status === 'ok' ? 'restored' : 'undoStale'))
+        else Markloupe.toast(t('saveFailed'), [{ label: t('undo'), fn: undo }], 8000)
+      }
+      Markloupe.toast(t('recentCleared'), res.undo ? [{ label: t('undo'), fn: undo }] : [], 8000)
     }
 
     async onClick(e) {

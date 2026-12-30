@@ -24,6 +24,7 @@
       <!-- 目前的分頁：網頁上的 .md 可以只授權那個網站；本機文件顯示檔名 -->
       <label id="site-access-row" class="card" hidden><span class="card-icon"></span><span class="card-text"><b id="site-host"></b><small data-i18n="popupSiteNow"></small></span><input type="checkbox" role="switch" class="switch" id="site-access"></label>
       <div id="local-row" class="card" hidden><span class="card-icon"></span><span class="card-text"><b id="local-name"></b><small data-i18n="popupLocalNow"></small></span><span class="card-ok" data-i18n-title="popupLocalOk"></span></div>
+      <div id="recent-head" class="docs-head" hidden><span data-i18n="secRecent"></span><button type="button" class="ml-lk" data-clear="recent" data-i18n="recentClear"></button></div>
       <ul id="recent-list" class="docs" data-i18n-label="secRecent"></ul>
       <p id="recent-empty" class="blank" data-i18n="recentEmpty" hidden></p>
       <div class="look">
@@ -127,7 +128,7 @@
       <p class="sec"><small data-i18n="secLayoutNote"></small></p>
       <div class="set">
         <div class="item">
-          <label class="row" for="f-rememberScroll"><span data-i18n="optRememberScroll"></span><button type="button" id="positions-clear" class="ml-lk" data-i18n="positionsClear"></button><input type="checkbox" role="switch" class="switch" name="rememberScroll" id="f-rememberScroll"></label>
+          <label class="row" for="f-rememberScroll"><span data-i18n="optRememberScroll"></span><button type="button" id="positions-clear" class="ml-lk" data-clear="positions" data-i18n="positionsClear"></button><input type="checkbox" role="switch" class="switch" name="rememberScroll" id="f-rememberScroll"></label>
         </div>
         <div class="item">
           <label class="row" for="f-linkNewTab"><span data-i18n="optLinkNewTab"></span><input type="checkbox" role="switch" class="switch" name="linkNewTab" id="f-linkNewTab"></label>
@@ -286,7 +287,8 @@
       <h3 class="sec"><span data-i18n="secRecent"></span></h3>
       <div class="set">
         <div class="item">
-          <label class="row" for="f-recentFiles"><span data-i18n="optRecentFiles"></span><button type="button" id="recent-clear" class="ml-lk" data-i18n="recentClear"></button><input type="checkbox" role="switch" class="switch" name="recentFiles" id="f-recentFiles"></label>
+          <label class="row" for="f-recentFiles"><span data-i18n="optRecentFiles"></span><button type="button" id="recent-clear" class="ml-lk" data-clear="recent" data-i18n="recentClear"></button><input type="checkbox" role="switch" class="switch" name="recentFiles" id="f-recentFiles" aria-describedby="recent-files-hint"></label>
+          <p id="recent-files-hint" class="hint" data-i18n="recentFilesHint"></p>
         </div>
       </div>
       <h3 class="sec"><span data-i18n="popupSync"></span></h3>
