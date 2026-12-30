@@ -235,7 +235,7 @@ Display Markdown files (.md, .markdown, .mkd, .mdx) opened in the browser as for
 **storage**
 
 ```text
-Saves, in chrome.storage.local: the user's reading settings (theme, font size, text width, language, editor and similar options); the reading position of recently opened Markdown files; the address and title of recently opened and pinned documents, listed in the sidebar and popup; the styles of a Word template the user chose for export; and a random device ID used only by settings sync. chrome.storage.session keeps each tab's folder tree until the tab is closed, and, while Chrome asks whether to allow a website, the site and the tab ID, to reload the tab afterwards. It also holds what the user cleared last, for undo, until the browser is closed. If the user keeps settings sync on, the settings and the device ID are also saved to chrome.storage.sync, which the browser syncs through the user's own account; reading positions, recent documents, the Word template and folder access are never synced. Markloupe never transmits any data itself.
+Saves, in chrome.storage.local: the user's reading settings (theme, font size, text width, language, editor and similar options); the reading position of recently opened Markdown files; the encoding chosen for local files that are not UTF-8; the address and title of recently opened and pinned documents, listed in the sidebar and popup; the styles of a Word template the user chose for export; and a random device ID used only by settings sync. chrome.storage.session keeps each tab's folder tree until the tab is closed, and, while Chrome asks whether to allow a website, the site and the tab ID, to reload the tab afterwards. It also holds what the user cleared last, for undo, until the browser is closed. If the user keeps settings sync on, the settings and the device ID are also saved to chrome.storage.sync, which the browser syncs through the user's own account; reading positions, chosen encodings, recent documents, the Word template and folder access are never synced. Markloupe never transmits any data itself.
 ```
 
 **scripting**
@@ -273,6 +273,7 @@ All JavaScript, including third-party libraries (markdown-it and its plugins, hi
 
 理由：商店所說的「收集」是指資料離開使用者的裝置。Markloupe 除了閱讀設定與裝置代號由瀏覽器同步之外，存放的資料都只留在本機，不傳送給任何人，且在隱私權政策中逐項列出：
 - 閱讀位置：最近 300 個檔案的網址與閱讀到的行號，用於回到上次閱讀處
+- 選過的編碼：最多 300 個不是 UTF-8 的本機檔案的網址與編碼，用於重新開啟時正確顯示
 - 最近開過與釘選的文件：網址與標題，用於在側邊欄與彈出視窗列出
 - 使用者選的 Word 範本中的樣式定義，用於匯出 Word
 - 隨機產生的裝置代號，開啟設定同步時隨設定寫入 `chrome.storage.sync`，用來分辨變更來自哪台電腦

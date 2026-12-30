@@ -96,6 +96,9 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.rawError = rawError
       // 畫面是瀏覽器解碼非 UTF-8 檔案的結果時，那份內容的雜湊（見 Markloupe.NotUtf8）；還不知道時是 null，rawError 為 null 時不使用
       this.rawDigest = rawDigest
+      this.openedNotUtf8 = rawError === 'taskNotUtf8' // 開頁時就不是 UTF-8：document.characterSet 是瀏覽器替這份內容判斷的編碼
+      this.encodingChoice = undefined // 這份文件選的編碼（見 ENCODINGS_KEY）；沒選過是 undefined
+      this.encodingPending = undefined // 剛選、還在重新讀取檔案的編碼；讀到內容才算換成
       this.tasksWritten = null // 點過的任務都寫完，或開始重讀檔案（沒寫成）時完成的 Promise：列印要等到那時
       this.taskQueue = [] // 處理勾選時又點了別的任務：依序等候的行號
       this.refreshFailures = 0 // 自動更新連續讀取失敗的次數，見 countFailure
@@ -241,6 +244,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       })
 
       this.offerShells()
+      this.offerEncoding()
       Markloupe.tools.near()
 
       const restored = location.hash ? this.scrollToHash() : this.settings.rememberScroll && this.restoreScroll()
@@ -518,8 +522,11 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.ui.sync('section')
     }
 
-    /** 自動更新時重新渲染，保留閱讀位置、摺疊狀態與表格狀態 */
-    update(src) {
+    /**
+     * 自動更新時重新渲染，保留閱讀位置、摺疊狀態與表格狀態
+     * reencoded：同一份內容換了編碼。行號不變，也不標示改動
+     */
+    update(src, { reencoded = false } = {}) {
       this.endStale()
       this.staleToast?.close()
       // 選單的項目可能指向即將被換掉的標題、表格或圖表
@@ -533,21 +540,23 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       const pos = rawMode ? Markloupe.rawPosition(this.rawView, this.viewTop()) : this.held?.pos ?? Markloupe.readingPosition(this.article, this.viewTop())
       const old = this.raw
       this.raw = src
-      if (location.protocol === 'file:') this.rawError = null // 重新讀到的內容都是以 UTF-8 嚴格解碼
+      if (location.protocol === 'file:') this.rawError = this.readError
+      if (!this.rawError) this.encodingNotice?.()
       this.pre.textContent = src
       this.render(src)
       // 表格還原排序前標記，標在列上的 class 才會跟著列移動
-      this.showChanges(old, src)
+      this.showChanges(old, src, reencoded)
       this.syncRawView()
       // 全螢幕的表格不佔版面：先還原其他狀態並捲到閱讀位置，最後才套回全螢幕
-      const last = restore(Markloupe.lineMapper(old, src))
-      const target = typeof pos === 'number' ? pos : { ...pos, line: Markloupe.mapLine(old, src, pos.line) }
+      const last = restore(reencoded ? line => line : Markloupe.lineMapper(old, src))
+      const target = typeof pos === 'number' || reencoded ? pos : { ...pos, line: Markloupe.mapLine(old, src, pos.line) }
       this.held = null
       if (rawMode) Markloupe.scrollToRawPosition(this.rawView, target, this.viewTop())
       else this.holdPosition(target)
       const pairs = last()
       Markloupe.tools.near()
       this.panel.refreshHits(pairs)
+      this.ui.sync('look')
     }
 
     /**
@@ -656,8 +665,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     }
 
     /* ---------- 標出改動 ---------- */
-    showChanges(old, src) {
-      const changes = this.settings.refreshHighlight ? Markloupe.trackChanges(this.changeState, old, src) : Markloupe.noChanges()
+    showChanges(old, src, reencoded) {
+      const changes = this.settings.refreshHighlight && !reencoded ? Markloupe.trackChanges(this.changeState, old, src) : Markloupe.noChanges()
       const marks = Markloupe.markChanges(this.article, changes, this.lines())
       Markloupe.carryTimes(old, src, this.changeMarks, marks)
       this.changeMarks = marks
@@ -1382,12 +1391,74 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       }
     }
 
+    /** 剛讀到的文字不能勾選寫回的原因：以其他編碼解出的，寫回時只能存成 UTF-8 */
+    get readError() {
+      return Markloupe.readAs ? 'taskNotUtf8' : null
+    }
+
     /** 內容不必重繪，只更新能不能勾選 */
     setRawError(error) {
       if (this.rawError === error) return
       this.rawError = error
-      if (!error) this.staleToast?.close()
+      if (!error) {
+        this.staleToast?.close()
+        this.encodingNotice?.()
+      }
       this.enableTaskBoxes()
+      this.ui.sync('look')
+    }
+
+    /* ---------- 不是 UTF-8 的本機文件：選擇編碼 ---------- */
+    get canPickEncoding() {
+      return location.protocol === 'file:' && (this.rawError === 'taskNotUtf8' || this.staleNotice?.reason === 'refreshNotUtf8')
+    }
+
+    /** 開頁時不是 UTF-8、也沒選過編碼：提示目前的編碼；關閉就記成「自動」，之後不再提示 */
+    offerEncoding() {
+      if (!this.openedNotUtf8 || this.encodingChoice) return
+      this.encodingNotice = Markloupe.notice(t('encodingNotice', document.characterSet), [
+        { label: t('encodingPick'), fn: (_close, button) => Markloupe.openEncodingMenu(button, this) },
+        { label: t('close'), fn: () => this.setEncoding('auto', { quiet: true }) },
+      ])
+    }
+
+    /** 選擇對應的 Markloupe.encoding；開頁時是 UTF-8 的，瀏覽器沒有判斷結果可用 */
+    encodingFor(choice) {
+      if (choice === 'auto') return this.openedNotUtf8 ? document.characterSet : null
+      return choice ?? null
+    }
+
+    /** @param {string} choice Markloupe.ENCODINGS 之一或 'auto'；quiet：不提示已經換好 */
+    async setEncoding(choice, { quiet = false } = {}) {
+      if (!Markloupe.alive()) return this.onOrphaned()
+      this.encodingNotice?.()
+      if (choice === (this.encodingPending ?? this.encodingChoice) && !this.staleNotice) return
+      this.encodingPending = choice
+      const save = () => chrome.runtime.sendMessage({ type: 'save-encoding', choice }).then(res => res?.status === 'ok', () => false)
+      // 開頁時是 UTF-8、之後才存成其他編碼的：瀏覽器還沒判斷過這份內容，重新載入才有結果
+      if (choice === 'auto' && !this.openedNotUtf8) {
+        await save()
+        return location.reload()
+      }
+      Markloupe.encoding = this.encodingFor(choice)
+      const src = await this.rereadSource()
+      if (this.encodingPending !== choice) return // 讀取期間又選了別的
+      this.encodingPending = undefined
+      if (!src || typeof src !== 'string') {
+        Markloupe.encoding = this.encodingFor(this.encodingChoice)
+        return Markloupe.toast(t('encodingFailed'))
+      }
+      this.encodingChoice = choice
+      this.ui.sync('look')
+      const saved = save()
+      // 畫面已經是這份檔案的內容，只是換一種編碼；提示「保留舊內容」時檔案是另一份內容
+      const reencoded = this.rawError === 'taskNotUtf8' && !this.staleNotice
+      if (src === this.raw) {
+        this.endStale()
+        this.setRawError(this.readError)
+      } else if (!this.adoptRaw(src)) this.update(src, { reencoded })
+      if (!quiet) Markloupe.toast(t('encodingApplied', Markloupe.encodingName(choice)))
+      if (!(await saved)) Markloupe.toast(t('saveFailed'))
     }
 
     /**
@@ -1398,7 +1469,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       if (!this.rawError || toLf(src) !== toLf(this.raw)) return false
       this.setSource(src)
       this.restartChanges()
-      this.setRawError(null)
+      this.setRawError(this.readError)
       return true
     }
 
@@ -1427,7 +1498,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
      * @returns {Promise<string|Markloupe.NotUtf8|null>} 同 Markloupe.fetchSource
      */
     async rereadSource() {
-      this.tasksDone() // 重讀要等列印結束，列印不能反過來等它
+      this.tasksDone?.() // 重讀要等列印結束，列印不能反過來等它
       let src
       do {
         await this.paused
@@ -1462,8 +1533,10 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         this.staleToast = Markloupe.toast(t(this.rawError))
         return false
       }
-      if (this.adoptRaw(src)) return true
-      this.adoptSource(src, t('taskReread'))
+      const same = this.adoptRaw(src)
+      if (!same) this.adoptSource(src, t('taskReread'))
+      if (!this.rawError) return same
+      this.staleToast = Markloupe.toast(t(this.rawError))
       return false
     }
 
@@ -1579,7 +1652,9 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.stale = last?.reason === reason ? last : { reason, since: performance.now() }
       if (performance.now() - this.stale.since < 2000 || this.staleNotice?.reason === reason) return
       this.staleNotice?.close()
+      this.encodingNotice?.() // 這則通知也有「選擇編碼」
       const close = Markloupe.notice(t(reason), [
+        ...(reason === 'refreshNotUtf8' && location.protocol === 'file:' ? [{ label: t('encodingPick'), fn: (_close, button) => Markloupe.openEncodingMenu(button, this) }] : []),
         { label: t('reloadPage'), fn: () => location.reload() },
         { label: t('close'), fn: () => notice.close() },
       ])
@@ -1593,13 +1668,16 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       }
       this.staleNotice = notice
       this.staleToast?.dropActions()
+      this.ui.sync('look')
     }
 
     /** 畫面換成檔案的內容，或檔案就是畫面上的內容 */
     endStale() {
       this.stale = null
-      this.staleNotice?.close()
+      if (!this.staleNotice) return
+      this.staleNotice.close()
       this.staleNotice = null
+      this.ui.sync('look')
     }
 
     /**
@@ -1666,7 +1744,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         } else if (fresh) {
           // 檔案的內容就是畫面上的
           this.endStale()
-          this.setRawError(null)
+          this.setRawError(this.readError)
           this.staleToast?.close()
         }
       }
@@ -1704,6 +1782,16 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     Markloupe.revealPage?.()
   }
 
+  /** 這份文件選過的編碼；沒選過或讀不到時是 undefined */
+  async function savedEncoding() {
+    try {
+      const saved = (await chrome.storage.local.get(Markloupe.ENCODINGS_KEY))[Markloupe.ENCODINGS_KEY]?.[location.href.split('#')[0]]
+      return Markloupe.isEncodingChoice(saved) ? saved : undefined
+    } catch {
+      return undefined
+    }
+  }
+
   async function boot() {
     const pre = sourcePre()
     if (!pre) return reveal()
@@ -1721,21 +1809,27 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     let raw = pre.textContent
     let rawError = null
     let rawDigest = null
+    let choice
     if (location.protocol === 'file:' && !Markloupe.networkFile) {
-      // 以 UTF-8 重新讀取，修正瀏覽器猜錯編碼的情況
+      choice = await savedEncoding()
+      if (choice !== 'auto') Markloupe.encoding = choice ?? null
+      // 以 UTF-8 重新讀取，修正瀏覽器猜錯編碼的情況；不是 UTF-8 時用選過的編碼
       const text = await Markloupe.fetchSource()
       if (typeof text === 'string') {
         raw = text
         pre.textContent = text
+        if (Markloupe.readAs) rawError = 'taskNotUtf8'
       } else if (text instanceof Markloupe.NotUtf8) {
         rawError = 'taskNotUtf8'
         rawDigest = text.digest
+        if (choice === 'auto') Markloupe.encoding = document.characterSet
       } else {
         rawError = 'taskUnreadable'
       }
     }
     await Markloupe.initI18n(settings.uiLang)
     Markloupe.app = new App(settings, pre, raw, rawError, rawDigest)
+    Markloupe.app.encodingChoice = choice
     await Markloupe.app.mount()
     // 排版完成：結束換頁轉場，從舊畫面直接換成新頁
     Markloupe.revealPage?.()

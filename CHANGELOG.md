@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Choose the encoding** of a local file that isn't UTF-8, such as Big5, GB18030, Shift_JIS or EUC-KR, when the text looks garbled. A message offers it when you open the file, and it is under **Layout** → **Encoding** later. Markloupe remembers the choice for each file, and live reload now works for these files. Their tasks still can't be checked off
+
 ### Changed
 - Diagrams are drawn with Mermaid 13. Arrows, spacing and the labels on lines look slightly different, and the library is about half the size
 

@@ -1247,5 +1247,23 @@
   },
   "loading": {
     "message": "加载中…"
+  },
+  "encoding": {
+    "message": "文档编码"
+  },
+  "encodingOf": {
+    "message": "编码：$1"
+  },
+  "encodingNotice": {
+    "message": "这份文档不是 UTF-8，目前以 $1 显示。有乱码时请选择编码"
+  },
+  "encodingPick": {
+    "message": "选择编码"
+  },
+  "encodingApplied": {
+    "message": "已改用这个编码：$1"
+  },
+  "encodingFailed": {
+    "message": "目前读不到文件的内容，没有更换编码"
   }
 }

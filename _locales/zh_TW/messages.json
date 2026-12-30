@@ -1247,5 +1247,23 @@
   },
   "loading": {
     "message": "載入中…"
+  },
+  "encoding": {
+    "message": "文件編碼"
+  },
+  "encodingOf": {
+    "message": "編碼：$1"
+  },
+  "encodingNotice": {
+    "message": "這份文件不是 UTF-8，目前以 $1 顯示。有亂碼時請選擇編碼"
+  },
+  "encodingPick": {
+    "message": "選擇編碼"
+  },
+  "encodingApplied": {
+    "message": "已改用這個編碼：$1"
+  },
+  "encodingFailed": {
+    "message": "目前讀不到檔案的內容，沒有換編碼"
   }
 }

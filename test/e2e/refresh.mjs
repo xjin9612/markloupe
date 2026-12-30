@@ -406,7 +406,7 @@ await run(async () => {
       let since = Date.now()
       await save(big5Doc, ['not-utf8'])
       await n.after(since, '存成 Big5')
-      assert.equal(await n.notice.textContent(), `${notUtf8Text}重新載入關閉`)
+      assert.equal(await n.notice.textContent(), `${notUtf8Text}選擇編碼重新載入關閉`)
       await save(big5Other, ['not-utf8'])
       await save(big5Other, 9)
       assert.equal(await n.shown(), 1)

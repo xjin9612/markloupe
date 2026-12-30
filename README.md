@@ -75,7 +75,9 @@ Save the file in your editor and the page updates. Your scroll position, folded 
 
 Changed blocks get a colored bar, and a line marks where text was removed. Click **Changes: N** to jump to the next one. A mark goes away after it has stayed in view for 3 seconds while you are on the page, so saving from your editor keeps the marks until you come back. Turn this off in the popup → **Reading** → **Live reload**.
 
-Live reload shows UTF-8 content only, except for web pages whose server states another encoding. If the file becomes empty or is saved in another encoding, such as Big5, the page keeps the content it had and says so after about 3 seconds, or about 10 seconds on a website. Click **Reload** to let the browser show the current content. If the text then looks garbled, the browser guessed the wrong encoding: open the file in an editor with its original encoding, check the text, and save it as UTF-8.
+When you open a local file that isn't UTF-8, such as Big5, a message shows the encoding that the browser guessed. If the text looks garbled, click **Choose encoding**, or change it later under **Layout** → **Encoding**. Markloupe remembers your choice for that file, and live reload keeps working.
+
+If an open file becomes empty, or is saved in an encoding you haven't chosen yet, the page keeps the content it had and says so after about 3 seconds, or about 10 seconds on a website. On web pages, live reload follows the encoding that the server states; you can't choose one yourself.
 
 ![Typing in an editor; the reading page updates after each save](docs/screenshots/liveReload.gif)
 
@@ -212,7 +214,7 @@ Markloupe only runs on addresses that end in `.md`, `.markdown`, `.mkd` or `.mdx
 Turn on **Allow access to file URLs** on the extension's **Details** page, then reload the file. The welcome page (Markloupe icon → **Guide**) walks you through it.
 
 **Checking a box asks for folder access.**<br>
-The first time, pick a top-level folder such as `D:\Projects` or `~/Projects`. Every `.md` under it becomes writable. After a restart, Chrome asks again unless you chose **Allow on every visit**. Manage folders from the Markloupe icon → **Files** → **Manage folders**. For files that aren't UTF-8 (such as Big5), the browser guesses the encoding, and their checkboxes are read-only.
+The first time, pick a top-level folder such as `D:\Projects` or `~/Projects`. Every `.md` under it becomes writable. After a restart, Chrome asks again unless you chose **Allow on every visit**. Manage folders from the Markloupe icon → **Files** → **Manage folders**. In files that aren't UTF-8 (such as Big5), checkboxes are read-only.
 
 **Files on WSL or a network share: the Files tab says it isn't supported.**<br>
 Chrome doesn't let extensions read files whose address has a host name, such as `file://wsl.localhost/…` or `file://server/share/…`. The document displays normally, but the Files tab, live reload and saving checked tasks don't work there. To use them, keep the file on a local drive, for example under `D:\` or in your home folder.
