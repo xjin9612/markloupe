@@ -244,4 +244,4 @@ html.markloupe[data-ml-theme="dark"] { --bg: #1e1e2e; --fg: #cdd6f4; --link: #89
 
 ## 授權
 
-MIT。第三方程式庫的授權見 `vendor/licenses/`。Mermaid 的打包檔另含 D3、DOMPurify 等相依套件，各依其授權。
+MIT。第三方程式庫的授權見 `vendor/licenses/`。Mermaid 的打包檔另含其他專案的程式（例如 d3-sankey），授權寫在 `vendor/mermaid/mermaid.mjs` 開頭。

@@ -244,4 +244,4 @@ Bug reports and ideas are welcome in [issues](https://github.com/xjin9612/marklo
 
 ## License
 
-MIT. Third-party licenses are in `vendor/licenses/`. Mermaid's bundle also includes dependencies such as D3 and DOMPurify, each under its own license.
+MIT. Third-party licenses are in `vendor/licenses/`. Mermaid's bundle also includes code from other projects, such as d3-sankey; their licenses are at the top of `vendor/mermaid/mermaid.mjs`.

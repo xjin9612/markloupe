@@ -1,7 +1,7 @@
 // 發版輔助：檢查版本號、取出 CHANGELOG 段落、打包擴充功能 zip
 // 用法：
 //   node scripts/release.mjs check v1.2.0          檢查標籤、manifest.json、package.json、CHANGELOG 是否一致（含底部的比對連結），
-//                                                  以及商店欄位長度（name、short_name、description）
+//                                                  商店欄位長度（name、short_name、description），以及送審說明的 mermaid 版本
 //   node scripts/release.mjs notes v1.2.0 [輸出檔]  取出 CHANGELOG 中該版本的段落（Release 說明）
 //   node scripts/release.mjs pack v1.2.0 [輸出目錄]  打包 dist/markloupe-v1.2.0.zip（開發者版，內含一層資料夾）
 //                                                  與 dist/markloupe-v1.2.0-store.zip（商店版，manifest.json 在根目錄），
@@ -100,6 +100,13 @@ function storeLimitErrors(manifest) {
   return errors
 }
 
+/** 送審說明寫明 vendor/ 的 mermaid 版本 */
+function listingErrors() {
+  const vendored = JSON.parse(readFileSync(join(root, 'scripts/vendor/package.json'), 'utf8')).dependencies.mermaid
+  const stated = /\bmermaid (\d+\.\d+\.\d+)/.exec(readFileSync(join(root, 'docs/store/listing.md'), 'utf8'))?.[1]
+  return stated === vendored ? [] : [`docs/store/listing.md 的 mermaid 版本為 ${stated ?? '（沒有）'}，vendor/ 是 ${vendored}`]
+}
+
 function check(version) {
   const manifest = JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8'))
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
@@ -111,6 +118,7 @@ function check(version) {
   if (!notes) errors.push(`CHANGELOG.md 找不到 ## [${version}] 段落，或段落是空的`)
   errors.push(...changelogLinkErrors())
   errors.push(...storeLimitErrors(manifest))
+  errors.push(...listingErrors())
   for (const f of manifestFiles(manifest)) {
     if (!existsSync(join(root, f))) errors.push(`manifest.json 引用的檔案不存在：${f}`)
     else if (!PACKAGE_FILES.includes(f.split('/')[0])) errors.push(`manifest.json 引用的 ${f} 不在打包清單 PACKAGE_FILES 中`)

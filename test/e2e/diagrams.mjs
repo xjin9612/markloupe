@@ -14,7 +14,7 @@ await run(async () => {
   await mp.bringToFront()
   const mermaidThemes = () => mp.$$eval('.ml-mermaid', els => els.map(el => el.dataset.mlMermaidTheme ?? 'none'))
   await check('Mermaid：本機檔案繪製成圖表', async () => {
-    // 第一次載入 5.5MB 的程式庫，磁碟忙碌時要十幾秒
+    // 第一次載入 2.7MB 的程式庫，磁碟忙碌時要十幾秒
     await mp.waitForFunction(() => document.querySelectorAll('.ml-mermaid-view svg').length === 2, null, { timeout: 45000 })
     assert.equal(await mp.evaluate(() => document.documentElement.dataset.mlMermaid), 'loaded')
     assert.ok((await mp.textContent('.ml-mermaid-view svg')).includes('載入程式庫'))
@@ -96,7 +96,8 @@ await run(async () => {
       await mp.mouse.move(view.x + view.width / 2 + 120, view.y + view.height / 2 + 40, { steps: 5 })
       await mp.mouse.up()
       const [, xAfter] = await vars()
-      assert.equal(parseFloat(xAfter) - parseFloat(xBefore), 120, `拖曳平移：${xBefore} → ${xAfter}`)
+      const moved = parseFloat(xAfter) - parseFloat(xBefore)
+      assert.ok(Math.abs(moved - 120) < 0.01, `拖曳平移：${xBefore} → ${xAfter}`)
       await mp.mouse.dblclick(view.x + view.width / 2, view.y + view.height / 2)
       assert.deepEqual(await vars(), ['1', '0px', '0px'], '雙擊重設')
       await wrap.locator('.ml-mermaid-zoom[aria-label=放大]').click()
@@ -213,6 +214,7 @@ await run(async () => {
       const text = readFileSync(svgFile, 'utf8')
       assert.ok(text.startsWith('<?xml') && text.includes('<svg') && text.includes('載入程式庫'))
       assert.ok(!/<script|foreignObject/i.test(text), 'SVG 不含腳本與 HTML')
+      assert.ok(!text.includes('var(--'), '顏色是色碼，單獨開啟時不會失去顏色')
 
       await pick('複製為 PNG')
       await mp.waitForFunction(() => document.querySelector('.ml-toast.show')?.textContent.includes('已複製圖表圖片'))

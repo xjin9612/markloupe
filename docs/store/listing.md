@@ -264,7 +264,7 @@ The website permission (*://*/*) is optional and not requested at install. The u
 Chrome 後台沒有這一題。Edge 的隱私權頁有這一題，選「**No, I am not using remote code**」；需要說明時使用下面這段。
 
 ```text
-All JavaScript, including third-party libraries (markdown-it and its plugins, highlight.js, Mermaid, KaTeX), is packaged in the extension under vendor/ with pinned versions. Nothing is fetched or evaluated at runtime. vendor/mermaid/mermaid.mjs is the official dist/mermaid.min.js of mermaid 12.2.0 with one change: its last line, which assigns the library to globalThis, is replaced by `export default` so it loads as a module (scripts/vendor.mjs).
+All JavaScript, including third-party libraries (markdown-it and its plugins, highlight.js, Mermaid, KaTeX), is packaged in the extension under vendor/ with pinned versions. Nothing is fetched or evaluated at runtime. vendor/mermaid/mermaid.mjs is the official dist/mermaid.min.js of mermaid 13.0.0 with one change: its wrapper function returns the library instead of assigning it to globalThis, and the file exports the result with `export default`, so it loads as a module (scripts/vendor.mjs).
 ```
 
 ### 資料使用（Data usage）

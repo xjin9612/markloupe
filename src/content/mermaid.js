@@ -1,5 +1,5 @@
 'use strict'
-// Mermaid 圖表：頁面有 mermaid 區塊時才動態載入程式庫（約 5MB），沒有就完全不載入
+// Mermaid 圖表：頁面有 mermaid 區塊時才動態載入程式庫（約 2.7MB），沒有就完全不載入
 var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
 ;(() => {
@@ -344,7 +344,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
   function setSvg(wrap, svg, theme) {
     const view = wrap.querySelector('.ml-mermaid-view')
-    // mermaid 以 securityLevel 'strict' 繪製：標籤經 DOMPurify 過濾、停用點擊事件與腳本
+    // mermaid 以 securityLevel 'strict' 繪製：標籤是 SVG 文字，不輸出點擊事件、腳本與危險的連結
     view.innerHTML = svg
     view.classList.remove('ml-mermaid-error', 'ml-mermaid-pending')
     wrap.dataset.mlMermaidTheme = theme
@@ -377,11 +377,11 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     mermaid.initialize({
       startOnLoad: false,
       securityLevel: 'strict',
-      // 標籤畫成 SVG 文字，不產生 foreignObject：圖表裡不會出現任何 HTML 元素
-      htmlLabels: false,
-      flowchart: { htmlLabels: false },
-      // 文件內的 %%{init}%% 與 front matter 不能改的設定：mermaid 的預設清單，加上 htmlLabels（各層都擋）
-      secure: ['secure', 'securityLevel', 'startOnLoad', 'maxTextSize', 'suppressErrorRendering', 'maxEdges', 'htmlLabels'],
+      // 文件內的 %%{init}%% 與 front matter 不能改的設定
+      secure: ['secure', 'securityLevel', 'startOnLoad', 'maxTextSize', 'suppressErrorRendering', 'maxEdges', 'htmlLabels', 'output'],
+      flowchart: { curve: 'basis' },
+      // 顏色直接寫成色碼：另存圖片與匯出 Word 時會拿掉 svg 的 style，CSS 變數的定義就在裡面
+      output: { cssVariables: false },
       theme: 'base',
       themeVariables: themeVariables(theme),
       fontFamily: getComputedStyle(wrap).fontFamily,

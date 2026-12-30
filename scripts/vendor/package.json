@@ -11,6 +11,6 @@
     "markdown-it-emoji": "3.1.0",
     "@highlightjs/cdn-assets": "11.13.0",
     "katex": "0.19.1",
-    "mermaid": "12.2.0"
+    "mermaid": "13.0.0"
   }
 }

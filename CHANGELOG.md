@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+- Diagrams are drawn with Mermaid 13. Arrows, spacing and the labels on lines look slightly different, and the library is about half the size
+
 ### Fixed
 - A web address followed by Chinese, Japanese or Korean punctuation, such as `https://example.com。`, no longer takes the punctuation and the text after it into the link
 

@@ -9,4 +9,4 @@
 | markdown-it-emoji | 3.1.0 | markdown-it-emoji.min.js |
 | @highlightjs/cdn-assets | 11.13.0 | highlight.min.js |
 | katex | 0.19.1 | katex/katex.mjs, katex/katex.min.css, katex/fonts |
-| mermaid | 12.2.0 | mermaid/mermaid.mjs（dist/mermaid.min.js 改為模組） |
+| mermaid | 13.0.0 | mermaid/mermaid.mjs（dist/mermaid.min.js 改為模組） |

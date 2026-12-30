@@ -172,11 +172,11 @@ flowchart LR
 - **HTML 白名單**（`src/content/sanitize.js`）：保留 `<details>`、`<kbd>`、表格等常用標籤。移除 `<script>`、`<iframe>`、`<svg>`、事件屬性與 `style`（表格對齊除外）。也移除 `javascript:` 與非圖片的 `data:` 連結。
 - **不能借用介面**：文件中的 HTML 不能使用 `ml-` 開頭的 class 與 id，無法蓋出假的提示。id 也不能用 mermaid 暫存容器的 `dml-`；標題自動產生的 id 遇到這兩種開頭時加上 `h-`。`name` 屬性只保留給 `<a>`，防止 DOM clobbering。
 - **數學公式**：KaTeX 以 `trust: false` 繪製，停用 `\href`、`\url`、`\includegraphics` 與 `\html…`。巨集展開次數有上限。
-- **Mermaid**：以 `securityLevel: 'strict'` 繪製。標籤經 DOMPurify 過濾，點擊事件停用。`htmlLabels: false` 讓標籤畫成 SVG 文字，圖表裡沒有 `foreignObject` 與任何 HTML 元素。`htmlLabels` 列在 mermaid 的 `secure` 清單，文件內的 `%%{init}%%` 與 front matter 改不了。
+- **Mermaid**：以 `securityLevel: 'strict'` 繪製。標籤一律畫成 SVG 文字，不認得的 HTML 照原文顯示，圖表裡沒有 `foreignObject` 與任何 HTML 元素。`javascript:` 連結與點擊事件不輸出。`output.cssVariables: false` 讓顏色直接寫成色碼，另存圖片與匯出 Word 時拿掉 svg 的 style 也不會失去顏色。`secure` 清單中的設定，文件內的 `%%{init}%%` 與 front matter 改不了。
 - **最低版本 Chrome 132**（`minimum_chrome_version`）：以 Chrome for Testing 逐版執行端對端測試得出。129 以前 `use_dynamic_url` 沒有作用，網站能以固定的擴充功能 ID 探測 Markloupe，設了嚴格 CSP 的網站也畫不出圖表與公式；130 與 131 的內容腳本 CSP 擋下動態網址的模組，圖表與公式都載不出來；130 以前列印沒有頁碼。提高用到的 API 時一併確認這個版本。
 - **程式庫不讓網站探測**：Mermaid 與 KaTeX 用到時才載入，所以列為 web accessible resources。
   - 兩者都開放給所有網頁，但設 `use_dynamic_url`，網址每個工作階段都不同，網站無法以固定的擴充功能 ID 探測。
-  - 動態網址下，模組內的相對路徑 import 會被解析成固定 ID 的網址而被擋，所以程式庫必須是單一檔案。Mermaid 官方的 ESM 版拆成多個 chunk，`scripts/vendor.mjs` 改取單檔版，把結尾掛上 `globalThis` 的那一行改成 `export default`。
+  - 動態網址下，模組內的相對路徑 import 會被解析成固定 ID 的網址而被擋，所以程式庫必須是單一檔案。Mermaid 官方的 ESM 版拆成多個 chunk，`scripts/vendor.mjs` 改取單檔版，把立即執行的函式改成回傳 API 並 `export default`，不留下全域變數。
   - KaTeX 樣式表裡字型的相對路徑會被解析成固定 ID 的網址而被擋，`math.js` 讀取樣式表後改寫成動態網址，再以 constructable stylesheet 套用。
 - **匯出的 HTML**：不含 JavaScript，並以 CSP 禁止執行腳本。選「HTML（圖片連結）」時，遠端圖片在開啟時仍會載入。
 - **含圖片的 HTML 不帶出本機路徑**：指向本機檔案的網址保留原文的寫法，內嵌失敗的圖片也一樣，匯出器不產生 `file:` 網址。原文自己寫的 `file:` 網址照原文保留。sanitizer 不允許 `srcset`；開放時要一併改寫。
