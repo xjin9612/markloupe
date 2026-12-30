@@ -441,8 +441,8 @@
   "filesUp": {
     "message": "到上一層「$1」"
   },
-  "filesSummary": {
-    "message": "$1 · $2 份"
+  "filesCount": {
+    "message": "$1 份"
   },
   "filesLoading": {
     "message": "讀取中…"

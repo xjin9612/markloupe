@@ -287,9 +287,12 @@ await run(async () => {
       await sw.evaluate(() => Markloupe.saveSettings({ theme: 'auto', palette: 'github' }))
     }
   })
-  /** 逐一套用 [配色, 主題]，回傳對比不足 4.5:1 的項目；自訂配色只有設定中的主題有推算結果 */
-  const contrastFailures = (pg, combos, extraPairs = []) =>
-    pg.evaluate(([combos, extraPairs]) => {
+  /**
+   * 逐一套用 [配色, 主題]，回傳對比不足 4.5:1 的項目；自訂配色只有設定中的主題有推算結果
+   * @param {string[][]} [elements] [文字的選擇器, 底色的選擇器]，量畫面上的元素
+   */
+  const contrastFailures = (pg, combos, extraPairs = [], elements = []) =>
+    pg.evaluate(([combos, extraPairs, elements]) => {
       const root = document.documentElement
       const saved = { theme: root.dataset.mlTheme, palette: root.dataset.mlPalette }
       const canvas = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })
@@ -332,6 +335,10 @@ await run(async () => {
             if (!fc || !bc) out.push(`${palette}/${theme} ${f} 或 ${b} 不是不透明的顏色`)
             else if (ratio(fc, bc) < 4.5) out.push(`${palette}/${theme} ${f} on ${b} = ${ratio(fc, bc).toFixed(2)}`)
           }
+          for (const [f, b] of elements) {
+            const n = ratio(rgb(getComputedStyle(document.querySelector(f)).color), rgb(getComputedStyle(document.querySelector(b)).backgroundColor))
+            if (n < 4.5) out.push(`${palette}/${theme} ${f} = ${n.toFixed(2)}`)
+          }
         }
       } finally {
         root.dataset.mlTheme = saved.theme
@@ -339,12 +346,12 @@ await run(async () => {
         else delete root.dataset.mlPalette
       }
       return out
-    }, [combos, extraPairs])
-  await check('配色對比：每組配色的文字、連結、語法標示、提示框標題與按鈕上的文字都至少 4.5:1', async () => {
+    }, [combos, extraPairs, elements])
+  await check('配色對比：每組配色的文字、連結、語法標示、提示框標題、按鈕上的文字、圖表的錯誤標題與檔案數都至少 4.5:1', async () => {
     const palettes = (await sw.evaluate(() => Markloupe.PALETTES)).filter(p => p !== 'custom')
     // 按鈕、輸入框與浮在頁面上的面板
     const surfaces = [['--fg', '--well'], ['--muted', '--well'], ['--fg', '--pane'], ['--muted', '--pane'], ['--fg', '--well-2']]
-    const failures = await contrastFailures(mp, palettes.flatMap(p => [[p, 'light'], [p, 'dark']]), surfaces)
+    const failures = await contrastFailures(mp, palettes.flatMap(p => [[p, 'light'], [p, 'dark']]), surfaces, [['.ml-mermaid-error strong', '.ml-mermaid-error'], ['.ml-mermaid-error', '.ml-mermaid-error'], ['.ml-files-count', '.ml-files-count']])
     assert.deepEqual(failures, [], failures.join('\n'))
   })
   await check('自訂配色：由三色推算其餘顏色並維持 4.5:1，改色時 Mermaid 重繪，不合法的色碼改用預設值', async () => {
@@ -375,7 +382,13 @@ await run(async () => {
       // 文字色剛好 4.5:1：任何黃色都會讓對比不足，標記底色退回底色本身
       await sw.evaluate(() => Markloupe.saveSettings({ customColors: { light: { bg: '#ffffff', fg: '#767676', accent: '#0550ae' } } }))
       await mp.waitForFunction(() => getComputedStyle(document.body).color === 'rgb(118, 118, 118)')
-      assert.deepEqual(await contrastFailures(mp, [['custom', 'light']], [['--fg', '--mark']]), [])
+      assert.deepEqual(await contrastFailures(mp, [['custom', 'light']], [['--fg', '--mark']], [['.ml-mermaid-error strong', '.ml-mermaid-error'], ['.ml-mermaid-error', '.ml-mermaid-error'], ['.ml-files-count', '.ml-panel']]), [])
+      // 深色主題的錯誤標題混入文字色之後會不足
+      await sw.evaluate(() => Markloupe.saveSettings({ theme: 'dark', customColors: { dark: { bg: '#222222', fg: '#00aa00', accent: '#66aaff' } } }))
+      await mp.waitForFunction(() => getComputedStyle(document.body).color === 'rgb(0, 170, 0)')
+      assert.deepEqual(await contrastFailures(mp, [['custom', 'dark']], [], [['.ml-mermaid-error strong', '.ml-mermaid-error'], ['.ml-files-count', '.ml-panel']]), [])
+      await sw.evaluate(() => Markloupe.saveSettings({ theme: 'light', customColors: { light: { bg: '#ffffff', fg: '#767676', accent: '#0550ae' } } }))
+      await mp.waitForFunction(() => getComputedStyle(document.body).color === 'rgb(118, 118, 118)')
       // 行內程式碼的底色是半透明的，疊在白底上算對比
       const inline = await mp.evaluate(() => {
         const code = document.querySelector('.markdown-body').appendChild(document.createElement('code'))

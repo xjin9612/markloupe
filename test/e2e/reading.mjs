@@ -4,7 +4,7 @@ import { writeFileSync, copyFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-import { act, check, ctx, exportFrom, gotoPopup, listen, openDoc, page, pageUntil, PNG, port, realManifest, root, run, shotDir, sw, until, visible, widthOf, work } from './harness.mjs'
+import { act, check, ctx, exportFrom, gotoPopup, inContentScript, listen, openDoc, opened, page, pageUntil, PNG, port, realManifest, root, run, shotDir, sw, until, visible, widthOf, work } from './harness.mjs'
 
 await run(async () => {
   /* ---------- 首次安裝引導頁 ---------- */
@@ -335,6 +335,94 @@ await run(async () => {
     )
     assert.deepEqual(small, [], JSON.stringify(small))
     await page.keyboard.press('Escape')
+  })
+  await check('窄視窗與觸控：三種介面的按鈕、清單與內文的工具，按得到的範圍至少 44px', async () => {
+    try {
+      for (const shell of ['entry', 'toolbar', 'tabs']) {
+        await sw.evaluate(shell => Markloupe.saveSettings({ shell }), shell)
+        for (const touch of [false, true]) {
+          const pg = await openDoc()
+          try {
+            await pg.setViewportSize(touch ? { width: 1440, height: 900 } : { width: 420, height: 800 })
+            if (touch) {
+              const cdp = await ctx.newCDPSession(pg)
+              await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 })
+              await pg.waitForFunction(() => matchMedia('(pointer: coarse)').matches)
+            }
+            /** 從中心往四個方向走，直到點到的不是這個按鈕；捲得到的才算 */
+            const small = (sel = '#ml-root :is(button, a.ml-row), .ml-menu button, .ml-toast button', must = '.ml-toast button') => pg.$$eval(sel, (els, must) => {
+              const out = []
+              for (const el of els) {
+                if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue
+                el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
+                const r = el.getBoundingClientRect()
+                const [x, y] = [r.x + r.width / 2, r.y + r.height / 2]
+                const hit = (dx, dy) => el.contains(document.elementFromPoint(x + dx, y + dy))
+                if (!hit(0, 0)) {
+                  if (el.matches(must)) out.push({ cls: el.className, covered: true })
+                  continue // 被面板蓋住
+                }
+                const reach = (dx, dy) => {
+                  let n = 0
+                  while (n < 44 && hit(dx * (n + 1), dy * (n + 1))) n++
+                  return n
+                }
+                const [w, h] = [reach(-1, 0) + reach(1, 0) + 1, reach(0, -1) + reach(0, 1) + 1]
+                if (w < 43 || h < 43) out.push({ cls: el.className || el.textContent, w, h })
+              }
+              return out
+            }, must)
+            const label = `${shell} ${touch ? '觸控' : '窄視窗'}`
+            await inContentScript(pg, "Markloupe.toast('提示', [{ label: '復原', fn() {} }], 60000)")
+            await pg.waitForSelector('.ml-toast.show button')
+            assert.equal(await pg.locator('.ml-fold').count() > 0, true)
+            assert.deepEqual(await small(), [], label)
+            await inContentScript(pg, "Markloupe.toast('', [], 1)")
+            await pg.waitForFunction(() => !document.querySelector('.ml-toast.show'))
+            const menuBtn = pg.locator('.ml-table-copy, .ml-table .ml-more').filter({ visible: true }).first()
+            await menuBtn.scrollIntoViewIfNeeded()
+            await pg.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))) // 捲動事件晚到會關閉選單
+            await menuBtn.click()
+            await pg.waitForSelector('.ml-menu button')
+            await opened(pg, '.ml-menu')
+            assert.deepEqual(await small('.ml-menu button', '*'), [], `${label}：選單`) // 選單會蓋住旁邊的按鈕，只量選單
+            await pg.keyboard.press('Escape')
+            if (!touch) {
+              await pg.keyboard.press('/')
+              await pg.waitForSelector('.ml-panel')
+              await pg.$eval('.ml-panel', el => Promise.all(el.getAnimations().map(a => a.finished))) // 展開時有縮放，量到的比實際小
+              assert.deepEqual(await small(), [], `${label}：面板`)
+            }
+          } finally {
+            await pg.close()
+          }
+        }
+      }
+    } finally {
+      await sw.evaluate(() => Markloupe.saveSettings({ shell: 'toolbar' }))
+    }
+  })
+  await check('觸控：排序的箭頭與拖拉欄寬的把手不重疊，每一欄的把手都加寬', async () => {
+    const pg = await openDoc()
+    try {
+      const cdp = await ctx.newCDPSession(pg)
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 })
+      await pg.waitForFunction(() => matchMedia('(pointer: coarse)').matches)
+      const heads = await pg.locator('.ml-table th').evaluateAll(ths => {
+        const table = ths[0].closest('table')
+        return ths.filter(th => th.closest('table') === table).map(th => {
+          th.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
+          const r = th.getBoundingClientRect()
+          const arrow = r.right - parseFloat(getComputedStyle(th, '::after').right) - 3
+          return { arrow: document.elementFromPoint(arrow, r.y + r.height / 2) === th, grip: th.querySelector('.ml-col-resizer').offsetWidth }
+        })
+      })
+      assert.ok(heads.length > 1)
+      assert.deepEqual(heads.map(h => h.arrow), heads.map(() => true))
+      assert.deepEqual(heads.map(h => h.grip), [...heads.slice(1).map(() => 24), 16])
+    } finally {
+      await pg.close()
+    }
   })
   await check('圖片放大：鍵盤可開啟，焦點移到關閉鈕，Esc 關閉後焦點回到圖片', async () => {
     const img = page.locator('img.ml-zoomable').first()

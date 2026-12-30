@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 - Even spacing and rounder groups in the popup, on the welcome page and on the folder page. The popup shows how to write the list of files to hide, which used to appear only when you pointed at the box
+- In narrow windows and on touch screens, the buttons and lists of the interface are at least 44 pixels high to tap, and so are the buttons of the popup on touch screens. Buttons in messages stay smaller when the window is 320 pixels high or less
+- The Files tab shows the number of files as a small label, and a diagram with an error has a light red background
 
 ### Fixed
 - An export or a print that takes a while says what it is doing and how long it has been running

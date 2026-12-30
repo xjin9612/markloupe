@@ -3,7 +3,7 @@
 html { scrollbar-gutter: stable; scroll-behavior: smooth; scroll-padding-top: 24px; }
 body { min-height: 100vh; margin: 0; background: color-mix(in srgb, var(--fg) 4%, var(--bg)); color: var(--fg); font: 15px/1.7 var(--ml-font); }
 /* 換行時各行差不多長，而且只在標點處斷，不會把一個詞拆開 */
-.wrap { box-sizing: border-box; width: min(1128px, 100%); margin: 0 auto; padding: 56px 24px 48px; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }
+.wrap { box-sizing: border-box; width: min(1128px, 100%); margin: 0 auto; padding: 56px 24px 48px; text-wrap: balance; word-break: keep-all; line-break: strict; overflow-wrap: anywhere; }
 h1 { margin: 0; font-size: 30px; line-height: 1.35; font-weight: 650; }
 h2 { margin: 0 0 12px; font-size: 18px; line-height: 1.45; font-weight: 600; }
 p { margin: 0 0 12px; }
