@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-30
+
 ### Fixed
 - When the file changes, live reload keeps more of what you set up:
   - opened or closed `<details>`, front matter and foldable callouts
@@ -363,7 +365,8 @@ First public release.
 ### Security
 - Allow-list HTML sanitizer, minimal permissions (`storage` only), no remote code
 
-[Unreleased]: https://github.com/xjin9612/markloupe/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/xjin9612/markloupe/compare/v2.0.1...HEAD
+[2.0.1]: https://github.com/xjin9612/markloupe/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/xjin9612/markloupe/compare/v1.14.0...v2.0.0
 [1.14.0]: https://github.com/xjin9612/markloupe/compare/v1.13.0...v1.14.0
 [1.13.0]: https://github.com/xjin9612/markloupe/compare/v1.12.0...v1.13.0
