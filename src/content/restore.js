@@ -38,11 +38,21 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
   }
 
   /** @param {keyof SELECTOR} kind */
-  Markloupe.blocksOf = (article, kind, lines) => Array.from(article.querySelectorAll(SELECTOR[kind]), el => describe(kind, el, lines))
+  Markloupe.blocksOf = function (article, kind, lines) {
+    const out = []
+    const path = [] // 目前位置的各層標題
+    for (const el of article.querySelectorAll(`${SELECTOR.headings}, ${SELECTOR[kind]}`)) {
+      const { mlLevel: level, mlText: text } = el.dataset
+      while (level && path.at(-1)?.level >= level) path.pop()
+      if (el.matches(SELECTOR[kind])) out.push({ ...describe(kind, el, lines), section: path.map(h => h.text).join('\n') })
+      if (level) path.push({ level, text })
+    }
+    return out
+  }
 
   /**
    * 更新前的元素 → 更新後同一處的元素；已刪除的不在結果裡。
-   * 依序比對：原文相同而且只有一處、同一行而且原文相同、第一行相同之中內容最接近的、同一行、名稱
+   * 依序比對：原文相同而且只有一處、同一行而且原文相同、第一行相同之中最接近的（章節、內容、行號依序比較）、同一行、名稱
    * @param {(line: number) => number} lineOf 見 Markloupe.lineMapper
    */
   Markloupe.pairBlocks = function (before, after, lineOf) {
@@ -78,8 +88,10 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     for (const [first, list] of group(before.filter(b => !pairs.has(b.el)), 'first')) {
       const others = rivals.get(first) ?? []
       if (list.length * others.length > MAX_COMPARES) continue
-      const scored = list.flatMap(b => others.map(a => ({ a, b, score: likeness(a, b) }))).filter(x => x.score)
-      for (const { a, b } of scored.sort((x, y) => y.score - x.score)) if (left.has(a) && !pairs.has(b.el)) take(b, a)
+      const close = (a, b) => [+(a.section === b.section), likeness(a, b), +(b.line >= 0 && a.line === lineOf(b.line))]
+      const scored = list.flatMap(b => others.map(a => ({ a, b, score: close(a, b) }))).filter(x => x.score[1])
+      scored.sort(({ score: x }, { score: y }) => y[0] - x[0] || y[1] - x[1] || y[2] - x[2])
+      for (const { a, b } of scored) if (left.has(a) && !pairs.has(b.el)) take(b, a)
     }
 
     // 第一行改寫過而其餘也不同，是換成了別的內容

@@ -137,6 +137,39 @@ await run(async () => {
     })
   })
 
+  await check('更新後還原：新增的表格、圖表或章節和原本的很像時，依所在章節、內容、行號對應', async () => {
+    const table = (coffee, tea = 20) => `| 商品 | 價格 |\n|---|---:|\n| Coffee | ${coffee} |\n| Tea | ${tea} |\n| Milk | 30 |\n| Juice | 40 |\n| Water | 50 |\n`
+    const report = (month, body) => `## ${month}\n\n### 商品\n\n${body}\n`
+    const filters = async (before, after) => {
+      let values
+      await withDoc(`# T\n\n${before}`, async (pg, update) => {
+        await pg.fill('.ml-table-filter', 'Coffee')
+        await update(`# T\n\n${after}`)
+        values = await pg.$$eval('.ml-table-filter', els => els.map(e => e.value))
+      })
+      return values
+    }
+    const old = report('十二月', table(10))
+    assert.deepEqual(await filters(old, report('一月', table(9)) + report('十二月', table(11))), ['', 'Coffee'], '一樣像')
+    assert.deepEqual(await filters(old, report('一月', table(9)) + report('十二月', table(11, 21))), ['', 'Coffee'], '新增的更像')
+    assert.deepEqual(await filters(`十二月\n\n${table(10)}`, `一月\n\n${table(9)}\n十二月\n\n${table(11)}`), ['', 'Coffee'], '沒有章節')
+
+    const chart = (name, to) => `## ${name}\n\n${fence('mermaid', `flowchart LR\n  A[Start] --> B[${to}]\n  B --> C[Done]`)}\n`
+    await withDoc(`# T\n\n${chart('Payment', 'Payment')}`, async (pg, update) => {
+      await pg.waitForSelector('.ml-mermaid-view svg', { timeout: 20000 })
+      await pg.click('.ml-mermaid-full-btn')
+      await update(`# T\n\n${chart('Auth', 'Auth')}${chart('Payment', 'Payment v2')}`)
+      assert.equal(await pg.$eval('.ml-mermaid-full', el => el.previousElementSibling.dataset.mlText), 'Payment')
+    })
+
+    const chapter = (name, body) => `## ${name}\n\n### 範例\n\n${body}\n\n共同的說明\n\n`
+    await withDoc(`# T\n\n${chapter('乙', '原本')}`, async (pg, update) => {
+      await pg.locator('h3 .ml-fold').click()
+      await update(`# T\n\n${chapter('甲', '新增')}${chapter('乙', '改過')}`)
+      assert.deepEqual(await pg.$$eval('.markdown-body h3', els => els.map(e => e.classList.contains('ml-folded'))), [false, true])
+    })
+  })
+
   await check('更新後還原：全螢幕的表格或圖表移進摺疊的章節、收合的 <details> 時展開，離開後頁面可以捲動', async () => {
     const table = '| 名稱 | 數量 |\n|---|---|\n| a | 1 |\n'
     const chart = fence('mermaid', 'flowchart LR\n  A --> B')
