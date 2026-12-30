@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.0.2] - 2026-12-30
+
 ### Added
 - **Clear** next to the title of the recent list, in the sidebar and on the first page of the popup. Pinned documents stay
 - **Undo** after you clear the recent list or your reading positions, reset your custom colors, or stop using a Word template. The popup also says that turning off the recent list clears it
@@ -388,7 +390,8 @@ First public release.
 ### Security
 - Allow-list HTML sanitizer, minimal permissions (`storage` only), no remote code
 
-[Unreleased]: https://github.com/xjin9612/markloupe/compare/v2.0.1...HEAD
+[Unreleased]: https://github.com/xjin9612/markloupe/compare/v2.0.2...HEAD
+[2.0.2]: https://github.com/xjin9612/markloupe/compare/v2.0.1...v2.0.2
 [2.0.1]: https://github.com/xjin9612/markloupe/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/xjin9612/markloupe/compare/v1.14.0...v2.0.0
 [1.14.0]: https://github.com/xjin9612/markloupe/compare/v1.13.0...v1.14.0
