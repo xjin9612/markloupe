@@ -154,6 +154,30 @@ await run(async () => {
     }
   })
 
+  await check('面板蓋在內文上時，提示仍在最上面；換介面存不起來時，畫面換回原本的介面', async () => {
+    const pg = await openWith('entry', demo, { width: 420, height: 800 })
+    try {
+      await pg.click('.ml-cap')
+      assert.equal(await mode(pg), 'float')
+      await inContentScript(pg, "Markloupe.toast('無法儲存')")
+      const top = () => pg.evaluate(() => {
+        const r = document.querySelector('.ml-toast.show').getBoundingClientRect()
+        return !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('.ml-toast')
+      })
+      assert.equal(await top(), true)
+      await sw.evaluate(() => {
+        self.realSet = chrome.storage.local.set
+        chrome.storage.local.set = () => Promise.reject(new Error('QUOTA_BYTES'))
+      })
+      // 存檔很快就失敗：在同一個工作裡確認真的換過
+      await inContentScript(pg, "Markloupe.app.setShell('tabs'); document.documentElement.dataset.was = document.documentElement.dataset.mlShell")
+      assert.equal(await pg.evaluate(() => document.documentElement.dataset.was), 'tabs')
+      await pg.waitForFunction(() => document.documentElement.dataset.mlShell === 'entry', null, { timeout: 5000 })
+    } finally {
+      await sw.evaluate(() => self.realSet && (chrome.storage.local.set = self.realSet))
+      await pg.close()
+    }
+  })
   await check('換介面再換回來，提示的暫停只綁一次', async () => {
     const pg = await openWith('entry', demo, { width: 1100, height: 800 })
     try {

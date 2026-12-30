@@ -218,9 +218,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
           if (this.liveWrites.get(k)) continue
           this.settings[k] = next[k]
         }
-        if (Markloupe.SHELLS.includes(this.settings.shell) && this.settings.shell !== document.documentElement.dataset.mlShell) this.useShell()
         this.liveEpoch++
-        this.applyLive()
+        this.applyStored()
       })
       chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
         if (msg?.type === 'command') this.runCommand(msg.name, true)
@@ -808,6 +807,13 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       const changed = stored && keys.filter(k => !this.liveWrites.get(k) && stored[k] !== this.settings[k])
       if (!changed?.length) return
       for (const k of changed) this.settings[k] = stored[k]
+      this.applyStored()
+    }
+
+    /** 外觀設定換成存著的值之後套用；介面不同時一併換掉 */
+    applyStored() {
+      const { shell } = this.settings
+      if (Markloupe.SHELLS.includes(shell) && shell !== document.documentElement.dataset.mlShell) this.useShell()
       this.applyLive()
     }
 

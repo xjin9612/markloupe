@@ -3,7 +3,7 @@ import { writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-import { check, ctx, fontOf, gotoPopup, localUrl, openDoc, opened, page, pageUntil, popupPage, root, run, shotDir, sw, until, visible, widthOf, work } from './harness.mjs'
+import { check, ctx, fontOf, gotoPopup, inContentScript, localUrl, openDoc, opened, page, pageUntil, popupPage, root, run, shotDir, sw, until, visible, widthOf, work } from './harness.mjs'
 
 await run(async () => {
   /* ---------- 目錄與分頁獨立 ---------- */
@@ -429,6 +429,20 @@ await run(async () => {
     } finally {
       await sw.evaluate(s => chrome.storage.local.set(s), { 'markloupe:recent': saved['markloupe:recent'] || [], 'markloupe:pinned': saved['markloupe:pinned'] || [] })
       await pop.close()
+      await pg.close()
+    }
+  })
+  await check('最近的清單讀不到時說明，切換分頁回來就再讀一次', async () => {
+    const pg = await openDoc()
+    try {
+      await inContentScript(pg, "{ const real = chrome.storage.local.get; chrome.storage.local.get = () => { chrome.storage.local.get = real; return Promise.reject(new Error('IO')) } }")
+      await pg.click('.ml-side-tabs button:has-text("最近")')
+      await pg.waitForSelector('.ml-recent .ml-files-note')
+      assert.equal(await pg.locator('.ml-recent-item').count(), 0)
+      await pg.click('.ml-side-tabs button:has-text("檔案")')
+      await pg.click('.ml-side-tabs button:has-text("最近")')
+      await pg.waitForSelector('.ml-recent-item')
+    } finally {
       await pg.close()
     }
   })

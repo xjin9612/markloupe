@@ -38,7 +38,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.el = h('nav', { class: 'ml-files ml-recent ml-list' }, [this.list])
       this.list.addEventListener('click', e => this.onClick(e))
       chrome.storage.onChanged.addListener((changes, area) => {
-        if (this.started && area === 'local' && (Markloupe.RECENT_KEY in changes || Markloupe.PINNED_KEY in changes)) this.load()
+        if ((this.started || this.failed) && area === 'local' && (Markloupe.RECENT_KEY in changes || Markloupe.PINNED_KEY in changes)) this.load()
       })
     }
 
@@ -51,6 +51,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         this.failed = false
       } catch {
         this.failed = true // 維持上次的清單
+        this.started = false // 下次打開再讀一次
       }
       this.render()
     }
@@ -96,6 +97,15 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       ])
     }
 
+    /** @returns {Promise<object|null>} 沒有完成時已在這裡說明，回傳 null */
+    async send(msg) {
+      if (!Markloupe.alive()) return Markloupe.app.onOrphaned(), null
+      const res = await chrome.runtime.sendMessage(msg).catch(() => null)
+      if (['ok', 'full'].includes(res?.status)) return res
+      Markloupe.toast(t('saveFailed'))
+      return null
+    }
+
     async onClick(e) {
       const li = e.target.closest('.ml-recent-item')
       if (!li) return
@@ -104,9 +114,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       if (act) {
         const pinned = this.pinned.some(x => x.url === url)
         const entry = [...this.pinned, ...this.recent].find(x => x.url === url)
-        const res = await chrome.runtime.sendMessage({ type: 'recent-update', action: act === 'pin' && pinned ? 'unpin' : act, url, title: entry?.title }).catch(() => null)
+        const res = await this.send({ type: 'recent-update', action: act === 'pin' && pinned ? 'unpin' : act, url, title: entry?.title })
         if (res?.status === 'full') Markloupe.toast(t('recentPinFull', res.limit))
-        else if (res?.status !== 'ok') Markloupe.toast(t('saveFailed'))
         return
       }
       // 一般連結：同分頁開啟，中鍵或 Ctrl＋點擊開新分頁

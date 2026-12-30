@@ -21,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - In the popup, a value that can't be used is explained under its field until you fix it, instead of a short message with a green check mark. A number out of range changes to the nearest allowed value
 - An editor URL that can't be used no longer replaces the one you had
 - The popup works when synced settings from a newer version contain a value that it doesn't know
+- The **Recent** tab reads the list again after it couldn't be read
 - When Markloupe is turned off, the popup says **Disabled**, and its settings stay readable
 
 ## [2.0.1] - 2026-12-30

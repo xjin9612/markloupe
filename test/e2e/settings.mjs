@@ -333,6 +333,24 @@ await run(async () => {
       await gotoPopup(pop)
     }
   })
+  await check('連續切換介面語言：以最後選的為準，不混用兩種文字', async () => {
+    const got = await pop.evaluate(async () => {
+      const real = window.fetch
+      window.fetch = async (...args) => {
+        const res = await real(...args)
+        if (String(args[0]).includes('/en/')) await new Promise(done => setTimeout(done, 300))
+        return res
+      }
+      const first = Markloupe.initI18n('en')
+      await Markloupe.initI18n('zh_CN')
+      const before = Markloupe.t('popupOff')
+      await first
+      window.fetch = real
+      return [Markloupe.uiLanguage(), before, Markloupe.t('statusSaved')]
+    })
+    assert.deepEqual(got, ['zh-CN', '已停用', '已保存'])
+    await gotoPopup(pop)
+  })
   await check('存不起來時說明原因：選項換回存著的值，輸入的文字留著；清除、釘選與閱讀頁的外觀設定也一樣', async () => {
     const block = on => sw.evaluate(on => {
       const { local } = chrome.storage
