@@ -745,7 +745,7 @@
     "message": "添加文件夹"
   },
   "grantEmpty": {
-    "message": "还没有文件夹。请点击“添加文件夹”。"
+    "message": "还没有文件夹。加入后，勾选任务才能保存。"
   },
   "grantTips": {
     "message": "说明"

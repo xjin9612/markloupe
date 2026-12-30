@@ -745,7 +745,7 @@
     "message": "新增資料夾"
   },
   "grantEmpty": {
-    "message": "還沒有資料夾。請按「新增資料夾」。"
+    "message": "還沒有資料夾。加入後，勾選任務才能存檔。"
   },
   "grantTips": {
     "message": "說明"

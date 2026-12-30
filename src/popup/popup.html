@@ -124,7 +124,7 @@
 
     <section class="page" data-page="reading" hidden>
       <div class="top"><button type="button" class="ml-x back" data-i18n-label="popupBack"></button><h2 data-i18n="secReading"></h2></div>
-      <h3 class="sec"><span data-i18n="secReading"></span><small data-i18n="secLayoutNote"></small></h3>
+      <p class="sec"><small data-i18n="secLayoutNote"></small></p>
       <div class="set">
         <div class="item">
           <label class="row" for="f-rememberScroll"><span data-i18n="optRememberScroll"></span><button type="button" id="positions-clear" class="ml-lk" data-i18n="positionsClear"></button><input type="checkbox" role="switch" class="switch" name="rememberScroll" id="f-rememberScroll"></label>
@@ -198,7 +198,8 @@
       <h3 class="sec"><span data-i18n="secFiles"></span></h3>
       <div class="set">
         <div class="item">
-          <label class="row col"><span data-i18n="fileIgnore"></span><input type="text" class="field mono" name="fileIgnore" data-i18n-title="fileIgnoreTitle" spellcheck="false"></label>
+          <label class="row col"><span data-i18n="fileIgnore"></span><input type="text" class="field mono" name="fileIgnore" spellcheck="false" aria-describedby="file-ignore-hint"></label>
+          <p id="file-ignore-hint" class="hint" data-i18n="fileIgnoreTitle"></p>
         </div>
       </div>
     </section>

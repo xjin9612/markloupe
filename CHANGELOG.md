@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+- Even spacing and rounder groups in the popup, on the welcome page and on the folder page. The popup shows how to write the list of files to hide, which used to appear only when you pointed at the box
+
 ### Fixed
 - An export or a print that takes a while says what it is doing and how long it has been running
 - With reduced motion turned on in the system, panels open without animation

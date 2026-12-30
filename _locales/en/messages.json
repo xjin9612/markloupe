@@ -745,7 +745,7 @@
     "message": "Add folder"
   },
   "grantEmpty": {
-    "message": "No folders yet. Click “Add folder”."
+    "message": "No folders yet. Add one to save checked tasks."
   },
   "grantTips": {
     "message": "Notes"

@@ -79,8 +79,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 30px;
-  padding: 0 10px;
+  min-height: 32px;
+  padding: 0 11px;
   border: 1px solid var(--frame);
   border-radius: 9px;
   background: var(--well);
@@ -101,7 +101,7 @@
   box-sizing: border-box;
   min-width: 22px;
   height: 22px;
-  padding: 0 6px;
+  padding: 0 3px;
   border: 1px solid var(--line);
   border-bottom-width: 2px;
   border-radius: 6px;
@@ -132,7 +132,7 @@
   position: absolute;
   inset: 4px auto 4px 4px;
   width: calc((100% - 8px) / var(--n));
-  border-radius: 10px;
+  border-radius: 9px;
   background: var(--sheen);
   box-shadow: var(--rim), 0 0 0 1px var(--line), 0 1px 2px rgb(18 28 56 / .14), 0 3px 7px rgb(18 28 56 / .1);
   transform: translateX(calc(var(--p, 0) * 100%));
@@ -145,7 +145,7 @@
   min-height: 32px;
   padding: 0 4px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 9px;
   background: none;
   color: var(--muted);
   font: 14px/1.35 var(--ml-font);
@@ -172,8 +172,8 @@
 :where(html.markloupe, html.ml-ui) .ml-pick {
   display: grid;
   justify-items: center;
-  gap: 5px;
-  padding: 8px 4px 7px;
+  gap: 4px;
+  padding: 8px 4px;
   border: 1px solid var(--frame);
   border-radius: 13px;
   background: var(--well);
