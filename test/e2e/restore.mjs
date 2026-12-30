@@ -152,14 +152,21 @@ await run(async () => {
     const old = report('十二月', table(10))
     assert.deepEqual(await filters(old, report('一月', table(9)) + report('十二月', table(11))), ['', 'Coffee'], '一樣像')
     assert.deepEqual(await filters(old, report('一月', table(9)) + report('十二月', table(11, 21))), ['', 'Coffee'], '新增的更像')
+    assert.deepEqual(await filters(old, report('一月', table(10)) + report('十二月', table(11))), ['', 'Coffee'], '複製後修改原本的')
+    const rewritten = '| 商品 | 價格 |\n|---|---:|\n| Bread | 1 |\n| Cake | 2 |\n| Salt | 3 |\n| Rice | 4 |\n| Coffee | 5 |\n'
+    assert.deepEqual(await filters(old, report('一月', table(9)) + report('十二月', rewritten)), ['', 'Coffee'], '原本的每一列都改過')
+    assert.deepEqual(await filters(old, `## 十二月\n\n${report('一月', table(10))}`), ['Coffee'], '移到別的章節')
     assert.deepEqual(await filters(`十二月\n\n${table(10)}`, `一月\n\n${table(9)}\n十二月\n\n${table(11)}`), ['', 'Coffee'], '沒有章節')
 
     const chart = (name, to) => `## ${name}\n\n${fence('mermaid', `flowchart LR\n  A[Start] --> B[${to}]\n  B --> C[Done]`)}\n`
     await withDoc(`# T\n\n${chart('Payment', 'Payment')}`, async (pg, update) => {
       await pg.waitForSelector('.ml-mermaid-view svg', { timeout: 20000 })
       await pg.click('.ml-mermaid-full-btn')
+      const full = () => pg.$eval('.ml-mermaid-full', el => el.previousElementSibling.dataset.mlText)
       await update(`# T\n\n${chart('Auth', 'Auth')}${chart('Payment', 'Payment v2')}`)
-      assert.equal(await pg.$eval('.ml-mermaid-full', el => el.previousElementSibling.dataset.mlText), 'Payment')
+      assert.equal(await full(), 'Payment')
+      await update(`# T\n\n${chart('Refund', 'Payment v2')}${chart('Auth', 'Auth')}${chart('Payment', 'Payment v3')}`)
+      assert.equal(await full(), 'Payment', '複製後修改原本的')
     })
 
     const chapter = (name, body) => `## ${name}\n\n### 範例\n\n${body}\n\n共同的說明\n\n`
