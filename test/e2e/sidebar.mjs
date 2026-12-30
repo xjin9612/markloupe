@@ -359,6 +359,93 @@ await run(async () => {
     await np.close()
     await dp.close()
   })
+  await check('鍵盤操作檔案、最近與 popup 的清單後，焦點留在同一項；項目移除後換到下一項', async () => {
+    const dir = join(work, 'focus')
+    for (const name of ['a', 'b']) mkdirSync(join(dir, name), { recursive: true }), writeFileSync(join(dir, name, 'x.md'), '# x')
+    writeFileSync(join(dir, 'doc.md'), '# doc')
+    const saved = await sw.evaluate(() => chrome.storage.local.get([Markloupe.RECENT_KEY, Markloupe.PINNED_KEY]))
+    const entry = n => ({ url: `file:///d/${n}.md`, title: n, at: 1 })
+    /** 焦點在哪一項的哪個按鈕上 */
+    const at = pg => pg.evaluate(() => {
+      const el = document.activeElement
+      const li = el.closest('li')
+      return li && [li.dataset.dir ?? li.dataset.url, el.getAttribute('aria-label') ?? '']
+    })
+    const key = async (pg, name, want) => {
+      await pg.keyboard.press(name)
+      await until(async () => JSON.stringify(await at(pg)) === JSON.stringify(want)).catch(() => {})
+      assert.deepEqual(await at(pg), want)
+    }
+    const pg = await openDoc(pathToFileURL(join(dir, 'doc.md')).href)
+    const pop = await ctx.newPage()
+    try {
+      await pg.click('.ml-side-tabs button:has-text("檔案")')
+      await pg.waitForSelector('.ml-files-dir')
+      await pg.focus('.ml-files-dir[data-dir=a] > button')
+      await key(pg, 'Enter', ['a', ''])
+      await pg.waitForSelector('.ml-files-file a[href$="/a/x.md"]')
+      assert.deepEqual(await at(pg), ['a', ''], '讀完子資料夾之後')
+      await key(pg, 'Enter', ['a', ''])
+
+      await sw.evaluate(list => chrome.storage.local.set({ [Markloupe.RECENT_KEY]: list, [Markloupe.PINNED_KEY]: [] }), ['r1', 'r2', 'r3', 'r4'].map(entry))
+      await pg.click('.ml-side-tabs button:has-text("最近")')
+      await pg.waitForSelector('.ml-recent-item[data-url="file:///d/r2.md"]')
+      await pg.focus('.ml-recent-item[data-url="file:///d/r2.md"] > a')
+      await key(pg, 'Tab', ['file:///d/r2.md', '釘選'])
+      await key(pg, 'Enter', ['file:///d/r2.md', '取消釘選'])
+      await pg.focus('.ml-recent-item[data-url="file:///d/r3.md"] > a')
+      await pg.keyboard.press('Tab')
+      await key(pg, 'Tab', ['file:///d/r3.md', '從清單移除'])
+      await key(pg, 'Enter', ['file:///d/r4.md', '從清單移除'])
+
+      await gotoPopup(pop)
+      await pop.waitForSelector('.doc[data-url="file:///d/r1.md"]')
+      await pop.focus('.doc[data-url="file:///d/r1.md"] .doc-open')
+      await pop.keyboard.press('Tab')
+      await key(pop, 'Tab', ['file:///d/r1.md', '釘選'])
+      await key(pop, 'Enter', ['file:///d/r1.md', '取消釘選'])
+      await pop.focus('.doc[data-url="file:///d/r4.md"] .doc-open')
+      await key(pop, 'Tab', ['file:///d/r4.md', '從清單移除'])
+      await key(pop, 'Enter', ['file:///d/r1.md', '']) // 下一項是釘選的，沒有「移除」
+      // 取消釘選之後，同一個位置變成「移除」：焦點要跟著釘選鈕
+      await pop.keyboard.press('Tab')
+      await key(pop, 'Enter', ['file:///d/r1.md', '釘選'])
+      // 搜尋時只能移到看得到的項目
+      await sw.evaluate(list => chrome.storage.local.set({ [Markloupe.RECENT_KEY]: list, [Markloupe.PINNED_KEY]: [] }), ['xa', 'b', 'xc'].map(entry))
+      await pop.fill('#ask', 'x')
+      await pop.focus('.doc[data-url="file:///d/xa.md"] .doc-open')
+      await pop.keyboard.press('Tab')
+      await key(pop, 'Enter', ['file:///d/xc.md', '從清單移除'])
+      // 側邊欄移除最後一份之後，回到分頁的標籤
+      await sw.evaluate(list => chrome.storage.local.set({ [Markloupe.RECENT_KEY]: list }), [entry('last')])
+      await pg.bringToFront()
+      await pg.waitForSelector('.ml-recent-item[data-url="file:///d/last.md"]')
+      await pg.focus('.ml-recent-item > a')
+      await pg.keyboard.press('Tab')
+      await pg.keyboard.press('Tab')
+      await pg.keyboard.press('Enter')
+      await pg.waitForFunction(() => !document.querySelector('.ml-recent-item'))
+      assert.equal(await pg.evaluate(() => document.activeElement.textContent), '最近')
+    } finally {
+      await sw.evaluate(s => chrome.storage.local.set(s), { 'markloupe:recent': saved['markloupe:recent'] || [], 'markloupe:pinned': saved['markloupe:pinned'] || [] })
+      await pop.close()
+      await pg.close()
+    }
+  })
+  await check('Ctrl 或 Shift 加點目錄：由瀏覽器開新分頁或新視窗，原本的頁面不動', async () => {
+    const pg = await openDoc()
+    try {
+      const before = await pg.evaluate(() => scrollY)
+      for (const mod of ['Control', 'Shift']) {
+        const [next] = await Promise.all([ctx.waitForEvent('page', { timeout: 5000 }), pg.click('.ml-toc-list a:text("程式碼")', { modifiers: [process.platform === 'darwin' && mod === 'Control' ? 'Meta' : mod] })])
+        await next.waitForURL(url => url.hash === `#${encodeURIComponent('程式碼')}`)
+        await next.close()
+        assert.equal(await pg.evaluate(() => scrollY), before, mod)
+      }
+    } finally {
+      await pg.close()
+    }
+  })
   await check('最近開過的文件：開啟時記錄、最多 20 份、釘選最多 20 份、無痕與關閉設定時不記；popup 可釘選、移除、清除', async () => {
     const lists = () => sw.evaluate(async () => chrome.storage.local.get([Markloupe.RECENT_KEY, Markloupe.PINNED_KEY]))
     const saved = await lists()

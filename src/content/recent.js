@@ -67,7 +67,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       if (pinned.length) items.push(this.head(t('recentPinned')), ...pinned.map(e => this.item(e, true)))
       if (recent.length) items.push(this.head(t('recentRecent')), ...recent.map(e => this.item(e, false)))
       if (!items.length) items.push(h('li', { class: 'ml-files-note', text: t('recentEmpty') }))
-      this.list.replaceChildren(...items)
+      const redraw = () => this.list.replaceChildren(...items)
+      Markloupe.redrawKeepingFocus(this.list, { items: '.ml-recent-item', keyOf: li => li.dataset.url, empty: () => Markloupe.app.panel.currentTab(), redraw })
       this.onChange()
     }
 
@@ -81,7 +82,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       const name = nameOf(entry)
       const action = (act, iconName, label) =>
         h('button', { class: 'ml-recent-act ml-x', type: 'button', title: label, attrs: { 'aria-label': label, 'data-act': act } }, [icon(iconName)])
-      const pin = action(pinned ? 'unpin' : 'pin', 'pin', t(pinned ? 'recentUnpin' : 'recentPin'))
+      const pin = action('pin', 'pin', t(pinned ? 'recentUnpin' : 'recentPin'))
       pin.setAttribute('aria-pressed', String(pinned))
       return h('li', { class: `ml-files-file ml-recent-item${current ? ' active' : ''}`, attrs: { 'data-url': entry.url } }, [
         h('a', { class: 'ml-files-row ml-row', href: entry.url, title: full, attrs: current ? { 'aria-current': 'page' } : {} }, [
@@ -99,8 +100,9 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       const url = li.dataset.url
       const act = e.target.closest('[data-act]')?.dataset.act
       if (act) {
+        const pinned = this.pinned.some(x => x.url === url)
         const entry = [...this.pinned, ...this.recent].find(x => x.url === url)
-        const res = await chrome.runtime.sendMessage({ type: 'recent-update', action: act, url, title: entry?.title }).catch(() => null)
+        const res = await chrome.runtime.sendMessage({ type: 'recent-update', action: act === 'pin' && pinned ? 'unpin' : act, url, title: entry?.title }).catch(() => null)
         if (res?.status === 'full') Markloupe.toast(t('recentPinFull', res.limit))
         return
       }

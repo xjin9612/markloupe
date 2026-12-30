@@ -212,7 +212,13 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       return decodeName(f.url) === decodeName(this.page)
     }
 
+    /** 重畫；鍵盤焦點留在同一個資料夾或檔案 */
     render() {
+      const keyOf = li => li.dataset.dir ?? li.querySelector('a')?.href
+      Markloupe.redrawKeepingFocus(this.list, { items: '.ml-files-dir, .ml-files-file', keyOf, empty: () => this.upBtn, redraw: () => this.draw() })
+    }
+
+    draw() {
       this.list.textContent = ''
       if (Markloupe.networkFile) {
         this.upBtn.hidden = true

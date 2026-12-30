@@ -399,8 +399,11 @@ if (chrome.extension.getViews({ type: 'popup' }).includes(window)) document.docu
     })
     pin.setAttribute('aria-pressed', String(pinned))
     const remove = pinned ? [] : [iconButton('close', t('recentRemove'), () => updateRecent({ action: 'remove', url: entry.url }))]
+    pin.dataset.act = 'pin'
+    if (remove[0]) remove[0].dataset.act = 'remove'
     const li = node('li', { className: 'doc' }, [open, ...remove, pin])
     li.dataset.words = `${title} ${where}`.toLowerCase()
+    li.dataset.url = entry.url
     return li
   }
   async function renderRecent() {
@@ -409,11 +412,14 @@ if (chrome.extension.getViews({ type: 'popup' }).includes(window)) document.docu
     const pinnedUrls = new Set(pinned.map(e => e.url))
     const recent = (data[Markloupe.RECENT_KEY] || []).filter(e => !pinnedUrls.has(e.url))
     const list = $('#recent-list')
-    list.replaceChildren(...pinned.map(e => recentRow(e, true)), ...recent.map(e => recentRow(e, false)))
-    list.hidden = !(pinned.length + recent.length)
+    const redraw = () => {
+      list.replaceChildren(...pinned.map(e => recentRow(e, true)), ...recent.map(e => recentRow(e, false)))
+      list.hidden = !list.children.length
+      if (ask.value) search() // 焦點只能放在搜尋後還看得到的項目
+    }
+    Markloupe.redrawKeepingFocus(list, { items: '.doc:not(.miss)', keyOf: li => li.dataset.url, empty: () => ask, redraw })
     $('#recent-empty').hidden = !list.hidden
     $('#recent-clear').disabled = !(data[Markloupe.RECENT_KEY] || []).length
-    if (ask.value) search()
   }
   Markloupe.glide($('#recent-list'), '.doc')
   $('#recent-clear').addEventListener('click', () => updateRecent({ action: 'clear' }))

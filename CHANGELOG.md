@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+- Using the keyboard to open a folder, or to pin or remove a document, keeps the focus in the list
+- Hold **Ctrl**, **⌘** or **Shift** and click the outline to open that section in a new tab or window
+
 ## [2.0.1] - 2026-12-30
 
 ### Fixed
