@@ -89,6 +89,16 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     if (act) buttons.find(b => b.dataset.act === act)?.focus()
   }
 
+  /** 會換字的文字：others 是可能換成的其他文字（最多兩個），由樣式疊在同一格留出最長的寬度 */
+  Markloupe.swapLabel = function (el, now, others) {
+    const rest = [...new Set(others)].filter(x => x !== now)
+    el.classList.add('ml-swap')
+    el.textContent = now
+    el.dataset.a = rest[0] ?? ''
+    el.dataset.b = rest[1] ?? ''
+    return el
+  }
+
   /**
    * 分段選擇：可以點、拖曳、用方向鍵切換
    * @param {Array<[value: any, label: string, title?: string]>} options

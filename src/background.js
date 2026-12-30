@@ -167,7 +167,7 @@ chrome.tabs.onRemoved.addListener(tabId => chrome.storage.session.remove(filesKe
 // 關閉「記錄最近開過的文件」（popup、同步或匯入設定）時清除最近的紀錄；釘選的保留
 chrome.storage.onChanged.addListener((changes, area) => {
   const c = changes[Markloupe.SETTINGS_KEY]
-  if (area === 'local' && c && c.newValue?.recentFiles === false && c.oldValue?.recentFiles !== false) updateList(Markloupe.RECENT_KEY, () => [])
+  if (area === 'local' && c && c.newValue?.recentFiles === false && c.oldValue?.recentFiles !== false) updateList(Markloupe.RECENT_KEY, () => []).catch(() => {})
 })
 
 /*
@@ -178,13 +178,12 @@ const RECENT_LIMIT = 20 // 最近開過的文件最多記幾份（本機與網�
 const PINNED_LIMIT = 20 // 釘選滿了要先取消一個才能再釘
 let listWrites = Promise.resolve()
 function updateList(key, fn) {
-  listWrites = listWrites
-    .then(async () => {
-      const list = (await chrome.storage.local.get(key))[key] || []
-      await chrome.storage.local.set({ [key]: await fn(list) })
-    })
-    .catch(() => {})
-  return listWrites
+  const run = listWrites.then(async () => {
+    const list = (await chrome.storage.local.get(key))[key] || []
+    await chrome.storage.local.set({ [key]: await fn(list) })
+  })
+  listWrites = run.catch(() => {})
+  return run
 }
 const isDocUrl = url => typeof url === 'string' && /^(file|https?):/i.test(url) && url.length <= 4096
 

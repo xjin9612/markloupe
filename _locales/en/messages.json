@@ -36,9 +36,6 @@
   "copied": {
     "message": "Copied"
   },
-  "failed": {
-    "message": "Failed"
-  },
   "wrap": {
     "message": "Wrap lines"
   },
@@ -528,6 +525,9 @@
   "recentEmpty": {
     "message": "Markdown documents you open appear here"
   },
+  "recentError": {
+    "message": "Couldn’t read the recent documents"
+  },
   "optRecentFiles": {
     "message": "Remember recently opened documents"
   },
@@ -545,6 +545,9 @@
   },
   "popupEnable": {
     "message": "Enabled"
+  },
+  "popupOff": {
+    "message": "Disabled"
   },
   "popupEnableTitle": {
     "message": "When off, .md files show as plain text"
@@ -712,13 +715,16 @@
     "message": "Guide"
   },
   "statusOutOfRange": {
-    "message": "Value out of range"
+    "message": "Out of range. Changed to $1"
   },
   "statusSaved": {
     "message": "Saved"
   },
   "statusSavedReload": {
     "message": "Saved. Reload tabs to apply"
+  },
+  "saveFailed": {
+    "message": "Couldn’t save. Try again"
   },
   "reloadTab": {
     "message": "Reload tab"

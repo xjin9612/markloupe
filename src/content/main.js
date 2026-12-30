@@ -792,7 +792,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       const keys = Object.keys(patch)
       for (const k of keys) this.liveWrites.set(k, (this.liveWrites.get(k) || 0) + 1)
       Markloupe.saveSettings(patch)
-        .catch(() => {})
+        .catch(() => Markloupe.toast(t('saveFailed')))
         .finally(() => {
           for (const k of keys) this.liveWrites.set(k, this.liveWrites.get(k) - 1)
           this.syncLive(keys)

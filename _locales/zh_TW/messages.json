@@ -36,9 +36,6 @@
   "copied": {
     "message": "已複製"
   },
-  "failed": {
-    "message": "失敗"
-  },
   "wrap": {
     "message": "自動換行"
   },
@@ -528,6 +525,9 @@
   "recentEmpty": {
     "message": "開過的 Markdown 文件會列在這裡"
   },
+  "recentError": {
+    "message": "讀不到最近的文件"
+  },
   "optRecentFiles": {
     "message": "記錄最近開過的文件"
   },
@@ -545,6 +545,9 @@
   },
   "popupEnable": {
     "message": "啟用"
+  },
+  "popupOff": {
+    "message": "已停用"
   },
   "popupEnableTitle": {
     "message": "關閉後，.md 會顯示成純文字"
@@ -712,13 +715,16 @@
     "message": "使用說明"
   },
   "statusOutOfRange": {
-    "message": "數值超出範圍"
+    "message": "超出範圍，已改為 $1"
   },
   "statusSaved": {
     "message": "已儲存"
   },
   "statusSavedReload": {
     "message": "已儲存，重新整理分頁後套用"
+  },
+  "saveFailed": {
+    "message": "無法儲存，請再試一次"
   },
   "reloadTab": {
     "message": "重新整理分頁"

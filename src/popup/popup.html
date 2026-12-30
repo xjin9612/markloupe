@@ -11,7 +11,7 @@
 <body>
   <header class="head">
     <label class="ask"><input id="ask" type="text" autocomplete="off" spellcheck="false" data-i18n-placeholder="popupSearch" data-i18n-label="popupSearch"><button type="button" id="ask-clear" class="ml-x ml-gone" data-i18n-label="clear"></button></label>
-    <label class="enable" data-i18n-title="popupEnableTitle"><span data-i18n="popupEnable"></span><input type="checkbox" role="switch" class="switch" name="enabled"></label>
+    <label class="enable" data-i18n-title="popupEnableTitle"><span id="enabled-text" aria-hidden="true"></span><input type="checkbox" role="switch" class="switch" name="enabled" data-i18n-label="popupEnable"></label>
   </header>
 
   <!-- 一次顯示一頁；搜尋時各頁符合的設定（.item）排成一列，直接在結果裡改 -->
@@ -192,6 +192,7 @@
             </select>
           </label>
           <label class="row col" id="editor-url-row" hidden><span data-i18n="editorUrl"></span><input type="text" class="field mono" name="editorUrl" placeholder="vscode-insiders://file/{path}:{line}" spellcheck="false"></label>
+          <p id="editor-url-fault" class="hint fault" role="alert" data-i18n="editorInvalid" hidden></p>
           <p class="hint" data-i18n="editorHint"></p>
         </div>
       </div>

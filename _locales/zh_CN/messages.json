@@ -36,9 +36,6 @@
   "copied": {
     "message": "已复制"
   },
-  "failed": {
-    "message": "失败"
-  },
   "wrap": {
     "message": "自动换行"
   },
@@ -528,6 +525,9 @@
   "recentEmpty": {
     "message": "打开过的 Markdown 文档会列在这里"
   },
+  "recentError": {
+    "message": "读不到最近的文件"
+  },
   "optRecentFiles": {
     "message": "记录最近打开的文档"
   },
@@ -545,6 +545,9 @@
   },
   "popupEnable": {
     "message": "启用"
+  },
+  "popupOff": {
+    "message": "已停用"
   },
   "popupEnableTitle": {
     "message": "关闭后，.md 会显示成纯文本"
@@ -712,13 +715,16 @@
     "message": "使用说明"
   },
   "statusOutOfRange": {
-    "message": "数值超出范围"
+    "message": "超出范围，已改为 $1"
   },
   "statusSaved": {
     "message": "已保存"
   },
   "statusSavedReload": {
     "message": "已保存，刷新标签页后应用"
+  },
+  "saveFailed": {
+    "message": "无法保存，请再试一次"
   },
   "reloadTab": {
     "message": "刷新标签页"

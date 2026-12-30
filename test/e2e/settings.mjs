@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-import { check, chromium, ctx, errors, exportFrom, extDir, extId, gotoPopup, localMd, localUrl, openDoc, page, pageUntil, popupPage, port, root, run, setMacLanguage, shotDir, sw, temp, until, work } from './harness.mjs'
+import { check, chromium, ctx, errors, exportFrom, extDir, extId, fontOf, gotoPopup, localMd, localUrl, openDoc, page, pageUntil, popupPage, port, root, run, setMacLanguage, shotDir, sw, temp, until, work } from './harness.mjs'
 
 await run(async () => {
   await check('用編輯器開啟：預設不顯示；選 VS Code 後跳到目前章節的行號；自訂網址不能用網頁協定', async () => {
@@ -191,6 +191,95 @@ await run(async () => {
       await pop.reload()
     }
   })
+  await check('popup：數值超出範圍時改成最接近的值並說明；清空時維持原本的值', async () => {
+    const settings = () => sw.evaluate(() => Markloupe.loadSettings())
+    const type = async (name, value, want) => {
+      await pop.evaluate(() => document.querySelector('#status').replaceChildren()) // 前一次的提示不算
+      await pop.fill(`[name=${name}]`, value)
+      await pop.locator(`[name=${name}]`).blur()
+      await pop.waitForFunction(([name, want]) => document.querySelector(`[name=${name}]`).value === want, [name, want])
+      await until(async () => String((await settings())[name]) === want)
+      await pop.waitForFunction(text => document.querySelector('#status').textContent === text, `超出範圍，已改為 ${want}`)
+      assert.equal(await pop.locator('#status.bad').count(), 1)
+    }
+    try {
+      await popupPage(pop, 'reading')
+      await type('refreshInterval', '50', '300')
+      await type('refreshInterval', '99999', '10000')
+      await type('refreshInterval', '1234', '1200')
+      // 清空：換回原本的值，不算改動
+      await pop.evaluate(() => document.querySelector('#status').replaceChildren())
+      await pop.fill('[name=refreshInterval]', '')
+      await pop.locator('[name=refreshInterval]').blur()
+      await pop.waitForFunction(() => document.querySelector('[name=refreshInterval]').value === '1200')
+      assert.equal(await pop.textContent('#status'), '')
+      await popupPage(pop, 'layout')
+      await type('lineHeight', '9', '2.4')
+      await pop.fill('[name=lineHeight]', '1.70')
+      await pop.locator('[name=lineHeight]').blur()
+      await until(async () => (await settings()).lineHeight === 1.7)
+      await pop.waitForFunction(() => /^已儲存/.test(document.querySelector('#status').textContent)) // 寫法不同，值沒有被改
+    } finally {
+      await sw.evaluate(() => Markloupe.saveSettings({ refreshInterval: Markloupe.DEFAULTS.refreshInterval, lineHeight: Markloupe.DEFAULTS.lineHeight }))
+      await pop.reload()
+    }
+  })
+  await check('popup：編輯器網址不能用時在欄位下面說明，改好才收起，也不蓋掉原本的網址', async () => {
+    const url = async () => (await sw.evaluate(() => Markloupe.loadSettings())).editorUrl
+    const good = 'cursor://file/{path}:{line}'
+    const type = async value => {
+      await pop.fill('[name=editorUrl]', value)
+      await pop.locator('[name=editorUrl]').blur()
+    }
+    const fault = pop.locator('#editor-url-fault')
+    try {
+      await sw.evaluate(editorUrl => Markloupe.saveSettings({ editor: 'custom', editorUrl }), good)
+      await gotoPopup(pop)
+      await popupPage(pop, 'files')
+      assert.equal(await fault.isVisible(), false)
+      await type('https://example.com/{path}')
+      await fault.waitFor()
+      assert.equal(await pop.getAttribute('[name=editorUrl]', 'aria-invalid'), 'true')
+      assert.equal(await pop.textContent('#status'), '')
+      assert.equal(await url(), good)
+      assert.equal(await pop.getAttribute('[name=editorUrl]', 'aria-describedby'), 'editor-url-fault')
+      await pop.selectOption('[name=editor]', 'vscode')
+      assert.equal(await fault.isVisible(), false, '沒有用到網址時不說明')
+      await pop.selectOption('[name=editor]', 'custom')
+      assert.equal(await fault.isVisible(), true, '沒改好的網址還在，說明也要在')
+      await type('zed://file/{path}')
+      await fault.waitFor({ state: 'hidden' })
+      await until(async () => (await url()) === 'zed://file/{path}')
+      assert.equal(await pop.getAttribute('[name=editorUrl]', 'aria-describedby'), null)
+      const file = join(temp, 'bad-url.json')
+      writeFileSync(file, JSON.stringify({ markloupe: 1, settings: { editorUrl: 'https://example.com/{path}', editor: 'custom' } }))
+      await pop.setInputFiles('#settings-file', file)
+      await pop.waitForFunction(() => document.querySelector('#status').textContent.startsWith('已匯入 1 項設定，有 1 項'))
+      assert.equal(await url(), 'zed://file/{path}', '匯入也一樣')
+      await sw.evaluate(() => Markloupe.saveSettings({ editor: 'custom', editorUrl: 'https://example.com/{path}' }))
+      await gotoPopup(pop)
+      await popupPage(pop, 'files')
+      assert.equal(await fault.isVisible(), true, '存著的網址本來就不能用')
+      await type('')
+      await until(async () => (await url()) === '')
+      assert.equal(await fault.isVisible(), false)
+    } finally {
+      await sw.evaluate(() => Markloupe.saveSettings({ editor: 'none', editorUrl: '' }))
+      await gotoPopup(pop)
+    }
+  })
+  await check('popup：停用後寫明已停用，設定仍清楚可讀', async () => {
+    const look = () => pop.evaluate(() => ({ text: document.querySelector('.enable').textContent, opacity: getComputedStyle(document.querySelector('.page:not([hidden])')).opacity, width: document.querySelector('.enable').offsetWidth }))
+    const on = await look()
+    assert.equal(on.text, '啟用')
+    try {
+      await pop.click('[name=enabled]')
+      assert.deepEqual(await look(), { ...on, text: '已停用' })
+    } finally {
+      await pop.click('[name=enabled]')
+      await until(async () => (await sw.evaluate(() => Markloupe.loadSettings())).enabled)
+    }
+  })
   await check('popup：清除全部閱讀位置；只接受擴充功能自己的頁面提出', async () => {
     const key = await sw.evaluate(() => Markloupe.POS_KEY)
     const read = () => sw.evaluate(async key => (await chrome.storage.local.get(key))[key], key)
@@ -208,6 +297,95 @@ await run(async () => {
     await pop.click('[data-i18n=optRememberScroll]')
     assert.equal(await pop.isChecked('[name=rememberScroll]'), !kept)
     await pop.click('[data-i18n=optRememberScroll]')
+  })
+  await check('popup：校正數值時不蓋掉正在輸入的；自訂寬度清空時維持原本的值', async () => {
+    const settings = () => sw.evaluate(() => Markloupe.loadSettings())
+    try {
+      const width = pop.locator('[name=customWidth]')
+      // 853 不是 20 的倍數（匯入的設定可以是這種值），清空時也不校正
+      for (const [stored, shown] of [[853, '853'], [0, '']]) {
+        await sw.evaluate(textWidth => Markloupe.saveSettings({ textWidth }), stored)
+        await gotoPopup(pop)
+        await popupPage(pop, 'layout')
+        await pop.selectOption('[name=textWidth]', 'custom')
+        await width.fill('1')
+        await width.fill('')
+        await width.dispatchEvent('change')
+        await until(async () => (await width.inputValue()) === shown)
+        await pop.waitForTimeout(200)
+        assert.equal((await settings()).textWidth, stored)
+      }
+      assert.equal(await pop.inputValue('[name=textWidth]'), '0', '原本是滿版就換回滿版')
+      await popupPage(pop, 'reading')
+      await pop.evaluate(() => {
+        const real = Markloupe.loadSettings
+        Markloupe.loadSettings = async () => (await new Promise(done => setTimeout(done, 300)), real())
+      })
+      const interval = pop.locator('[name=refreshInterval]')
+      const before = (await settings()).refreshInterval
+      await interval.fill('')
+      await interval.blur()
+      await interval.fill('4')
+      await pop.waitForTimeout(700)
+      assert.deepEqual([await interval.inputValue(), (await settings()).refreshInterval], ['4', before])
+    } finally {
+      await sw.evaluate(() => Markloupe.saveSettings({ textWidth: 1200, refreshInterval: Markloupe.DEFAULTS.refreshInterval }))
+      await gotoPopup(pop)
+    }
+  })
+  await check('存不起來時說明原因：選項換回存著的值，輸入的文字留著；清除、釘選與閱讀頁的外觀設定也一樣', async () => {
+    const block = on => sw.evaluate(on => {
+      const { local } = chrome.storage
+      self.realSet ??= local.set
+      local.set = on ? () => Promise.reject(new Error('QUOTA_BYTES')) : self.realSet
+    }, on)
+    const list = [1, 2].map(i => ({ url: `file:///d/s${i}.md`, title: `s${i}`, at: i }))
+    const failed = async pg => {
+      await pg.waitForFunction(() => document.querySelector('#status.bad span')?.textContent === '無法儲存，請再試一次')
+      await pg.evaluate(() => document.querySelector('#status').replaceChildren())
+    }
+    const pg = await openDoc()
+    try {
+      await sw.evaluate(list => chrome.storage.local.set({ [Markloupe.RECENT_KEY]: list, [Markloupe.PINNED_KEY]: [] }), list)
+      await gotoPopup(pop)
+      await pop.waitForSelector('.doc')
+      await block(true)
+      await pop.locator('.doc').first().hover()
+      await pop.locator('.doc').first().locator('button[aria-pressed=false]').click()
+      await failed(pop)
+      const theme = pop.locator('#theme button[aria-checked=true]')
+      const was = await theme.textContent()
+      await pop.click('#theme button:text("深色")')
+      await failed(pop)
+      await until(async () => (await theme.textContent()) === was)
+      await popupPage(pop, 'reading')
+      await pop.click('[name=mermaid]')
+      await failed(pop)
+      await until(() => pop.isChecked('[name=mermaid]'))
+      await popupPage(pop, 'more')
+      await pop.click('#recent-clear')
+      await failed(pop)
+      assert.equal(await pop.locator('.doc').count(), 2)
+      await pop.fill('[name=customCss]', 'h1 { color: teal; }')
+      await pop.locator('[name=customCss]').blur()
+      await failed(pop)
+      assert.equal(await pop.inputValue('[name=customCss]'), 'h1 { color: teal; }')
+      await popupPage(pop, 'reading')
+      await pop.click('[name=math]')
+      await failed(pop)
+      await until(() => pop.isChecked('[name=math]'))
+      assert.equal(await pop.inputValue('[name=customCss]'), 'h1 { color: teal; }', '別的選項存不起來時也留著')
+
+      const before = await fontOf(pg)
+      await pg.keyboard.press('+')
+      await pg.waitForFunction(() => document.querySelector('.ml-toast.show span')?.textContent === '無法儲存，請再試一次')
+      await until(async () => (await fontOf(pg)) === before)
+    } finally {
+      await block(false)
+      await sw.evaluate(() => chrome.storage.local.remove([Markloupe.RECENT_KEY, Markloupe.PINNED_KEY]))
+      await pg.close()
+      await gotoPopup(pop)
+    }
   })
   await check('popup：首頁列出釘選與最近的文件，在自己的範圍裡捲動；主題、配色與分類不必捲動就看得到', async () => {
     const saved = await sw.evaluate(async () => {
@@ -253,6 +431,8 @@ await run(async () => {
         await pp.fill('#ask', q)
         assert.equal(await pp.locator('.pals').isVisible(), true, q)
       }
+      await pp.fill('#ask', 'reading')
+      assert.equal(await pp.isVisible('[name=mermaid]'), true, '頁面名稱也找得到')
       await pp.fill('#ask', '沒有這種設定')
       assert.equal(await pp.locator('#no-hits').isVisible(), true)
       await popupPage(pp, 'reading')
@@ -294,6 +474,7 @@ await run(async () => {
   })
   await check('popup：Word 字級、紙張與記錄最近文件立即生效，不提示重新整理', async () => {
     const status = () => pop.textContent('#status')
+    await sw.evaluate(() => chrome.storage.local.set({ [Markloupe.RECENT_KEY]: [] })) // 有紀錄時關閉記錄，提示改為已清除
     try {
       for (const change of [
         () => pop.$eval('[name=docxPaper]', el => ((el.value = 'Letter'), el.dispatchEvent(new Event('change', { bubbles: true })))),
@@ -375,7 +556,6 @@ await run(async () => {
     const setText = async (cc, value) => {
       await pop.fill(`input[type=text][data-cc="${cc}"]`, value)
       await pop.press(`input[type=text][data-cc="${cc}"]`, 'Enter')
-      await pop.locator('#status').filter({ hasText: /./ }).waitFor()
     }
     try {
       assert.equal(await pop.locator('.cc').isVisible(), false)
@@ -410,6 +590,7 @@ await run(async () => {
       assert.equal((await colors()).dark.accent, '#ff8800')
 
       await setText('light.bg', 'zzz')
+      await pop.locator('#cc-warning', { hasText: '請輸入色碼' }).waitFor()
       assert.equal(await pop.getAttribute('input[type=text][data-cc="light.bg"]', 'aria-invalid'), 'true')
       assert.equal((await colors()).light.bg, '#112233', '不合法時不寫入')
 
