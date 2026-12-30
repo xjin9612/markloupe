@@ -153,6 +153,9 @@
   "printPreparing": {
     "message": "正在準備列印。完成前不會自動更新，也不能勾選任務"
   },
+  "waited": {
+    "message": "已 $1 秒"
+  },
   "printTocTitle": {
     "message": "目錄"
   },
@@ -164,6 +167,9 @@
   },
   "exportFailed": {
     "message": "匯出失敗：$1"
+  },
+  "exporting": {
+    "message": "正在匯出 $1…"
   },
   "exportEmbed": {
     "message": "HTML（含圖片）"

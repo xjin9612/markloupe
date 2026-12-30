@@ -153,6 +153,9 @@
   "printPreparing": {
     "message": "Preparing to print. Live reload and checking tasks are paused until it’s done"
   },
+  "waited": {
+    "message": "$1 s"
+  },
   "printTocTitle": {
     "message": "Contents"
   },
@@ -164,6 +167,9 @@
   },
   "exportFailed": {
     "message": "Export failed: $1"
+  },
+  "exporting": {
+    "message": "Exporting $1…"
   },
   "exportEmbed": {
     "message": "HTML with images"

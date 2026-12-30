@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Fixed
+- An export or a print that takes a while says what it is doing and how long it has been running
 - Using the keyboard to open a folder, or to pin or remove a document, keeps the focus in the list
 - Hold **Ctrl**, **⌘** or **Shift** and click the outline to open that section in a new tab or window
 

@@ -153,6 +153,9 @@
   "printPreparing": {
     "message": "正在准备打印。完成前不会自动更新，也不能勾选任务"
   },
+  "waited": {
+    "message": "已 $1 秒"
+  },
   "printTocTitle": {
     "message": "目录"
   },
@@ -164,6 +167,9 @@
   },
   "exportFailed": {
     "message": "导出失败：$1"
+  },
+  "exporting": {
+    "message": "正在导出 $1…"
   },
   "exportEmbed": {
     "message": "HTML（含图片）"
