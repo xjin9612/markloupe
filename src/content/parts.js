@@ -64,6 +64,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       const folded = !!cur?.classList.contains('ml-folded')
       const hasLines = cur?.dataset.mlLine != null // 原文中以 HTML 寫的標題沒有行號，切不出章節
       const needSection = cur ? undefined : t('printSectionNoneTitle')
+      const nested = cur && cur.parentElement !== app.article ? t('foldNested') : undefined
       const key = k => (s.singleKeys ? k : undefined)
       const output = { busy: app.exporting }
       const print = { busy: !!app.paused }
@@ -81,7 +82,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         ],
         shell: Markloupe.SHELLS.map(v => ({ id: `shell-${v}`, label: t('shellOf', t(SHELL_LABELS[v])), icon: 'dock', on: s.shell === v, words: 'interface layout 版面 布局', run: () => app.setShell(v) })),
         section: [
-          { id: 'sectionFold', label: t(folded ? 'unfoldThis' : 'foldThis'), icon: folded ? 'unfold-all' : 'fold-all', words: 'fold section', disabled: needSection, run: () => app.foldSection(cur) },
+          { id: 'sectionFold', label: t(folded ? 'unfoldThis' : 'foldThis'), icon: folded ? 'unfold-all' : 'fold-all', words: 'fold section', disabled: needSection ?? nested, run: () => app.foldSection(cur) },
           { id: 'sectionCopy', label: t('headingCopy'), icon: 'copy', words: 'copy section', disabled: hasLines ? undefined : t('printSectionNoneTitle'), run: () => app.copyContent(cur) },
           { id: 'sectionLink', label: t('headingAnchor'), icon: 'link', words: 'anchor link 錨點 锚点', disabled: needSection, run: () => app.copyAnchor(cur) },
           { id: 'printSection', label: t('printThis'), icon: 'print', words: 'print pdf section', disabled: needSection, ...print, run: () => app.print({ section: cur }) },
@@ -115,7 +116,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       return this.app.tables
         .filter(x => x.filterInput)
         .slice(0, 40)
-        .map(x => ({ id: 'tableFilter', label: t('tableFilterNamed', Markloupe.sectionTitle(x.el)), icon: 'filter', words: 'table filter 表格', run: () => this.app.focusFilter(x) }))
+        .map(x => ({ id: 'tableFilter', label: t('tableFilterNamed', Markloupe.sectionTitle(x.el)), icon: 'filter', el: x.el, words: 'table filter 表格', run: () => this.app.focusFilter(x) }))
     }
 
     /* ---------- 頁面的零件；每一個都有 el 與 sync（狀態變了就更新） ---------- */
@@ -283,13 +284,13 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     }
 
     /* ---------- 搜尋：章節、功能、檔案、最近一起找 ---------- */
-    /** @returns {Array<[group: string, Array<{label: string, sub?: string, icon: string, key?: string, on?: boolean, run?: () => void, href?: string}>]>} 最符合的一組在前 */
+    /** @returns {Array<[group: string, Array<{label: string, sub?: string, icon: string, key?: string, on?: boolean, run?: () => void, href?: string, el?: Element}>]>} 最符合的一組在前；el：結果指向的標題或表格 */
     find(q) {
       const { app } = this
       const { toc, files, recent } = app.panel
       const commands = [...Object.values(this.actions()).flat(), ...this.tableActions()].filter(a => !a.busy && !a.disabled)
       const groups = [
-        [t('searchHeadings'), toc.items.map((it, i) => ({ label: it.heading.dataset.mlText, icon: 'section', item: i, run: () => toc.go(it), s: best(q, it.text) }))],
+        [t('searchHeadings'), toc.items.map((it, i) => ({ label: it.heading.dataset.mlText, icon: 'section', item: i, el: it.heading, run: () => toc.go(it), s: best(q, it.text) }))],
         [t('tabDo'), commands.map(a => ({ ...a, s: best(q, a.label, a.words) }))],
         ...(files ? [[t('tabFiles'), files.loaded().map(f => ({ label: f.name, sub: f.dir, icon: 'file', on: f.current, href: f.url, s: best(q, f.name, f.dir) }))]] : []),
         ...(recent ? [[t('tabRecent'), recent.entries().map(e => ({ label: e.name, sub: e.where, icon: 'clock', on: e.current, href: e.url, s: best(q, e.name, e.where) }))]] : []),

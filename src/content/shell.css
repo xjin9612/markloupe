@@ -699,7 +699,7 @@ html.markloupe .ml-rail > .ml-bar { inset: 0 auto 0 -1px; width: 2px; height: au
   html.markloupe .ml-cap { grid-column: 1; }
   html.markloupe :is(.ml-cap .ml-key, .ml-strip-side) { display: none; }
   html.markloupe .ml-toast.ml-in-host { width: calc(100% - 24px); }
-  html.markloupe .ml-back { top: auto; right: auto; bottom: calc(var(--ml-b) + 12px); left: 12px; min-height: 44px; }
+  html.markloupe .ml-back, html.markloupe.ml-focus .ml-back { top: auto; right: auto; bottom: calc(var(--ml-b) + 12px); left: 12px; min-height: 44px; }
   html.markloupe[data-ml-panel=float] .ml-panel { width: calc(100% - 24px); height: calc(100dvh - 20px); }
   html.markloupe .ml-panel .ml-pin { display: none; }
   /* 側邊標籤排到下面，內容從下方拉上來，上半部的內文照樣看得到、捲得動 */

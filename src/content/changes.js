@@ -132,6 +132,18 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     return Math.min(start + i - prev + frac, end)
   }
 
+  /** 舊版行號 → 新版行號：改寫過的行取同一處的新行，刪除的、或改動太多而沒有逐行比對時為 -1 */
+  Markloupe.lineMapper = function (oldRaw, newRaw) {
+    const { b, map } = diffRaw(oldRaw, newRaw)
+    if (!map) return () => -1
+    const kept = new Set(map)
+    return i => {
+      if (map[i] >= 0) return map[i]
+      const j = Markloupe.mapLine(oldRaw, newRaw, i)
+      return j < b.length && !kept.has(j) ? j : -1
+    }
+  }
+
   /** 改動太多、不逐行比對時：以附近第一個在兩版都只出現一次的行對應；找不到就維持行號 */
   function mapByText(a, b, line) {
     const count = lines => {

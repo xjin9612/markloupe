@@ -171,6 +171,13 @@ Markloupe.isSyncEnabled = async function () {
   }
   Markloupe.pullSync = pullSync
 
+  /** 雲端的設定是否由其他電腦寫入，而且含有 key */
+  Markloupe.syncedElsewhere = async function (key) {
+    if (!(await Markloupe.isSyncEnabled())) return false
+    const remote = (await chrome.storage.sync.get(Markloupe.SETTINGS_KEY).catch(() => ({})))[Markloupe.SETTINGS_KEY]
+    return remote?.[key] !== undefined && remote._from !== (await deviceId())
+  }
+
   /** 開啟同步時：雲端已有設定就套用到這台電腦，沒有就上傳這台的設定 */
   Markloupe.setSyncEnabled = async function (on) {
     await chrome.storage.local.set({ [Markloupe.SYNC_FLAG_KEY]: on })

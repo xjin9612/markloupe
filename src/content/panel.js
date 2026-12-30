@@ -26,8 +26,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       // 「檔案」與「最近」只有本機文件才有：網路上的資料夾無法列出內容；
       // 面板畫在頁面的 DOM 裡，網頁上同源的視窗讀得到，最近的清單（其他文件的網址與標題）不能放在網頁上
       if (location.protocol === 'file:') {
-        this.files = new Markloupe.FileTree(() => this.search())
-        this.recent = new Markloupe.RecentList(() => this.search())
+        this.files = new Markloupe.FileTree(() => this.refreshHits())
+        this.recent = new Markloupe.RecentList(() => this.refreshHits())
       }
 
       this.ask = h('input', {
@@ -254,6 +254,32 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       if (this.recent && !this.recent.started) this.recent.load()
     }
 
+    /**
+     * 內文、檔案清單或最近的文件變了：重新搜尋，選取停在同一項
+     * @param {Map<Element, Element>} [pairs] 內文重新渲染時，更新前後元素的對應
+     */
+    refreshHits(pairs) {
+      if (!this.ask.value.trim()) return
+      const { hits, hitAt } = this
+      const picked = hits[hitAt]
+      const top = this.hitBox.scrollTop
+      this.search()
+      // 清單載入後可能有更符合的排到前面：還沒用方向鍵選過就停在第一項
+      if (!hits.length || (!pairs && !hitAt)) return
+      if (!picked) return this.unpick()
+      const el = picked.el && pairs ? pairs.get(picked.el) : picked.el
+      const alike = x => !!x.el && x.icon === picked.icon
+      let at = this.hits.findIndex(x => (picked.el ? alike(x) && x.el === el : x.label === picked.label && x.href === picked.href))
+      if (at < 0 && picked.el) {
+        // 選到的章節或表格刪掉了：改選同一類裡相鄰的，不能落到按 Enter 就執行的功能上
+        const near = this.hits.flatMap((x, i) => (alike(x) ? [i] : []))
+        at = near[Math.min(hits.slice(0, hitAt).filter(alike).length, near.length - 1)] ?? -1
+      }
+      if (at < 0) return this.unpick()
+      this.pickHit(at, false)
+      this.hitBox.scrollTop = top
+    }
+
     search() {
       const typed = this.ask.value.trim()
       const q = typed.toLowerCase()
@@ -278,6 +304,13 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       ])
       this.hitBox.replaceChildren(...(kids.length ? kids : [h('div', { class: 'ml-none', text: t('searchNone', typed) })]))
       this.pickHit(0)
+    }
+
+    /** 沒有選取任何結果：按 Enter 不動作，方向鍵從頭或從尾選起 */
+    unpick() {
+      this.hitAt = -1
+      this.ask.removeAttribute('aria-activedescendant')
+      this.hitBox.querySelector('[aria-selected=true]')?.setAttribute('aria-selected', 'false')
     }
 
     pickHit(n, scroll = true) {
@@ -316,7 +349,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         e.stopPropagation()
       } else if (this.hits.length && (down || e.key === 'ArrowUp')) {
         e.preventDefault()
-        this.pickHit(this.hitAt + (down ? 1 : -1))
+        this.pickHit(down ? this.hitAt + 1 : Math.max(this.hitAt, 0) - 1)
       } else if (e.key === 'Enter') {
         e.preventDefault()
         this.runHit(this.hits[this.hitAt], e.ctrlKey || e.metaKey)

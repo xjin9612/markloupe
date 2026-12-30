@@ -287,6 +287,7 @@ await run(async () => {
     await use('tabs')
     await sw.evaluate(() => keepToolbar('2.0.0'))
     assert.equal((await sw.evaluate(() => Markloupe.loadSettings())).shell, 'tabs')
+    await sw.evaluate(() => chrome.storage.sync.clear())
     await sw.evaluate(() => keepToolbar('1.14.0'))
     assert.equal((await sw.evaluate(() => Markloupe.loadSettings())).shell, 'toolbar')
     const pg = await openDoc(demo)
@@ -305,6 +306,61 @@ await run(async () => {
     }
   })
 
+  await check('從舊版更新：其他電腦同步過來的介面與設定保留，不提示；雲端沒有介面設定時維持工具列', async () => {
+    const KEY = 'markloupe:settings'
+    /** 雲端是其他電腦寫的 remote，本機是舊版留下、沒有這幾個鍵的設定，然後更新 */
+    const update = async remote => {
+      await sw.evaluate(async ([key, remote]) => {
+        await Markloupe.setSyncEnabled(false)
+        await chrome.storage.local.remove(Markloupe.SHELL_NOTICE_KEY)
+        await chrome.storage.sync.set({ [key]: { ...remote, _from: 'other-computer' } })
+        const local = await Markloupe.loadSettings()
+        for (const k of ['shell', 'singleKeys']) delete local[k]
+        await chrome.storage.local.set({ [key]: local, [Markloupe.SYNC_FLAG_KEY]: true })
+        await onUpdated('1.13.0')
+        await new Promise(done => setTimeout(done, 1200)) // 合併的上傳在一秒內完成
+      }, [KEY, remote])
+      return sw.evaluate(async key => {
+        const pick = ({ shell, singleKeys }) => ({ shell, singleKeys })
+        const notice = (await chrome.storage.local.get(Markloupe.SHELL_NOTICE_KEY))[Markloupe.SHELL_NOTICE_KEY] === true
+        return { local: pick(await Markloupe.loadSettings()), cloud: pick((await chrome.storage.sync.get(key))[key]), notice }
+      }, KEY)
+    }
+    try {
+      for (const shell of ['tabs', 'entry']) {
+        const want = { shell, singleKeys: false }
+        assert.deepEqual(await update(want), { local: want, cloud: want, notice: false })
+      }
+      const want = { shell: 'toolbar', singleKeys: false }
+      assert.deepEqual(await update({ singleKeys: false }), { local: want, cloud: want, notice: true })
+    } finally {
+      await sw.evaluate(async () => {
+        await chrome.storage.local.remove(Markloupe.SHELL_NOTICE_KEY)
+        await chrome.storage.sync.clear()
+        await Markloupe.saveSettings({ singleKeys: true })
+      })
+    }
+  })
+
+  await check('引用與清單裡的標題：不能摺疊，其他章節動作照常', async () => {
+    const file = join(work, 'nested-heading.md')
+    writeFileSync(file, `# 文件\n\n> ## 引用標題\n>\n> 內容\n\n${'段落\n\n'.repeat(60)}`)
+    const pg = await openWith('toolbar', pathToFileURL(file).href)
+    try {
+      const found = async q => {
+        await pg.fill('.ml-ask-input', q)
+        return pg.$$eval('#ml-hits [role=option] .ml-row-name', els => els.map(e => e.textContent))
+      }
+      assert.ok((await found('這一節')).includes('摺疊這一節'))
+      await pg.fill('.ml-ask-input', '')
+      await pg.click('.ml-toc-list a:text("引用標題")')
+      const names = await found('這一節')
+      assert.ok(!names.includes('摺疊這一節') && names.includes('複製這一節'), names.join('、'))
+    } finally {
+      await pg.close()
+    }
+  })
+
   await check('原始文字：每種介面都能返回；目錄照樣可以跳章節', async () => {
     for (const shell of SHELLS) {
       const pg = await openWith(shell, longUrl)
@@ -318,6 +374,25 @@ await run(async () => {
         assert.equal(await visible(pg, '.ml-body'), true, shell)
       } finally {
         await pg.close()
+      }
+    }
+  })
+
+  await check('原始文字加專注模式：返回與離開兩個按鈕維持原本的高度，不重疊', async () => {
+    for (const shell of ['entry', 'tabs']) {
+      for (const width of [1440, 820, 420]) {
+        const pg = await openWith(shell, longUrl, { width, height: 800 })
+        try {
+          await pg.keyboard.press('r')
+          const box = sel => pg.locator(sel).boundingBox()
+          const { height } = await box('.ml-back')
+          await pg.keyboard.press('f')
+          const [back, exit] = [await box('.ml-back'), await box('.ml-focus-exit')]
+          assert.equal(back.height, height, `${shell} ${width}px`)
+          assert.ok(back.y >= exit.y + exit.height, `${shell} ${width}px：重疊`)
+        } finally {
+          await pg.close()
+        }
       }
     }
   })

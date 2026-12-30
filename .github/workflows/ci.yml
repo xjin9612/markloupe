@@ -25,7 +25,7 @@ jobs:
         # 固定作業系統版本：-latest 換版時測試環境會無預警改變
         os: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-26.04", "macos-26", "windows-2025"]') || fromJSON('["ubuntu-26.04"]') }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 25
     defaults:
       run:
         shell: bash

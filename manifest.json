@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "__MSG_extName__",
   "short_name": "Markloupe",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "__MSG_extDescription__",
   "default_locale": "en",
   "minimum_chrome_version": "132",
@@ -111,6 +111,7 @@
         "src/content/recent.js",
         "src/content/source.js",
         "src/content/changes.js",
+        "src/content/restore.js",
         "src/content/toc.js",
         "src/content/position.js",
         "src/content/print.js",
@@ -174,5 +175,5 @@
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'none'"
   },
-  "version_name": "2.0.0"
+  "version_name": "2.0.1"
 }

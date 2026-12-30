@@ -16,8 +16,11 @@ Markloupe.siteOrigin = function (url) {
   }
 }
 
-/** 網址的路徑是不是 manifest 的 content script 比對的 Markdown 副檔名 */
-Markloupe.isMarkdownUrl = url => /\.(md|markdown|mkd|mdx)$/i.test(new URL(url).pathname)
+/** 網址的路徑是不是 manifest 的 content script 比對的 Markdown 副檔名；比對樣式分大小寫 */
+Markloupe.isMarkdownUrl = function (url) {
+  const { pathname } = new URL(url)
+  return chrome.runtime.getManifest().content_scripts[0].matches.some(m => pathname.endsWith(m.slice(m.lastIndexOf('*.') + 1)))
+}
 
 ;(() => {
   /** @returns {Promise<{all: boolean, sites: string[]}>} all：授權了所有網站；sites：逐一授權的網站 */

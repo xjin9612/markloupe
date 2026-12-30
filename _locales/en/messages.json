@@ -27,6 +27,9 @@
   "foldSection": {
     "message": "Fold or unfold this section"
   },
+  "foldNested": {
+    "message": "Headings inside quotes and lists can't be folded"
+  },
   "copy": {
     "message": "Copy"
   },
