@@ -20,7 +20,7 @@ const MIN_AGE_DAYS = 7
 const PACKAGES = [
   {
     name: 'markdown-it',
-    files: [['dist/markdown-it.min.js', 'markdown-it.min.js']],
+    files: [['dist/browser/markdown-it.umd.min.js', 'markdown-it.min.js']],
   },
   {
     name: 'markdown-it-footnote',

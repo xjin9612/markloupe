@@ -509,6 +509,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       breaks: false,
     })
     md.set({ highlight: highlight(md) })
+    // www. 開頭的網址要靠模糊比對才會連結；urlAuth：帶帳號密碼的網址不在冒號處截斷
+    md.linkify.set({ fuzzyLink: true, urlAuth: true })
     // markdown-it 預設擋下 file: 網址；放行後由 Markloupe.sanitize 只保留與頁面同主機的本機檔案
     const validateLink = md.validateLink
     md.validateLink = url => /^file:/i.test(url.trim()) || validateLink(url)

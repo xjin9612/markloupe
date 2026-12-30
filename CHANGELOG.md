@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+- A web address followed by Chinese, Japanese or Korean punctuation, such as `https://example.com。`, no longer takes the punctuation and the text after it into the link
+
 ## [2.0.2] - 2026-12-30
 
 ### Added
