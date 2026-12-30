@@ -80,7 +80,14 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     if (at) el.style.left = `${Math.max(8, Math.min(at.x, innerWidth - el.offsetWidth - 8))}px`
     else Markloupe.alignTo(el, anchor)
     const y = at ? at.y : above ? r.top - el.offsetHeight - 6 : r.bottom + 6
-    el.style.top = `${Math.max(8, Math.min(y, innerHeight - el.offsetHeight - 8))}px`
+    const top = Math.max(8, Math.min(y, innerHeight - el.offsetHeight - 8))
+    el.style.top = `${top}px`
+    // 動畫從按下的地方展開：往上開時從下緣，右鍵選單從滑鼠的位置
+    if (at) el.style.transformOrigin = `${at.x - parseFloat(el.style.left)}px ${at.y - top}px`
+    else if (above) {
+      el.style.transformOrigin = el.style.transformOrigin.replace(/\S+$/, '100%')
+      el.style.setProperty('--from-y', '8px')
+    }
 
     const onKey = e => {
       const i = buttons.indexOf(document.activeElement)

@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-import { act, check, ctx, openDoc, opened, pageUntil, root, run, sw, until, visible, work } from './harness.mjs'
+import { act, check, ctx, inContentScript, openDoc, opened, pageUntil, root, run, sw, until, visible, work } from './harness.mjs'
 
 const SHELLS = ['entry', 'toolbar', 'tabs']
 const demo = pathToFileURL(join(root, 'docs/demo.md')).href
@@ -118,6 +118,177 @@ await run(async () => {
         return t.scrollWidth > t.clientWidth + 1
       })
       assert.equal(over, false, '文字沒有被截斷')
+    } finally {
+      await pg.close()
+    }
+  })
+
+  await check('搜尋框：提示顯示在裡面時，按下去照樣打開；提示的按鈕仍可按', async () => {
+    const pg = await openWith('entry', demo, { width: 1100, height: 800 })
+    try {
+      const press = async () => {
+        await pg.waitForSelector('.ml-toast.show.ml-in-host')
+        const b = await pg.locator('.ml-cap').boundingBox()
+        await pg.mouse.click(b.x + b.width / 2, b.y + b.height / 2)
+      }
+      await pg.keyboard.press('w')
+      await press()
+      assert.equal(await mode(pg), 'float')
+      await pg.keyboard.press('Escape')
+      await inContentScript(pg, "Markloupe.toast('提示', [{ label: '按鈕', fn: () => (document.documentElement.dataset.pressed = '1') }])")
+      await pg.waitForSelector('.ml-toast.show.ml-in-host')
+      await pg.click('.ml-toast button')
+      assert.equal(await pg.evaluate(() => document.documentElement.dataset.pressed), '1')
+      assert.equal(await mode(pg), '')
+      // 滑鼠停在文字上時不倒數，移開才收起
+      await pg.mouse.move(5, 700)
+      await inContentScript(pg, "Markloupe.toast('讀久一點', [{ label: '復原', fn() {} }], 900)")
+      const text = await pg.locator('.ml-toast.show.ml-in-host span').boundingBox()
+      await pg.mouse.move(text.x + 4, text.y + 4)
+      await pg.waitForTimeout(1600)
+      assert.equal(await pg.locator('.ml-toast.show').count(), 1)
+      await pg.mouse.move(5, 700)
+      await pg.waitForFunction(() => !document.querySelector('.ml-toast.show'), null, { timeout: 3000 })
+    } finally {
+      await pg.close()
+    }
+  })
+
+  await check('面板蓋在內文上時，提示仍在最上面；換介面存不起來時，畫面換回原本的介面', async () => {
+    const pg = await openWith('entry', demo, { width: 420, height: 800 })
+    try {
+      await pg.click('.ml-cap')
+      assert.equal(await mode(pg), 'float')
+      await inContentScript(pg, "Markloupe.toast('無法儲存')")
+      const top = () => pg.evaluate(() => {
+        const r = document.querySelector('.ml-toast.show').getBoundingClientRect()
+        return !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('.ml-toast')
+      })
+      assert.equal(await top(), true)
+      await sw.evaluate(() => {
+        self.realSet = chrome.storage.local.set
+        chrome.storage.local.set = () => Promise.reject(new Error('QUOTA_BYTES'))
+      })
+      // 存檔很快就失敗：在同一個工作裡確認真的換過
+      await inContentScript(pg, "Markloupe.app.setShell('tabs'); document.documentElement.dataset.was = document.documentElement.dataset.mlShell")
+      assert.equal(await pg.evaluate(() => document.documentElement.dataset.was), 'tabs')
+      await pg.waitForFunction(() => document.documentElement.dataset.mlShell === 'entry', null, { timeout: 5000 })
+    } finally {
+      await sw.evaluate(() => self.realSet && (chrome.storage.local.set = self.realSet))
+      await pg.close()
+    }
+  })
+
+  await check('面板蓋在內文上時，按 Tab 到得了提示上的「復原」，再按就回到面板', async () => {
+    for (const [shell, open, want] of [['entry', '.ml-cap', 'float'], ['toolbar', '.ml-tool-side', 'slide']]) {
+      const pg = await openWith(shell, demo, { width: 420, height: 800 })
+      const at = () => pg.evaluate(() => { const a = document.activeElement; return a.closest('.ml-toast') ? '提示' : a.closest('.ml-panel') ? '面板' : '外面' })
+      try {
+        await sw.evaluate(() => chrome.storage.local.set({ [Markloupe.RECENT_KEY]: [{ url: 'file:///d/x1.md', title: 'x1', at: 1 }] }))
+        await pg.locator(open).first().click()
+        assert.equal(await mode(pg), want)
+        await pg.click('.ml-side-tabs button:has-text("最近")')
+        await pg.focus('.ml-recent-head button')
+        await pg.keyboard.press('Enter')
+        await pg.waitForSelector('.ml-toast.show button')
+        const visited = new Set()
+        for (let i = 0; i < 30 && (await at()) !== '提示'; i++) {
+          visited.add(await at())
+          await pg.keyboard.press('Tab')
+        }
+        assert.equal(await at(), '提示', `${shell}：${[...visited]}`)
+        assert.deepEqual([...visited], ['面板'])
+        await pg.keyboard.press('Tab')
+        assert.equal(await at(), '面板')
+        await pg.keyboard.press('Shift+Tab')
+        assert.equal(await at(), '提示')
+        await pg.keyboard.press('Enter')
+        await until(async () => (await sw.evaluate(async () => (await chrome.storage.local.get(Markloupe.RECENT_KEY))[Markloupe.RECENT_KEY])).some(e => e.title === 'x1'))
+      } finally {
+        await sw.evaluate(() => chrome.storage.local.remove(Markloupe.RECENT_KEY))
+        await pg.close()
+      }
+    }
+  })
+
+  await check('換介面再換回來，提示的暫停只綁一次', async () => {
+    const pg = await openWith('entry', demo, { width: 1100, height: 800 })
+    try {
+      const count = await inContentScript(pg, `(() => {
+        const cap = document.querySelector('.ml-cap'), add = cap.addEventListener
+        let n = 0
+        cap.addEventListener = function (type, ...rest) { if (type === 'mouseenter') n++; return add.call(this, type, ...rest) }
+        for (const shell of ['toolbar', 'entry', 'toolbar', 'entry']) { Markloupe.app.ui.use(shell); Markloupe.toast('提示') }
+        return n
+      })()`)
+      assert.ok(count <= 1, `綁了 ${count} 次`)
+    } finally {
+      await pg.close()
+    }
+  })
+
+  await check('減少動態：三種面板與選單都直接出現；平常有動畫', async () => {
+    // 記下播放過的動畫：動畫很短，查看當下的狀態可能已經播完
+    const watch = pg => pg.evaluate(() => {
+      window.mlMoved = []
+      window.mlMoving ??= document.addEventListener('animationstart', e => window.mlMoved.push(e.animationName), true) ?? true
+    })
+    const moved = pg => pg.evaluate(() => [...new Set(window.mlMoved)].filter(n => ['ml-grow', 'ml-slide', 'ml-rise', 'ml-pop'].includes(n)))
+    const targets = { 'ml-grow': '.ml-panel', 'ml-slide': '.ml-panel', 'ml-rise': '.ml-panel', 'ml-pop': '.ml-menu, .ml-pop' }
+    for (const [shell, width, name, open] of [
+      ['entry', 800, 'ml-grow', pg => pg.keyboard.press('/')],
+      ['toolbar', 800, 'ml-slide', pg => pg.keyboard.press('t')],
+      ['tabs', 420, 'ml-rise', pg => pg.keyboard.press('/')],
+      ['toolbar', 1440, 'ml-pop', pg => pg.click('.ml-tool-theme')],
+      ['toolbar', 1440, 'ml-pop', pg => pg.click('.ml-tool-output')],
+    ]) {
+      await use(shell)
+      const pg = await openDoc(demo)
+      try {
+        await pg.setViewportSize({ width, height: 800 })
+        // 縮窄後面板才收起；還開著時按下去只移動焦點，沒有打開的動畫
+        if (width < 1200) await pg.waitForFunction(() => !document.documentElement.dataset.mlPanel)
+        for (const [reducedMotion, want] of [['no-preference', [name]], ['reduce', []]]) {
+          await pg.emulateMedia({ reducedMotion })
+          await watch(pg)
+          await open(pg)
+          await pg.locator(targets[name]).filter({ visible: true }).first().waitFor()
+          if (want.length) await until(async () => (await moved(pg)).length).catch(() => {})
+          else await pg.waitForTimeout(300)
+          assert.deepEqual(await moved(pg), want, `${shell} ${name} ${reducedMotion}，面板：${await mode(pg)}`)
+          await pg.keyboard.press('Escape')
+          await pg.waitForTimeout(300)
+        }
+      } finally {
+        await pg.close()
+      }
+    }
+  })
+
+  await check('選單從按下的地方展開：往下開從上緣，往上開從下緣，右鍵選單從滑鼠的位置', async () => {
+    const pg = await openWith('toolbar', demo, { width: 1440, height: 460 })
+    const origin = () => pg.evaluate(() => {
+      const el = document.querySelector('.ml-menu')
+      const [x, y] = getComputedStyle(el).transformOrigin.split(' ').map(parseFloat)
+      return { x: x + parseFloat(el.style.left), y: y + parseFloat(el.style.top), height: el.offsetHeight, top: parseFloat(el.style.top) }
+    })
+    try {
+      const button = pg.locator('.ml-table-copy').first()
+      for (const [bottom, edge] of [[120, 'top'], [450, 'bottom']]) {
+        await button.evaluate((el, bottom) => scrollBy(0, el.getBoundingClientRect().bottom - bottom), bottom)
+        await pg.waitForTimeout(200)
+        await button.click()
+        const [o, b] = [await origin(), await button.boundingBox()]
+        assert.ok(Math.abs(o.x - (b.x + b.width / 2)) < 1, `${edge}：${o.x}`)
+        assert.ok(Math.abs(o.y - (edge === 'top' ? o.top : o.top + o.height)) < 1, `${edge}：${JSON.stringify(o)}`)
+        assert.equal(o.top > b.y, edge === 'top')
+        await pg.keyboard.press('Escape')
+      }
+      await pg.click('.ml-side-tabs button:has-text("檔案")')
+      const dir = await pg.locator('.ml-files-dir > button').first().boundingBox()
+      await pg.mouse.click(dir.x + 40, dir.y + 10, { button: 'right' })
+      const o = await origin()
+      assert.ok(Math.abs(o.x - dir.x - 40) < 1 && Math.abs(o.y - dir.y - 10) < 1, JSON.stringify(o))
     } finally {
       await pg.close()
     }

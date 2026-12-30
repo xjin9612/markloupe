@@ -26,19 +26,24 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     return res.messages
   }
 
+  let latest = 0 // 連續換語言時，只採用最後一次
   /**
    * 套用介面語言設定，需在 t() 之前呼叫
    * @param {string} [setting] 'auto' | 'en' | 'zh_TW' | 'zh_CN'；省略時從設定讀取
    */
   Markloupe.initI18n = async function (setting) {
+    const turn = ++latest
+    const use = (messages, code) => {
+      if (turn !== latest) return
+      cache.clear()
+      dict = messages
+      lang = code
+    }
     try {
       setting ??= (await Markloupe.loadSettings()).uiLang
     } catch {
       setting = 'auto'
     }
-    cache.clear()
-    dict = null
-    lang = null
     const chosen = Markloupe.UI_LANGS.includes(setting)
     let code = setting
     if (!chosen) {
@@ -46,15 +51,14 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       try {
         code = chrome.i18n.getMessage('localeCode')
       } catch {
-        return
+        return use(null, null)
       }
-      if (!Markloupe.UI_LANGS.includes(code)) return
+      if (!Markloupe.UI_LANGS.includes(code)) return use(null, null)
     }
     try {
-      dict = await readMessages(code)
-      if (chosen) lang = code
+      use(await readMessages(code), chosen ? code : null)
     } catch {
-      // 讀不到就退回瀏覽器語言
+      use(null, null) // 讀不到就退回瀏覽器語言
     }
   }
 

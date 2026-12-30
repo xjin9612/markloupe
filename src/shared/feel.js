@@ -62,6 +62,44 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
   }
 
   /**
+   * 執行 redraw 重畫 list 裡的項目；焦點原本在某一項裡時，重畫後回到同一項的同一種按鈕（data-act），沒有這種按鈕就回到第一個
+   * 項目不在了就換到同一個位置的項目，清單空了就換到 empty；焦點在標題列的按鈕時，按鈕不在了也換到 empty
+   * @param {(item: Element) => string} keyOf 項目重畫前後相同的識別
+   */
+  Markloupe.redrawKeepingFocus = function (list, { items, keyOf, empty, redraw }) {
+    const all = () => [...list.querySelectorAll(items)]
+    const active = document.activeElement
+    const onList = list.contains(active)
+    const from = onList ? active.closest(items) : null
+    if (!from) {
+      redraw()
+      if (!onList || active.isConnected) return
+      return (list.querySelector(`[data-act="${active.dataset.act}"]`) ?? empty?.())?.focus()
+    }
+    const at = all().indexOf(from)
+    const key = keyOf(from)
+    const focusable = item => [...item.querySelectorAll('a, button')]
+    const act = active.dataset.act
+    redraw()
+    const now = all()
+    const item = now.find(x => keyOf(x) === key) ?? now[Math.min(at, now.length - 1)]
+    if (!item) return empty?.()?.focus()
+    const buttons = focusable(item)
+    buttons[0].focus() // 有些按鈕要等焦點進到這一項才顯示
+    if (act) buttons.find(b => b.dataset.act === act)?.focus()
+  }
+
+  /** 會換字的文字：others 是可能換成的其他文字（最多兩個），由樣式疊在同一格留出最長的寬度 */
+  Markloupe.swapLabel = function (el, now, others) {
+    const rest = [...new Set(others)].filter(x => x !== now)
+    el.classList.add('ml-swap')
+    el.textContent = now
+    el.dataset.a = rest[0] ?? ''
+    el.dataset.b = rest[1] ?? ''
+    return el
+  }
+
+  /**
    * 分段選擇：可以點、拖曳、用方向鍵切換
    * @param {Array<[value: any, label: string, title?: string]>} options
    * @param {{value: any, pick: (value: any) => void, label: string, tabs?: boolean}} opts tabs：分頁標籤（tablist），否則為單選

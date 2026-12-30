@@ -66,7 +66,7 @@ html.markloupe .ml-where-sec { flex: 0 10 auto; font-weight: 600; }
 
 /* ---------- 面板 ---------- */
 /* 各行差不多長，而且只在標點處斷：最後一行不會只剩一個字，也不會把一個詞拆開 */
-html.markloupe :is(.ml-panel, .ml-pop, .ml-menu, .ml-toolbar, .ml-toast, .ml-notice) { text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }
+html.markloupe :is(.ml-panel, .ml-pop, .ml-menu, .ml-toolbar, .ml-toast, .ml-notice) { text-wrap: balance; word-break: keep-all; line-break: strict; overflow-wrap: anywhere; }
 html.markloupe .ml-panel {
   position: fixed;
   z-index: 50;
@@ -127,7 +127,7 @@ html.markloupe .ml-hits > .ml-row[aria-selected=true] { background: var(--well-2
 html.markloupe .ml-none { padding: 26px 14px 30px; color: var(--muted); text-align: center; }
 html.markloupe .ml-foot { display: flex; flex: none; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px 0 22px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
 /* 出現「N 處改動」而放不下時，閱讀時間折到看不見的第二行，不用刪節號 */
-html.markloupe .ml-toc-stats { display: flex; flex: 1; flex-wrap: wrap; gap: 0 .3em; min-width: 0; height: 1.5em; overflow: hidden; line-height: 1.5; white-space: nowrap; }
+html.markloupe .ml-toc-stats { display: flex; flex: 1; flex-wrap: wrap; gap: 0 .3em; min-width: 0; height: 1.5em; overflow: hidden; font-variant-numeric: tabular-nums; line-height: 1.5; white-space: nowrap; }
 html.markloupe .ml-foot .ml-changes.ml-gone { display: none; }
 html.markloupe .ml-foot-act { display: none; align-items: center; gap: 4px; }
 html.markloupe .ml-foot .ml-button { min-height: 32px; padding: 0 10px; font-size: 13px; }
@@ -173,6 +173,8 @@ html.markloupe .active > .ml-row > .ml-icon { color: inherit; }
 html.markloupe .active :is(.ml-recent-where, .ml-toc-tasks) { color: color-mix(in srgb, var(--muted) 70%, var(--fg)); }
 html.markloupe .ml-group { position: relative; padding: 12px 10px 4px; color: var(--muted); font-size: 13px; line-height: 1.5; }
 html.markloupe .ml-group b { color: var(--fg); font-weight: 600; }
+html.markloupe .ml-recent-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
+html.markloupe .ml-recent-head .ml-lk { min-height: 28px; padding: 0 9px; font-size: 12px; }
 html.markloupe :is(.ml-hits, .ml-page, .ml-pop, .ml-files-list) > .ml-group:first-child { padding-top: 2px; }
 
 /* 目錄 */
@@ -196,7 +198,10 @@ html.markloupe .ml-toc-tasks.ml-toc-tasks-done { color: var(--ok); }
 html.markloupe .ml-files-bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 0 10px 6px 0; background: inherit; color: var(--muted); font-size: 13px; }
 html.markloupe .ml-files { background: inherit; }
 html.markloupe .ml-files-up:disabled { opacity: .35; cursor: default; }
-html.markloupe .ml-files-summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.markloupe .ml-files-summary { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
+html.markloupe .ml-files-root { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+html.markloupe .ml-files-count { flex: none; padding: 0 8px; border-radius: 9px; background: var(--well-2); color: var(--fg); font-size: 12px; font-variant-numeric: tabular-nums; line-height: 18px; }
+html.markloupe[data-ml-palette=custom] .ml-files-count { background: none; box-shadow: inset 0 0 0 1px var(--line); }
 html.markloupe .ml-files-twisty { display: grid; flex: none; place-items: center; width: 14px; color: var(--muted); }
 html.markloupe .ml-files-twisty .ml-icon { width: 12px; height: 12px; }
 html.markloupe .ml-files-note { padding: 6px 10px 6px calc(10px + var(--depth, 0) * 15px); color: var(--muted); font-size: 13px; }
@@ -297,7 +302,7 @@ html.markloupe .ml-menu {
   font: 14px/1.4 var(--ml-font);
   animation: ml-pop .16s var(--ml-ease);
 }
-@keyframes ml-pop { from { opacity: 0; transform: translateY(-8px) scale(.96); } }
+@keyframes ml-pop { from { opacity: 0; transform: translateY(var(--from-y, -8px)) scale(.96); } }
 html.markloupe .ml-menu-item {
   position: relative;
   display: flex;
@@ -338,12 +343,14 @@ html.markloupe .markdown-body.ml-later, html.markloupe .markdown-body > .ml-late
 html.markloupe .ml-messages {
   position: fixed;
   inset: calc(var(--ml-t) + 12px) var(--ml-r) calc(var(--ml-b) + 22px) var(--ml-l);
-  z-index: 45; /* 在全螢幕的表格與圖表之上，在工具列展開的小塊與面板之下 */
+  z-index: 45; /* 在全螢幕的表格與圖表之上，在工具列展開的小塊之下；停在側邊的面板以 inset 避開 */
   display: flex;
   flex-direction: column;
   gap: 8px;
   pointer-events: none;
 }
+/* 蓋在內文上的面板會遮住提示 */
+html.markloupe:is([data-ml-panel=float], [data-ml-panel=slide]) .ml-messages { z-index: 55; }
 html.markloupe :is(.ml-toast, .ml-notice) {
   position: relative;
   box-sizing: border-box;
@@ -412,6 +419,9 @@ html.markloupe .ml-notice { max-width: 100%; box-shadow: var(--rim), var(--lift)
   html.markloupe .ml-notices:has(.ml-notice-first) { max-height: 100%; }
   html.markloupe :is(.ml-toast, .ml-notice) { row-gap: 4px; min-height: 40px; padding-block: 3px; font-size: 13px; line-height: 1.4; }
 }
+
+/* 已經等了幾秒（util.js 的 waiting） */
+html.markloupe .ml-waited { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 
 /* 剩下的時間 */
 html.markloupe .ml-toast-time { position: absolute; inset: auto 0 0; height: 2px; background: color-mix(in srgb, var(--fg) 45%, var(--bg)); transform: scaleX(0); transform-origin: 0 50%; }
@@ -565,7 +575,9 @@ html.markloupe .ml-toast.ml-in-host {
   box-shadow: none;
   white-space: nowrap;
   translate: -50% 0;
+  pointer-events: none; /* 按下去仍是打開搜尋框 */
 }
+html.markloupe .ml-toast.ml-in-host > .ml-button { pointer-events: auto; }
 /* 固定在側邊時，閱讀進度、回到頂部與 N 處改動由面板提供 */
 html.markloupe[data-ml-shell=entry][data-ml-panel=side] .ml-ask .ml-bar { display: block; }
 html.markloupe[data-ml-shell=entry][data-ml-panel=side] .ml-foot-act { display: flex; }
@@ -691,7 +703,7 @@ html.markloupe .ml-rail > .ml-bar { inset: 0 auto 0 -1px; width: 2px; height: au
 
 /* ==================== 窄視窗 ==================== */
 @media (max-width: 900px) {
-  html.markloupe .ml-body { padding: 20px 20px 40vh 40px; }
+  html.markloupe .ml-body { padding: 20px 20px 40vh 44px; }
   html.markloupe .ml-fab { position: fixed; right: 12px; bottom: calc(var(--ml-b) + 12px); z-index: 27; display: flex; gap: 8px; }
   html.markloupe .ml-fab .ml-button { min-width: 44px; min-height: 44px; padding: 0 12px; }
   html.markloupe .ml-toolbar { gap: 6px; padding: 0 8px; }
@@ -717,41 +729,60 @@ html.markloupe .ml-rail > .ml-bar { inset: 0 auto 0 -1px; width: 2px; height: au
   html.markloupe[data-ml-panel=sheet] .ml-foot { display: none; }
   html.markloupe[data-ml-panel=sheet] .ml-set { grid-template-columns: 1fr 1fr; }
   html.markloupe .ml-toolbar :is(.ml-changes, .ml-up) { display: none; }
-  /* 點擊範圍 */
   html.markloupe .ml-tool-group { gap: 0; padding: 0; }
-  html.markloupe .ml-tool { min-width: 40px; height: 40px; }
-  html.markloupe :is(.ml-x, .ml-tool-side) { height: 40px; }
-  html.markloupe .ml-x { width: 40px; }
-  html.markloupe .ml-seg > button { min-height: 40px; }
-  html.markloupe .ml-row { min-height: 42px; }
-  html.markloupe .ml-toc-list li { height: 42px; }
-  html.markloupe .ml-toc-list .ml-row { padding-block: 11px; }
-  html.markloupe .ml-toc-tasks { top: 11px; }
-  html.markloupe .ml-tile { min-height: 44px; }
-  html.markloupe .ml-lk { min-height: 40px; }
-  html.markloupe .ml-step .ml-button { width: 48px; min-height: 40px; }
-  html.markloupe .ml-ask-clear { width: 32px; height: 32px; }
-  html.markloupe .markdown-body .ml-fold { left: -34px; }
-  html.markloupe .markdown-body .ml-fold::after { inset: calc((1.25em - 40px) / 2) -5px; }
-  html.markloupe .markdown-body .task-list-item input { width: 18px; height: 18px; }
-  html.markloupe .markdown-body :is(h1, h2, h3, h4, h5, h6) { padding-right: 44px; }
-  /* 標題旁只留「更多」。點擊範圍 40px，看得見的框小一圈，才不會比標題搶眼 */
-  html.markloupe .ml-heading-tools { top: 0; right: 0; z-index: 0; margin: calc((1.25em - 40px) / 2) 0 0; opacity: 1; }
-  html.markloupe .ml-heading-tools .ml-x { width: 40px; height: 40px; border: 0; background: none; }
-  html.markloupe .ml-heading-tools .ml-x:not(.ml-heading-more) { display: none; }
-  html.markloupe .ml-heading-more { position: relative; }
-  html.markloupe .ml-heading-more::before { content: ""; position: absolute; inset: 6px; z-index: -1; border: 1px solid var(--frame); border-radius: 9px; background: var(--well); }
-  html.markloupe .ml-tray { height: 40px; }
-  html.markloupe .ml-kit { height: 40px; border-radius: 11px; }
-  html.markloupe .ml-kit > button { min-width: 40px; }
+  html.markloupe .markdown-body .ml-fold { left: -38px; }
   html.markloupe .ml-kit > button:not(.ml-more) { display: none; }
   html.markloupe .ml-kit > .ml-more { display: inline-flex; border-left: 0; }
   html.markloupe .ml-kit > .ml-more .ml-icon { width: 17px; height: 17px; }
-  html.markloupe .ml-sift { flex: 1 1 auto; height: 40px; }
+  html.markloupe .ml-sift { flex: 1 1 auto; }
   html.markloupe .ml-table-inner { min-width: 100%; }
   html.markloupe :is(.ml-table-full, .ml-mermaid-full) .ml-tray { flex-wrap: wrap; height: auto; padding: 8px 12px; }
   html.markloupe :is(.ml-table-full, .ml-mermaid-full) .ml-kit > :is(.ml-table-full-btn, .ml-mermaid-full-btn, .ml-mermaid-zoom) { display: inline-flex; }
   html.markloupe .ml-table-full .ml-sift { flex: 1 0 60%; order: 1; margin-left: 0; }
+}
+/* 窄視窗與觸控：按得到的範圍至少 44px，看得見的外觀差不多大 */
+@media (max-width: 900px), (pointer: coarse) {
+  html.markloupe .ml-tool { min-width: 44px; height: 44px; }
+  html.markloupe :is(.ml-x, .ml-tool-side) { height: 44px; }
+  html.markloupe .ml-x { width: 44px; }
+  html.markloupe :is(.ml-seg > button, .ml-row, .ml-tile, .ml-menu-item, .ml-lk) { min-height: 44px; }
+  html.markloupe .ml-toc-list li { height: 44px; }
+  html.markloupe .ml-toc-list .ml-row { padding-block: 12px; }
+  html.markloupe .ml-toc-tasks { top: 12px; }
+  html.markloupe .ml-step .ml-button { width: 48px; min-height: 44px; }
+  html.markloupe .ml-recent-head .ml-lk { min-height: 44px; }
+  html.markloupe .ml-foot { min-height: 48px; }
+  html.markloupe .ml-foot :is(.ml-button, .ml-x) { min-width: 44px; height: 44px; min-height: 44px; }
+  html.markloupe .ml-toast.ml-in-host { top: 9px; height: 46px; } /* 扣掉上下的框線後仍放得下按鈕 */
+  html.markloupe .ml-viewer-close { width: 44px; height: 44px; }
+  html.markloupe .ml-strip-side > .ml-up { width: 44px; }
+  html.markloupe .ml-toolbar .ml-changes { min-height: 44px; }
+  html.markloupe .ml-rail .ml-changes { width: 44px; }
+  html.markloupe .ml-ask-clear { position: relative; width: 32px; height: 32px; }
+  html.markloupe .ml-ask-clear::after { content: ""; position: absolute; inset: -6px; }
+  html.markloupe .markdown-body .ml-fold::after { inset: calc((1.25em - 44px) / 2) -8px calc((1.25em - 44px) / 2) -6px; }
+  html.markloupe .markdown-body .task-list-item input { width: 18px; height: 18px; }
+  html.markloupe .markdown-body :is(h1, h2, h3, h4, h5, h6) { padding-right: 48px; }
+  /* 標題旁只留「更多」。看得見的框比點擊範圍小一圈，才不會比標題搶眼 */
+  html.markloupe .ml-heading-tools { top: 0; right: 0; z-index: 0; margin: calc((1.25em - 44px) / 2) 0 0; opacity: 1; }
+  html.markloupe .ml-heading-tools .ml-x { width: 44px; height: 44px; border: 0; background: none; }
+  html.markloupe .ml-heading-tools .ml-x:not(.ml-heading-more) { display: none; }
+  html.markloupe .ml-heading-more { position: relative; }
+  html.markloupe .ml-heading-more::before { content: ""; position: absolute; inset: 8px; z-index: -1; border: 1px solid var(--frame); border-radius: 9px; background: var(--well); }
+  html.markloupe .ml-tray, html.markloupe .ml-sift { height: 44px; }
+  html.markloupe .ml-kit { height: 44px; border-radius: 12px; }
+  html.markloupe .ml-kit > button { min-width: 44px; }
+}
+/* 高 320px 以下放不下：提示與通知的按鈕維持原本的高度，文字才看得到 */
+@media (max-width: 900px) and (min-height: 321px), (pointer: coarse) and (min-height: 321px) {
+  html.markloupe :is(.ml-toast, .ml-notice) > .ml-button { min-width: 44px; height: 44px; min-height: 44px; }
+}
+/* 拖拉欄寬的把手加寬，排序的箭頭讓到它左邊 */
+@media (pointer: coarse) {
+  html.markloupe .ml-col-resizer { right: -12px; width: 24px; }
+  html.markloupe th:last-child > .ml-col-resizer { right: 0; width: 16px; }
+  html.markloupe .markdown-body th.ml-sortable { padding-right: 36px; }
+  html.markloupe .markdown-body th.ml-sortable::after { right: 22px; }
 }
 @keyframes ml-rise { from { opacity: 0; translate: 0 40px; } }
 @media (hover: none), (max-width: 900px) { html.markloupe .ml-recent-act { visibility: visible; } }
@@ -772,4 +803,5 @@ html.markloupe .ml-rail > .ml-bar { inset: 0 auto 0 -1px; width: 2px; height: au
   html.markloupe .markdown-body tbody tr[hidden] { visibility: visible; }
   html.markloupe .ml-table-inner { min-width: 0; }
 }
-@media (prefers-reduced-motion: reduce) { html.markloupe :is(.ml-panel, .ml-menu, .ml-pop) { animation: none; } }
+/* 面板的動畫依 data-ml-panel 設定，這裡也要帶上才蓋得過 */
+@media (prefers-reduced-motion: reduce) { html.markloupe:is([data-ml-panel], *) :is(.ml-panel, .ml-menu, .ml-pop) { animation: none; } }

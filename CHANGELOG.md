@@ -5,6 +5,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.0.2] - 2026-12-30
+
+### Added
+- **Clear** next to the title of the recent list, in the sidebar and on the first page of the popup. Pinned documents stay
+- **Undo** after you clear the recent list or your reading positions, reset your custom colors, or stop using a Word template. The popup also says that turning off the recent list clears it
+
+### Changed
+- Even spacing and rounder groups in the popup, on the welcome page and on the folder page. The popup shows how to write the list of files to hide, which used to appear only when you pointed at the box
+- In narrow windows and on touch screens, the buttons and lists of the interface are at least 44 pixels high to tap, and so are the buttons of the popup on touch screens. Buttons in messages stay smaller when the window is 320 pixels high or less
+- The Files tab shows the number of files as a small label, and a diagram with an error has a light red background
+
+### Fixed
+- An export or a print that takes a while says what it is doing and how long it has been running
+- With reduced motion turned on in the system, panels open without animation
+- Click the search box while it shows a message to open it. The click used to do nothing
+- A menu that opens upward grows from its button
+- Using the keyboard to open a folder, or to pin or remove a document, keeps the focus in the list
+- Hold **Ctrl**, **⌘** or **Shift** and click the outline to open that section in a new tab or window
+- When a setting, a pin or a cleared list can't be saved, a message says so, and the option goes back to what is stored. It used to look saved
+- In the popup, a value that can't be used is explained under its field until you fix it, instead of a short message with a green check mark. A number out of range changes to the nearest allowed value
+- An editor URL that can't be used no longer replaces the one you had
+- The popup works when synced settings from a newer version contain a value that it doesn't know
+- The **Recent** tab reads the list again after it couldn't be read
+- When Markloupe is turned off, the popup says **Disabled**, and its settings stay readable
+
 ## [2.0.1] - 2026-12-30
 
 ### Fixed
@@ -365,7 +390,8 @@ First public release.
 ### Security
 - Allow-list HTML sanitizer, minimal permissions (`storage` only), no remote code
 
-[Unreleased]: https://github.com/xjin9612/markloupe/compare/v2.0.1...HEAD
+[Unreleased]: https://github.com/xjin9612/markloupe/compare/v2.0.2...HEAD
+[2.0.2]: https://github.com/xjin9612/markloupe/compare/v2.0.1...v2.0.2
 [2.0.1]: https://github.com/xjin9612/markloupe/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/xjin9612/markloupe/compare/v1.14.0...v2.0.0
 [1.14.0]: https://github.com/xjin9612/markloupe/compare/v1.13.0...v1.14.0

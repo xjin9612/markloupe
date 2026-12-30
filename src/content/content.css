@@ -581,21 +581,25 @@ html.markloupe .markdown-body .ml-mermaid .ml-mermaid-view {
 }
 html.markloupe .markdown-body .ml-mermaid .ml-mermaid-view svg { max-width: 100%; height: auto; }
 /* 圖表是固定大小的 SVG，用 zoom 跟著字體大小等比縮放；區塊寬度仍貼齊文字欄，過寬時捲動 */
-html.markloupe .markdown-body .ml-mermaid .ml-mermaid-view:not(.ml-mermaid-error) { zoom: var(--ml-scale); }
+html.markloupe .markdown-body .ml-mermaid .ml-mermaid-view:not(.ml-mermaid-error, .ml-mermaid-pending) { zoom: var(--ml-scale); }
 /* mermaid 內建的節點陰影在深色主題像一圈光暈：圖表與頁面一樣只用框線分層 */
 html.markloupe .markdown-body .ml-mermaid-view svg * { filter: none !important; }
 html.markloupe .markdown-body .ml-mermaid > pre { display: none; }
 html.markloupe .markdown-body .ml-mermaid.ml-mermaid-source > pre { display: block; }
 html.markloupe .markdown-body .ml-mermaid.ml-mermaid-source .ml-mermaid-view:not(.ml-mermaid-error) { display: none; }
-html.markloupe .markdown-body .ml-mermaid-pending { color: var(--muted); font-size: calc(var(--ml-font-size) * .8125); }
+html.markloupe .markdown-body .ml-mermaid-pending { color: var(--muted); font-size: max(12px, calc(var(--ml-font-size) * .8125)); }
 /* 錯誤訊息不參與區塊寬度的計算：區塊寬度只看原始碼，訊息在這個寬度內換行，不會把區塊撐出文字欄 */
 html.markloupe .markdown-body .ml-mermaid .ml-mermaid-view.ml-mermaid-error {
   contain: inline-size;
   text-align: left;
   color: var(--fg);
-  border-left: 4px solid var(--danger);
+  background: color-mix(in srgb, var(--danger) 7%, var(--bg));
   margin-bottom: 8px;
 }
+/* 自訂配色的對比可能剛好 4.5:1，文字與底色都不能再混色 */
+html.markloupe[data-ml-palette=custom] .markdown-body .ml-mermaid .ml-mermaid-view.ml-mermaid-error { background: var(--bg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 45%, var(--bg)); }
+html.markloupe:not([data-ml-palette=custom]) .markdown-body .ml-mermaid-error strong { color: color-mix(in srgb, var(--danger) 80%, var(--fg)); }
+html.markloupe[data-ml-palette=custom] .markdown-body .ml-mermaid-error strong { color: var(--danger); }
 /* Mermaid 全螢幕：圖表填滿畫面，縮放與平移由 mermaid.js 設定的 CSS 變數控制 */
 html.markloupe .markdown-body .ml-mermaid-source .ml-mermaid-full-btn { display: none; }
 /* 只用在螢幕上：列印時圖表回到文件中的位置 */

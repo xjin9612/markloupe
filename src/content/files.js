@@ -40,7 +40,9 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.gen = 0 // 每次 init() 加一，用來丟棄起點變更前發出的讀取
 
       this.upBtn = h('button', { class: 'ml-files-up ml-x', type: 'button', attrs: { 'aria-label': t('filesUpLabel') }, on: { click: () => this.goUp() } }, [icon('arrow-up')])
-      this.summary = h('span', { class: 'ml-files-summary' })
+      this.name = h('span', { class: 'ml-files-root' })
+      this.count = h('span', { class: 'ml-files-count', hidden: true })
+      this.summary = h('span', { class: 'ml-files-summary' }, [this.name, ' ', this.count])
       // 一般清單＋按鈕與連結：用 Tab 鍵逐列移動，Enter 展開資料夾（不宣告 tree，tree 需要完整的方向鍵操作）
       this.list = h('ul', { class: 'ml-files-list' })
       this.el = h('nav', { class: 'ml-files ml-list' }, [h('div', { class: 'ml-files-bar' }, [this.upBtn, icon('folder'), this.summary]), this.list])
@@ -212,11 +214,17 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       return decodeName(f.url) === decodeName(this.page)
     }
 
+    /** 重畫；鍵盤焦點留在同一個資料夾或檔案 */
     render() {
+      const keyOf = li => li.dataset.dir ?? li.querySelector('a')?.href
+      Markloupe.redrawKeepingFocus(this.list, { items: '.ml-files-dir, .ml-files-file', keyOf, empty: () => this.upBtn, redraw: () => this.draw() })
+    }
+
+    draw() {
       this.list.textContent = ''
       if (Markloupe.networkFile) {
         this.upBtn.hidden = true
-        this.summary.textContent = this.folder
+        this.setSummary(null)
         return this.list.append(this.note(t('filesNetwork'), -1))
       }
       const parent = this.parent
@@ -225,8 +233,15 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       const root = this.nodes.get('')
       if (!root) return
       this.renderDir([], 0, this.list)
-      this.summary.textContent = root.status === 'ok' ? t('filesSummary', this.folder, root.files.length) : this.folder
+      this.setSummary(root.status === 'ok' ? root.files.length : null)
       this.onChange()
+    }
+
+    /** 起點的名稱與檔案數；還不知道有幾份時為 null */
+    setSummary(count) {
+      this.name.textContent = this.folder
+      this.count.hidden = count === null
+      this.count.textContent = count === null ? '' : t('filesCount', String(count))
     }
 
     renderDir(segs, depth, ul) {

@@ -21,7 +21,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       this.list.addEventListener('click', e => {
         const a = e.target.closest('a')
         const it = a && this.items.find(x => x.li.contains(a))
-        if (!a) return
+        if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return // 開新分頁或新視窗由瀏覽器處理
         e.preventDefault()
         if (!it) return
         if (!app.panel.docked) app.panel.close(false)

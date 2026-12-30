@@ -211,16 +211,15 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       chrome.storage.onChanged.addListener((changes, area) => {
         const c = area === 'local' && changes[Markloupe.SETTINGS_KEY]
         if (!c) return
-        const next = { ...Markloupe.DEFAULTS, ...c.newValue }
+        const next = Markloupe.known({ ...Markloupe.DEFAULTS, ...c.newValue })
         if (!next.enabled) return location.reload()
         for (const k of Markloupe.LIVE_KEYS) {
           // 本分頁還有這個鍵沒寫完時，通知帶的是較舊的值
           if (this.liveWrites.get(k)) continue
           this.settings[k] = next[k]
         }
-        if (Markloupe.SHELLS.includes(this.settings.shell) && this.settings.shell !== document.documentElement.dataset.mlShell) this.useShell()
         this.liveEpoch++
-        this.applyLive()
+        this.applyStored()
       })
       chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
         if (msg?.type === 'command') this.runCommand(msg.name, true)
@@ -792,7 +791,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       const keys = Object.keys(patch)
       for (const k of keys) this.liveWrites.set(k, (this.liveWrites.get(k) || 0) + 1)
       Markloupe.saveSettings(patch)
-        .catch(() => {})
+        .catch(() => Markloupe.toast(t('saveFailed')))
         .finally(() => {
           for (const k of keys) this.liveWrites.set(k, this.liveWrites.get(k) - 1)
           this.syncLive(keys)
@@ -803,11 +802,18 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     async syncLive(keys) {
       if (keys.some(k => this.liveWrites.get(k)) || !Markloupe.alive()) return
       const epoch = this.liveEpoch
-      const stored = await Markloupe.loadSettings().catch(() => null)
+      const stored = await Markloupe.loadSettings().then(Markloupe.known, () => null)
       if (epoch !== this.liveEpoch) return
       const changed = stored && keys.filter(k => !this.liveWrites.get(k) && stored[k] !== this.settings[k])
       if (!changed?.length) return
       for (const k of changed) this.settings[k] = stored[k]
+      this.applyStored()
+    }
+
+    /** 外觀設定換成存著的值之後套用；介面不同時一併換掉 */
+    applyStored() {
+      const { shell } = this.settings
+      if (shell !== document.documentElement.dataset.mlShell) this.useShell()
       this.applyLive()
     }
 
@@ -1015,8 +1021,11 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       Markloupe.toast(`${t(missedKey, name, missed)}${needsWebAccess ? t('exportNeedsWebAccess', t('optWebAccess')) : ''}`, [], 10000)
     }
 
-    setExporting(on) {
-      this.exporting = on
+    /** @param {string} [format] 匯出的格式；省略時表示匯出結束 */
+    setExporting(format) {
+      this.exporting = !!format
+      this.exportNotice?.close()
+      this.exportNotice = format ? Markloupe.waiting(t('exporting', format)) : null
       this.ui.sync('busy')
     }
 
@@ -1024,7 +1033,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       if (!Markloupe.alive()) return this.onOrphaned()
       if (this.exporting) return
       this.leaveRaw()
-      this.setExporting(true)
+      this.setExporting('Word')
       try {
         // 和列印一樣改用淺色：Mermaid 圖表以淺色重繪後再轉成圖片
         await this.drawInLight('docx')
@@ -1033,7 +1042,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
         Markloupe.toast(t('exportFailed', err.message))
       } finally {
         this.releaseLight('docx')
-        this.setExporting(false)
+        this.setExporting()
       }
     }
 
@@ -1041,14 +1050,14 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       if (!Markloupe.alive()) return this.onOrphaned()
       if (this.exporting) return
       this.leaveRaw()
-      this.setExporting(true)
+      this.setExporting('HTML')
       try {
         await this.waitDrawn()
         this.exportToast('exportMissed', await Markloupe.exportHtml(this.article, { embed }))
       } catch (err) {
         Markloupe.toast(t('exportFailed', err.message))
       } finally {
-        this.setExporting(false)
+        this.setExporting()
       }
     }
 
@@ -1131,16 +1140,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       let canceled = false
       let cancel
       const cancelClick = new Promise(r => (cancel = () => r((canceled = true))))
-      let closeNotice = null
-      this.showPrintNotice = () => {
-        clearTimeout(noticeTimer)
-        closeNotice ??= Markloupe.notice(t('printPreparing'), [{ label: t('cancel'), fn: cancel }], { first: true })
-      }
-      const noticeTimer = setTimeout(this.showPrintNotice, 500) // 很快就準備好時不閃一下通知
-      const hideNotice = () => {
-        clearTimeout(noticeTimer)
-        closeNotice?.()
-      }
+      this.printNotice = Markloupe.waiting(t('printPreparing'), [{ label: t('cancel'), fn: cancel }], { first: true })
       const prepare = async () => {
         await this.tasksWritten // 按下前點過的任務也要印出勾選的結果
         await this.drawInLight('print', () => canceled)
@@ -1148,13 +1148,13 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       }
       try {
         await Promise.race([prepare(), cancelClick])
-        hideNotice()
+        this.printNotice.close()
         if (canceled) return
         if (toc) undo.push(Markloupe.addPrintToc(this.article, this.toc))
         if (section) undo.push(Markloupe.markPrintSection(this.article, section))
         window.print() // 對話框關閉後才返回
       } finally {
-        hideNotice()
+        this.printNotice.close()
         for (const fn of undo.reverse()) fn()
         this.dialogClosed() // 不是每次都會送出 afterprint
         this.releaseLight('print')
@@ -1200,7 +1200,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
     /* ---------- 原始文字 ---------- */
     toggleRaw() {
-      if (this.paused) return this.showPrintNotice() // 原始文字模式隱藏內文，會印成原始文字
+      if (this.paused) return this.printNotice.show() // 原始文字模式隱藏內文，會印成原始文字
       const root = document.documentElement
       const on = !root.classList.contains('ml-raw')
       // 切換後捲到畫面頂端的同一行；在頁首時留在頁首
@@ -1470,7 +1470,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
     toggleTask(line) {
       const box = this.taskBox(line)
       if (!box) return
-      if (this.paused) return this.showPrintNotice()
+      if (this.paused) return this.printNotice.show()
       if (!Markloupe.alive()) return this.onOrphaned()
       if (box.classList.contains('ml-busy')) return // 同一項連點只算一次
       box.classList.add('ml-busy')
@@ -1707,7 +1707,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
   async function boot() {
     const pre = sourcePre()
     if (!pre) return reveal()
-    const settings = await Markloupe.loadSettings()
+    const settings = Markloupe.known(await Markloupe.loadSettings())
     if (!settings.enabled) {
       reveal()
       // 停用時仍監聽設定，重新啟用後重新整理頁面

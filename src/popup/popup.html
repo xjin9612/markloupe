@@ -11,7 +11,7 @@
 <body>
   <header class="head">
     <label class="ask"><input id="ask" type="text" autocomplete="off" spellcheck="false" data-i18n-placeholder="popupSearch" data-i18n-label="popupSearch"><button type="button" id="ask-clear" class="ml-x ml-gone" data-i18n-label="clear"></button></label>
-    <label class="enable" data-i18n-title="popupEnableTitle"><span data-i18n="popupEnable"></span><input type="checkbox" role="switch" class="switch" name="enabled"></label>
+    <label class="enable" data-i18n-title="popupEnableTitle"><span id="enabled-text" aria-hidden="true"></span><input type="checkbox" role="switch" class="switch" name="enabled" data-i18n-label="popupEnable"></label>
   </header>
 
   <!-- 一次顯示一頁；搜尋時各頁符合的設定（.item）排成一列，直接在結果裡改 -->
@@ -24,6 +24,7 @@
       <!-- 目前的分頁：網頁上的 .md 可以只授權那個網站；本機文件顯示檔名 -->
       <label id="site-access-row" class="card" hidden><span class="card-icon"></span><span class="card-text"><b id="site-host"></b><small data-i18n="popupSiteNow"></small></span><input type="checkbox" role="switch" class="switch" id="site-access"></label>
       <div id="local-row" class="card" hidden><span class="card-icon"></span><span class="card-text"><b id="local-name"></b><small data-i18n="popupLocalNow"></small></span><span class="card-ok" data-i18n-title="popupLocalOk"></span></div>
+      <div id="recent-head" class="docs-head" hidden><span data-i18n="secRecent"></span><button type="button" class="ml-lk" data-clear="recent" data-i18n="recentClear"></button></div>
       <ul id="recent-list" class="docs" data-i18n-label="secRecent"></ul>
       <p id="recent-empty" class="blank" data-i18n="recentEmpty" hidden></p>
       <div class="look">
@@ -124,10 +125,10 @@
 
     <section class="page" data-page="reading" hidden>
       <div class="top"><button type="button" class="ml-x back" data-i18n-label="popupBack"></button><h2 data-i18n="secReading"></h2></div>
-      <h3 class="sec"><span data-i18n="secReading"></span><small data-i18n="secLayoutNote"></small></h3>
+      <p class="sec"><small data-i18n="secLayoutNote"></small></p>
       <div class="set">
         <div class="item">
-          <label class="row" for="f-rememberScroll"><span data-i18n="optRememberScroll"></span><button type="button" id="positions-clear" class="ml-lk" data-i18n="positionsClear"></button><input type="checkbox" role="switch" class="switch" name="rememberScroll" id="f-rememberScroll"></label>
+          <label class="row" for="f-rememberScroll"><span data-i18n="optRememberScroll"></span><button type="button" id="positions-clear" class="ml-lk" data-clear="positions" data-i18n="positionsClear"></button><input type="checkbox" role="switch" class="switch" name="rememberScroll" id="f-rememberScroll"></label>
         </div>
         <div class="item">
           <label class="row" for="f-linkNewTab"><span data-i18n="optLinkNewTab"></span><input type="checkbox" role="switch" class="switch" name="linkNewTab" id="f-linkNewTab"></label>
@@ -192,13 +193,15 @@
             </select>
           </label>
           <label class="row col" id="editor-url-row" hidden><span data-i18n="editorUrl"></span><input type="text" class="field mono" name="editorUrl" placeholder="vscode-insiders://file/{path}:{line}" spellcheck="false"></label>
+          <p id="editor-url-fault" class="hint fault" role="alert" data-i18n="editorInvalid" hidden></p>
           <p class="hint" data-i18n="editorHint"></p>
         </div>
       </div>
       <h3 class="sec"><span data-i18n="secFiles"></span></h3>
       <div class="set">
         <div class="item">
-          <label class="row col"><span data-i18n="fileIgnore"></span><input type="text" class="field mono" name="fileIgnore" data-i18n-title="fileIgnoreTitle" spellcheck="false"></label>
+          <label class="row col"><span data-i18n="fileIgnore"></span><input type="text" class="field mono" name="fileIgnore" spellcheck="false" aria-describedby="file-ignore-hint"></label>
+          <p id="file-ignore-hint" class="hint" data-i18n="fileIgnoreTitle"></p>
         </div>
       </div>
     </section>
@@ -284,7 +287,8 @@
       <h3 class="sec"><span data-i18n="secRecent"></span></h3>
       <div class="set">
         <div class="item">
-          <label class="row" for="f-recentFiles"><span data-i18n="optRecentFiles"></span><button type="button" id="recent-clear" class="ml-lk" data-i18n="recentClear"></button><input type="checkbox" role="switch" class="switch" name="recentFiles" id="f-recentFiles"></label>
+          <label class="row" for="f-recentFiles"><span data-i18n="optRecentFiles"></span><button type="button" id="recent-clear" class="ml-lk" data-clear="recent" data-i18n="recentClear"></button><input type="checkbox" role="switch" class="switch" name="recentFiles" id="f-recentFiles" aria-describedby="recent-files-hint"></label>
+          <p id="recent-files-hint" class="hint" data-i18n="recentFilesHint"></p>
         </div>
       </div>
       <h3 class="sec"><span data-i18n="popupSync"></span></h3>

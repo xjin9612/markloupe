@@ -36,9 +36,6 @@
   "copied": {
     "message": "已复制"
   },
-  "failed": {
-    "message": "失败"
-  },
   "wrap": {
     "message": "自动换行"
   },
@@ -153,6 +150,9 @@
   "printPreparing": {
     "message": "正在准备打印。完成前不会自动更新，也不能勾选任务"
   },
+  "waited": {
+    "message": "已 $1 秒"
+  },
   "printTocTitle": {
     "message": "目录"
   },
@@ -164,6 +164,9 @@
   },
   "exportFailed": {
     "message": "导出失败：$1"
+  },
+  "exporting": {
+    "message": "正在导出 $1…"
   },
   "exportEmbed": {
     "message": "HTML（含图片）"
@@ -245,6 +248,12 @@
   },
   "undo": {
     "message": "撤销"
+  },
+  "restored": {
+    "message": "已恢复"
+  },
+  "undoStale": {
+    "message": "无法恢复：之后又有改动"
   },
   "cancel": {
     "message": "取消"
@@ -435,8 +444,8 @@
   "filesUp": {
     "message": "到上一层“$1”"
   },
-  "filesSummary": {
-    "message": "$1 · $2 个"
+  "filesCount": {
+    "message": "$1 个"
   },
   "filesLoading": {
     "message": "读取中…"
@@ -501,6 +510,9 @@
   "docxTemplateRemove": {
     "message": "不使用模板"
   },
+  "docxTemplateRemoved": {
+    "message": "已不使用模板"
+  },
   "docxTemplateHint": {
     "message": "套用模板的样式，没有的部分用上面的设置。模板只存在这台电脑。"
   },
@@ -522,11 +534,23 @@
   "recentEmpty": {
     "message": "打开过的 Markdown 文档会列在这里"
   },
+  "recentError": {
+    "message": "读不到最近的文件"
+  },
   "optRecentFiles": {
     "message": "记录最近打开的文档"
   },
   "recentClear": {
     "message": "清除最近记录"
+  },
+  "recentClearShort": {
+    "message": "清除"
+  },
+  "recentCleared": {
+    "message": "已清除最近记录"
+  },
+  "recentFilesHint": {
+    "message": "关闭时会清除最近记录，固定的保留。"
   },
   "recentPin": {
     "message": "固定"
@@ -539,6 +563,9 @@
   },
   "popupEnable": {
     "message": "启用"
+  },
+  "popupOff": {
+    "message": "已停用"
   },
   "popupEnableTitle": {
     "message": "关闭后，.md 会显示成纯文本"
@@ -706,13 +733,16 @@
     "message": "使用说明"
   },
   "statusOutOfRange": {
-    "message": "数值超出范围"
+    "message": "超出范围，已改为 $1"
   },
   "statusSaved": {
     "message": "已保存"
   },
   "statusSavedReload": {
     "message": "已保存，刷新标签页后应用"
+  },
+  "saveFailed": {
+    "message": "无法保存，请再试一次"
   },
   "reloadTab": {
     "message": "刷新标签页"
@@ -739,7 +769,7 @@
     "message": "添加文件夹"
   },
   "grantEmpty": {
-    "message": "还没有文件夹。请点击“添加文件夹”。"
+    "message": "还没有文件夹。加入后，勾选任务才能保存。"
   },
   "grantTips": {
     "message": "说明"
@@ -959,6 +989,9 @@
   },
   "colorReset": {
     "message": "重置颜色"
+  },
+  "colorsReset": {
+    "message": "已重置颜色"
   },
   "colorInvalid": {
     "message": "请输入色值，例如 #1e1e2e"

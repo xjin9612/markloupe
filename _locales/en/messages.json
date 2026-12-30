@@ -36,9 +36,6 @@
   "copied": {
     "message": "Copied"
   },
-  "failed": {
-    "message": "Failed"
-  },
   "wrap": {
     "message": "Wrap lines"
   },
@@ -153,6 +150,9 @@
   "printPreparing": {
     "message": "Preparing to print. Live reload and checking tasks are paused until it’s done"
   },
+  "waited": {
+    "message": "$1 s"
+  },
   "printTocTitle": {
     "message": "Contents"
   },
@@ -164,6 +164,9 @@
   },
   "exportFailed": {
     "message": "Export failed: $1"
+  },
+  "exporting": {
+    "message": "Exporting $1…"
   },
   "exportEmbed": {
     "message": "HTML with images"
@@ -245,6 +248,12 @@
   },
   "undo": {
     "message": "Undo"
+  },
+  "restored": {
+    "message": "Restored"
+  },
+  "undoStale": {
+    "message": "Can’t undo. It changed after that"
   },
   "cancel": {
     "message": "Cancel"
@@ -435,8 +444,8 @@
   "filesUp": {
     "message": "Up to “$1”"
   },
-  "filesSummary": {
-    "message": "$1 · $2 files"
+  "filesCount": {
+    "message": "$1 files"
   },
   "filesLoading": {
     "message": "Loading…"
@@ -501,6 +510,9 @@
   "docxTemplateRemove": {
     "message": "Stop using template"
   },
+  "docxTemplateRemoved": {
+    "message": "Template removed"
+  },
   "docxTemplateHint": {
     "message": "Uses the template’s styles. Anything missing follows the settings above. The template stays on this computer."
   },
@@ -522,11 +534,23 @@
   "recentEmpty": {
     "message": "Markdown documents you open appear here"
   },
+  "recentError": {
+    "message": "Couldn’t read the recent documents"
+  },
   "optRecentFiles": {
     "message": "Remember recently opened documents"
   },
   "recentClear": {
     "message": "Clear recent"
+  },
+  "recentClearShort": {
+    "message": "Clear"
+  },
+  "recentCleared": {
+    "message": "Recent list cleared"
+  },
+  "recentFilesHint": {
+    "message": "Turning this off clears the recent list. Pinned documents stay."
   },
   "recentPin": {
     "message": "Pin"
@@ -539,6 +563,9 @@
   },
   "popupEnable": {
     "message": "Enabled"
+  },
+  "popupOff": {
+    "message": "Disabled"
   },
   "popupEnableTitle": {
     "message": "When off, .md files show as plain text"
@@ -706,13 +733,16 @@
     "message": "Guide"
   },
   "statusOutOfRange": {
-    "message": "Value out of range"
+    "message": "Out of range. Changed to $1"
   },
   "statusSaved": {
     "message": "Saved"
   },
   "statusSavedReload": {
     "message": "Saved. Reload tabs to apply"
+  },
+  "saveFailed": {
+    "message": "Couldn’t save. Try again"
   },
   "reloadTab": {
     "message": "Reload tab"
@@ -739,7 +769,7 @@
     "message": "Add folder"
   },
   "grantEmpty": {
-    "message": "No folders yet. Click “Add folder”."
+    "message": "No folders yet. Add one to save checked tasks."
   },
   "grantTips": {
     "message": "Notes"
@@ -959,6 +989,9 @@
   },
   "colorReset": {
     "message": "Reset colors"
+  },
+  "colorsReset": {
+    "message": "Colors reset"
   },
   "colorInvalid": {
     "message": "Enter a color code such as #1e1e2e"

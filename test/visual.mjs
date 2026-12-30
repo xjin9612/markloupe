@@ -61,13 +61,15 @@ async function reader(url, { theme = 'light', palette = 'github', width = 1280, 
   return page
 }
 
-async function extPage(name, { scheme = 'light', width = 900, height = 900 } = {}) {
+/** ready：內容要等非同步讀取完才出現，出現了才截圖 */
+async function extPage(name, ready, { scheme = 'light', width = 900, height = 900 } = {}) {
   await setTheme('auto')
   await sw.evaluate(() => Markloupe.saveSettings({ palette: 'github' }))
   const page = await ctx.newPage()
   await page.emulateMedia({ colorScheme: scheme })
   await page.setViewportSize({ width, height })
   await page.goto(`chrome-extension://${extId}/src/${name}/${name}.html`)
+  await page.waitForSelector(ready)
   await page.addStyleTag({ content: FREEZE })
   await page.evaluate(() => document.fonts.ready)
   await page.waitForTimeout(300)
@@ -138,26 +140,26 @@ const SCENES = {
     return [p, await p.screenshot()]
   },
   'popup-light': async () => {
-    const p = await extPage('popup', { width: 380, height: 600 })
+    const p = await extPage('popup', '#recent-list .doc', { width: 380, height: 600 })
     return [p, await p.screenshot()]
   },
   'popup-dark': async () => {
-    const p = await extPage('popup', { scheme: 'dark', width: 380, height: 600 })
+    const p = await extPage('popup', '#recent-list .doc', { scheme: 'dark', width: 380, height: 600 })
     return [p, await p.screenshot()]
   },
   'popup-layout': async () => {
-    const p = await extPage('popup', { width: 380, height: 600 })
+    const p = await extPage('popup', '#recent-list .doc', { width: 380, height: 600 })
     await p.click('[data-go=layout]')
     await p.mouse.move(379, 599)
     await p.waitForTimeout(200)
     return [p, await p.screenshot()]
   },
   'welcome-light': async () => {
-    const p = await extPage('welcome', { width: 1280, height: 1160 })
+    const p = await extPage('welcome', 'body.file-ok', { width: 1280, height: 1160 })
     return [p, await p.screenshot()]
   },
   'grant-dark': async () => {
-    const p = await extPage('grant', { scheme: 'dark', width: 1280, height: 500 })
+    const p = await extPage('grant', '#empty', { scheme: 'dark', width: 1280, height: 500 })
     return [p, await p.screenshot()]
   },
 }

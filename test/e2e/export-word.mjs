@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { deflateRawSync, inflateRawSync } from 'node:zlib'
 import assert from 'node:assert/strict'
-import { act, check, ctx, gotoPopup, imgDir, openDoc, PNG, popupPage, port, run, sw, until, work } from './harness.mjs'
+import { act, check, ctx, gotoPopup, imgDir, inContentScript, openDoc, PNG, popupPage, port, run, sw, until, work } from './harness.mjs'
 
 await run(async () => {
   /* ---------- 匯出 Word ---------- */
@@ -27,6 +27,49 @@ await run(async () => {
     }
     return out
   }
+  await check('匯出要等一陣子時寫出正在做什麼，滿 2 秒加上秒數，寬度不變；很快就好時不出現', async () => {
+    const pg = await openDoc()
+    /** 匯出改成要花 ms 毫秒 */
+    const slow = (ms, name) => inContentScript(pg, `for (const name of ['exportDocx', 'exportHtml']) Markloupe[name] = () => { document.documentElement.dataset.start = performance.now(); return new Promise(done => setTimeout(() => done({ name: '${name}', missed: 0 }), ${ms})) }`)
+    /** 記下通知出現的時間，從匯出開始起算（ms） */
+    const appeared = () => pg.evaluate(() => {
+      window.mlNotices = []
+      window.mlWatch?.disconnect()
+      window.mlWatch = new MutationObserver(list => {
+        for (const m of list) for (const n of m.addedNodes) if (n.classList?.contains('ml-notice')) window.mlNotices.push(performance.now() - document.documentElement.dataset.start)
+      })
+      window.mlWatch.observe(document.documentElement, { childList: true, subtree: true })
+    })
+    const seen = () => pg.evaluate(() => window.mlNotices)
+    const notice = pg.locator('.ml-notice')
+    const waited = notice.locator('.ml-waited')
+    try {
+      for (const [id, name] of [['exportDocx', 'Word'], ['exportLinked', 'HTML']]) {
+        await slow(3600, name)
+        await appeared()
+        await act(pg, id)
+        await notice.waitFor({ timeout: 2000 })
+        const times = await seen()
+        assert.ok(times.length === 1 && times[0] >= 450, `${times}`)
+        assert.equal(await notice.locator('span').textContent(), `正在匯出 ${name}…`)
+        assert.equal(await waited.isVisible(), false, '還沒滿 2 秒')
+        const { width } = await notice.boundingBox()
+        await waited.waitFor({ timeout: 3000 })
+        assert.match(await waited.textContent(), /^已 [23] 秒$/)
+        assert.equal((await notice.boundingBox()).width, width)
+        await notice.waitFor({ state: 'detached', timeout: 5000 })
+        assert.equal(await pg.textContent('.ml-toast span'), `已匯出 ${name}`)
+      }
+      await slow(50, 'fast')
+      await appeared()
+      await act(pg, 'exportDocx')
+      await pg.waitForFunction(() => document.querySelector('.ml-toast span').textContent === '已匯出 fast')
+      await pg.waitForTimeout(700)
+      assert.deepEqual(await seen(), [], '一次都沒出現')
+    } finally {
+      await pg.close()
+    }
+  })
   async function exportDocx(pg) {
     const [dl] = await Promise.all([pg.waitForEvent('download'), act(pg, 'exportDocx')])
     const file = join(work, `docx-${Date.now()}-${dl.suggestedFilename()}`)

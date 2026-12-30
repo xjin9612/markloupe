@@ -97,8 +97,7 @@ chrome.runtime.onStartup.addListener(async () => {
 async function onCommand(command, tab) {
   if (command === 'cycle-theme') {
     // 主題是全域設定，所有分頁同步
-    const s = await Markloupe.loadSettings()
-    await Markloupe.saveSettings({ theme: Markloupe.nextOf(Markloupe.THEME_ORDER, s.theme) })
+    await Markloupe.saveSettings(s => ({ theme: Markloupe.nextOf(Markloupe.THEME_ORDER, s.theme) }))
     return
   }
   if (tab?.id != null) await chrome.tabs.sendMessage(tab.id, { type: 'command', name: command }).catch(() => {})
@@ -164,34 +163,114 @@ function updateFiles(tabId, fn) {
 }
 chrome.tabs.onRemoved.addListener(tabId => chrome.storage.session.remove(filesKey(tabId)))
 
-// 關閉「記錄最近開過的文件」（popup、同步或匯入設定）時清除最近的紀錄；釘選的保留
-chrome.storage.onChanged.addListener((changes, area) => {
-  const c = changes[Markloupe.SETTINGS_KEY]
-  if (area === 'local' && c && c.newValue?.recentFiles === false && c.oldValue?.recentFiles !== false) updateList(Markloupe.RECENT_KEY, () => [])
-})
-
 /*
  * 最近開過與釘選的文件（popup 列出）：存在 storage.local，不同步（本機路徑在各台電腦不同）。
  * 依序寫入，各分頁同時開啟文件也不會互相蓋掉
  */
 const RECENT_LIMIT = 20 // 最近開過的文件最多記幾份（本機與網頁合計）
 const PINNED_LIMIT = 20 // 釘選滿了要先取消一個才能再釘
-let listWrites = Promise.resolve()
-function updateList(key, fn) {
-  listWrites = listWrites
-    .then(async () => {
-      const list = (await chrome.storage.local.get(key))[key] || []
-      await chrome.storage.local.set({ [key]: await fn(list) })
-    })
-    .catch(() => {})
-  return listWrites
-}
+const updateList = (key, fn) => Markloupe.inStore(async () => write(key, await fn((await read(key)) || [])))
 const isDocUrl = url => typeof url === 'string' && /^(file|https?):/i.test(url) && url.length <= 4096
 
 const POS_LIMIT = 300 // 閱讀位置最多記幾份文件，超過時丟掉最久沒讀的
-let positions = Promise.resolve() // 閱讀位置依序寫入，各分頁同時捲動也不會互相蓋掉
+const inPositions = inOrder() // 各分頁同時捲動也不會互相蓋掉
+const storedPositions = async () => (await read(Markloupe.POS_KEY)) || {}
+const newest = data => Object.fromEntries(Object.entries(data).slice(-POS_LIMIT))
 
-let shellNotice = Promise.resolve()
+/** 擴充功能自己的頁面（設定面板）送來的，不是閱讀頁 */
+const fromOwnPage = sender => !!sender.url?.startsWith(chrome.runtime.getURL(''))
+
+/*
+ * 清除與復原：清除的內容放在 storage.session，提示只拿到編號。同一種再清除一次就換編號，舊的編號不能再復原
+ * 各種的 clear 與 restore 都在自己的寫入佇列裡執行，同一種資料的其他寫入也要排進同一條；restore 拋出例外時內容不變，可以再試
+ */
+const undoKey = kind => `markloupe:undo:${kind}`
+async function keepUndo(kind, data) {
+  const id = crypto.randomUUID()
+  await chrome.storage.session.set({ [undoKey(kind)]: { id, data } })
+  return id
+}
+/** 一條寫入佇列：傳進來的函式依序執行，回傳各自的結果，前一個失敗不影響下一個 */
+function inOrder() {
+  let last = Promise.resolve()
+  return fn => {
+    const now = last.then(fn)
+    last = now.catch(() => {})
+    return now
+  }
+}
+
+const read = async key => (await chrome.storage.local.get(key))[key]
+const write = (key, value) => chrome.storage.local.set({ [key]: value })
+const recentFilesOff = async () => !(await Markloupe.loadSettings()).recentFiles
+const templates = inOrder()
+const shellNotices = inOrder()
+
+const CLEARABLE = {
+  recent: {
+    queue: fn => Markloupe.inStore(fn),
+    /** off：一併關閉記錄 */
+    async clear(off) {
+      const list = (await read(Markloupe.RECENT_KEY)) || []
+      const turn = off ? crypto.randomUUID() : await read(Markloupe.RECENT_OFF_KEY)
+      if (off) await Markloupe.writeSettings({ recentFiles: false }, { [Markloupe.RECENT_KEY]: [], [Markloupe.RECENT_OFF_KEY]: turn })
+      else await write(Markloupe.RECENT_KEY, [])
+      return list.length ? { list, off, turn } : null
+    },
+    // 清除之後又關閉過記錄的，不放回去
+    async restore({ list, off, turn }) {
+      if ((await read(Markloupe.RECENT_OFF_KEY)) !== turn) return false
+      const now = (await read(Markloupe.RECENT_KEY)) || []
+      const all = [...now, ...list.filter(e => !now.some(x => x.url === e.url))].slice(0, RECENT_LIMIT)
+      if (off) await Markloupe.writeSettings({ recentFiles: true }, { [Markloupe.RECENT_KEY]: all })
+      else await write(Markloupe.RECENT_KEY, all)
+      return true
+    },
+  },
+  positions: {
+    queue: fn => inPositions(fn),
+    async clear() {
+      const all = await storedPositions()
+      await chrome.storage.local.remove(Markloupe.POS_KEY)
+      return Object.keys(all).length ? all : null
+    },
+    async restore(old) {
+      const now = await storedPositions()
+      const kept = Object.entries(old).filter(([url]) => !(url in now)) // 清除之後讀過的比較新，排在後面才不會先被丟掉
+      await write(Markloupe.POS_KEY, newest(Object.fromEntries([...kept, ...Object.entries(now)])))
+      return true
+    },
+  },
+  colors: {
+    queue: fn => Markloupe.inStore(fn),
+    async clear() {
+      let old
+      await Markloupe.writeSettings(s => ((old = s.customColors), { customColors: Markloupe.DEFAULTS.customColors }))
+      return old
+    },
+    /** 重設之後又改過的顏色保留；目前是預設值的，視為沒有改過 */
+    async restore(old) {
+      const def = Markloupe.DEFAULTS.customColors
+      const mix = (now, theme) => Object.fromEntries(Object.entries(def[theme]).map(([k, v]) => [k, (now?.[theme]?.[k] ?? v) === v ? old?.[theme]?.[k] ?? v : now[theme][k]]))
+      await Markloupe.writeSettings(({ customColors: now }) => ({ customColors: { light: mix(now, 'light'), dark: mix(now, 'dark') } }))
+      return true
+    },
+  },
+  template: {
+    queue: fn => templates(fn),
+    async clear() {
+      const tpl = await read(Markloupe.DOCX_TEMPLATE_KEY)
+      await chrome.storage.local.remove(Markloupe.DOCX_TEMPLATE_KEY)
+      return tpl
+    },
+    async restore(tpl) {
+      if (await read(Markloupe.DOCX_TEMPLATE_KEY)) return false
+      await write(Markloupe.DOCX_TEMPLATE_KEY, tpl)
+      return true
+    },
+  },
+}
+
 const HANDLERS = {
   /**
    * 代 content script 讀取「它自己所在頁面」的本機檔案
@@ -252,6 +331,20 @@ const HANDLERS = {
     if (!msg.value || typeof msg.value !== 'object' || Array.isArray(msg.value)) return { status: 'error', error: 'invalid patch' }
     return { status: 'ok', value: await Markloupe.saveSettings(msg.value) }
   },
+  /** popup 修改自訂配色的一個顏色；cc 是「主題.顏色」。只改這一個，兩個設定頁同時修改也不會互相蓋掉 */
+  async 'save-color'({ cc, value }, sender) {
+    const [theme, key] = String(cc).split('.')
+    const def = Markloupe.DEFAULTS.customColors
+    const valid = Object.hasOwn(def, theme) && Object.hasOwn(def[theme], key) && /^#[0-9a-f]{6}$/i.test(value)
+    if (!fromOwnPage(sender) || !valid) return { status: 'error', error: 'not allowed' }
+    await Markloupe.saveSettings(({ customColors: now }) => ({ customColors: { ...def, ...now, [theme]: { ...def[theme], ...now?.[theme], [key]: value } } }))
+    return { status: 'ok' }
+  },
+  async 'save-template'({ value }, sender) {
+    if (!fromOwnPage(sender) || typeof value?.styles !== 'string') return { status: 'error', error: 'not allowed' }
+    await templates(() => write(Markloupe.DOCX_TEMPLATE_KEY, value))
+    return { status: 'ok' }
+  },
   async 'set-sync'(msg) {
     await Markloupe.setSyncEnabled(msg.value === true)
     return { status: 'ok' }
@@ -263,26 +356,42 @@ const HANDLERS = {
     const valid = n => Number.isFinite(n) && n >= 0
     if (sender.tab?.incognito || !(valid(pos) || (valid(pos?.line) && valid(pos.gap)))) return { status: 'ok' }
     const key = (sender.url || '').split('#')[0]
-    positions = positions.then(async () => {
-      const data = (await chrome.storage.local.get(Markloupe.POS_KEY))[Markloupe.POS_KEY] || {}
+    await inPositions(async () => {
+      const data = await storedPositions()
       delete data[key] // 重新插入，讓最近使用的排在最後
       data[key] = typeof pos === 'number' ? pos : { line: pos.line, gap: pos.gap }
-      const keys = Object.keys(data)
-      for (const k of keys.slice(0, Math.max(0, keys.length - POS_LIMIT))) delete data[k]
-      await chrome.storage.local.set({ [Markloupe.POS_KEY]: data })
+      await write(Markloupe.POS_KEY, newest(data))
     })
-    positions = positions.catch(() => {})
-    await positions
     return { status: 'ok' }
   },
 
-  /** 清除全部閱讀位置；只接受擴充功能自己的頁面（設定面板）提出 */
-  async 'clear-positions'(_msg, sender) {
-    if (!sender.url?.startsWith(chrome.runtime.getURL(''))) return { status: 'error', error: 'not allowed' }
-    const done = positions.then(() => chrome.storage.local.remove(Markloupe.POS_KEY))
-    positions = done.catch(() => {})
-    await done
-    return { status: 'ok' }
+  /**
+   * 清除一種資料：recent 最近的紀錄、recent-off 清除並關閉記錄、positions 閱讀位置、colors 自訂顏色、template Word 範本
+   * 閱讀頁只能清除最近的紀錄
+   * @returns {{status: string, had: boolean, undo?: string}} had：原本有資料；undo：可以復原時的編號，備份存不下時沒有
+   */
+  async clear({ what }, sender) {
+    const off = what === 'recent-off'
+    const kind = off ? 'recent' : what
+    if (!Object.hasOwn(CLEARABLE, kind) || (what !== 'recent' && !fromOwnPage(sender))) return { status: 'error', error: 'not allowed' }
+    return CLEARABLE[kind].queue(async () => {
+      const data = await CLEARABLE[kind].clear(off)
+      const undo = data ? await keepUndo(kind, data).catch(() => undefined) : undefined
+      if (!undo) await chrome.storage.session.remove(undoKey(kind)).catch(() => {})
+      return { status: 'ok', had: !!data, undo }
+    })
+  },
+
+  /** @returns {{status: 'ok'|'stale'|'error'}} stale：之後又清除過或改過，不能復原 */
+  async restore({ what, undo }, sender) {
+    if (!Object.hasOwn(CLEARABLE, what) || (what !== 'recent' && !fromOwnPage(sender))) return { status: 'error', error: 'not allowed' }
+    return CLEARABLE[what].queue(async () => {
+      const key = undoKey(what)
+      const kept = (await chrome.storage.session.get(key))[key]
+      if (!undo || kept?.id !== undo || !(await CLEARABLE[what].restore(kept.data))) return { status: 'stale' }
+      await chrome.storage.session.remove(key).catch(() => {}) // 資料已經放回去
+      return { status: 'ok' }
+    })
   },
 
   /** 要不要提示可以換介面；依序處理，同時開好幾份文件時只有一份提示 */
@@ -292,9 +401,7 @@ const HANDLERS = {
       if (show) await chrome.storage.local.remove(Markloupe.SHELL_NOTICE_KEY)
       return { status: 'ok', show }
     }
-    const run = shellNotice.then(take, take)
-    shellNotice = run
-    return run
+    return shellNotices(take)
   },
 
   /** 閱讀頁開啟時記進最近開過的文件；無痕視窗與關閉這項設定時不記 */
@@ -304,7 +411,7 @@ const HANDLERS = {
     const title = String(msg.title || '').trim().slice(0, 200)
     // 在寫入佇列裡才檢查設定：剛關閉記錄（佇列裡有清除）時不會再寫進一筆
     await updateList(Markloupe.RECENT_KEY, async list =>
-      (await Markloupe.loadSettings()).recentFiles ? [{ url, title, at: Date.now() }, ...list.filter(e => e.url !== url)].slice(0, RECENT_LIMIT) : list,
+      (await recentFilesOff()) ? [] : [{ url, title, at: Date.now() }, ...list.filter(e => e.url !== url)].slice(0, RECENT_LIMIT),
     )
     // 釘選的文件換了標題時跟著更新
     await updateList(Markloupe.PINNED_KEY, list => list.map(e => (e.url === url && title ? { ...e, title } : e)))
@@ -312,14 +419,13 @@ const HANDLERS = {
   },
 
   /**
-   * popup 與側邊欄修改清單：pin、unpin、remove（從最近移除）、clear（清空最近）
+   * popup 與側邊欄修改清單：pin、unpin、remove（從最近移除）
    * @returns {{status: 'ok'|'full'|'error', limit?: number}} full：釘選已滿 limit 份
    */
   async 'recent-update'(msg) {
     const { action, url } = msg
-    if (action === 'clear') await updateList(Markloupe.RECENT_KEY, () => [])
-    else if (!isDocUrl(url)) return { status: 'error', error: 'invalid url' }
-    else if (action === 'remove') await updateList(Markloupe.RECENT_KEY, list => list.filter(e => e.url !== url))
+    if (!isDocUrl(url)) return { status: 'error', error: 'invalid url' }
+    if (action === 'remove') await updateList(Markloupe.RECENT_KEY, list => list.filter(e => e.url !== url))
     else if (action === 'unpin') await updateList(Markloupe.PINNED_KEY, list => list.filter(e => e.url !== url))
     else if (action === 'pin') {
       const title = String(msg.title || '').trim().slice(0, 200)
