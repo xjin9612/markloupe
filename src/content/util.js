@@ -304,6 +304,7 @@ function countDown(el) {
 
 /** 介面可以指定短暫提示顯示在哪個元素的位置：{ el, ready() 現在能不能用 }；為 null 時顯示在底部 */
 Markloupe.toastHost = null
+const pausing = new WeakSet() // 換介面時 toastHost 重建，元素沿用：同一個元素只綁一次
 /** 放得進介面指定的位置（一行、最多一個按鈕）就顯示在那裡，否則在底部；介面的樣子變了也要重新決定 */
 Markloupe.placeToast = function () {
   const el = document.querySelector('.ml-toast')
@@ -313,6 +314,11 @@ Markloupe.placeToast = function () {
   el.classList.toggle('ml-in-host', inside)
   if (inside && el.scrollWidth > el.clientWidth) el.classList.remove('ml-in-host')
   host?.el.classList.toggle('ml-talk', el.classList.contains('ml-in-host'))
+  // 提示的文字讓點擊穿過去，滑鼠停在上面時收到事件的是底下的元素
+  if (host && !pausing.has(host.el)) {
+    pausing.add(host.el)
+    Markloupe.toast.pauseOn(host.el)
+  }
 }
 
 /**
@@ -332,10 +338,13 @@ Markloupe.toast = function (text, actions = [], ms = 5000) {
       clearTimeout(toast.timer)
       el.classList.remove('ml-counting')
     }
-    const resume = () => countDown(el)
-    el.addEventListener('mouseenter', pause)
+    const resume = () => el.classList.contains('show') && countDown(el)
+    toast.pauseOn = target => {
+      target.addEventListener('mouseenter', pause)
+      target.addEventListener('mouseleave', () => el.contains(document.activeElement) || resume())
+    }
+    toast.pauseOn(el)
     el.addEventListener('focusin', pause)
-    el.addEventListener('mouseleave', () => el.contains(document.activeElement) || resume())
     el.addEventListener('focusout', e => el.contains(e.relatedTarget) || el.matches(':hover') || resume())
     messageBox().append(el)
   }
@@ -385,10 +394,10 @@ Markloupe.toast = function (text, actions = [], ms = 5000) {
  * 需要使用者處理或等待的通知：一直顯示到關閉，可同時有好幾則，不會被 toast 或其他通知換掉
  * @param {string} text
  * @param {Array<{label:string, fn:Function}>} actions 按下後不會自動關閉，需要時在 fn 呼叫傳入的 close
- * @param {{first?: boolean}} [opts] first：排在其他通知前面，視窗再矮都不必捲動就看得到
+ * @param {{first?: boolean, aside?: HTMLElement}} [opts] first：排在其他通知前面，視窗再矮都不必捲動就看得到；aside：放在文字後面的元素
  * @returns {() => void} 關閉這則通知
  */
-Markloupe.notice = function (text, actions, { first = false } = {}) {
+Markloupe.notice = function (text, actions, { first = false, aside } = {}) {
   let box = document.querySelector('.ml-notices')
   if (!box) {
     box = Markloupe.h('div', { class: 'ml-notices', attrs: { role: 'status' } })
@@ -399,7 +408,7 @@ Markloupe.notice = function (text, actions, { first = false } = {}) {
     if (first && Markloupe.toast.deferred) Markloupe.toast.show()
   }
   const buttons = actions.map(a => Markloupe.h('button', { class: 'ml-button ml-lit', type: 'button', text: a.label, on: { click: () => a.fn(close) } }))
-  const el = Markloupe.h('div', { class: first ? 'ml-notice ml-notice-first' : 'ml-notice' }, [Markloupe.h('span', { text }), ...buttons])
+  const el = Markloupe.h('div', { class: first ? 'ml-notice ml-notice-first' : 'ml-notice' }, [Markloupe.h('span', { text }), aside, ...buttons])
   if (first) {
     box.prepend(el)
     box.scrollTop = 0
@@ -408,6 +417,44 @@ Markloupe.notice = function (text, actions, { first = false } = {}) {
     box.append(el)
   }
   return close
+}
+
+/**
+ * 等待中的通知：滿 500 ms 才出現，滿 2 秒寫出已經等了幾秒
+ * @returns {{show: () => void, close: () => void}} show：立刻出現
+ */
+Markloupe.waiting = function (text, actions = [], opts = {}) {
+  const { t } = Markloupe
+  const start = Date.now()
+  // 一開始就佔好位置，秒數出現時通知不會變寬；每秒都變，不由螢幕閱讀器念出
+  const time = Markloupe.h('small', { class: 'ml-waited ml-gone', attrs: { 'aria-hidden': 'true' } })
+  const write = seconds => Markloupe.swapLabel(time, t('waited', String(seconds)), [t('waited', '99')])
+  write(0)
+  let close = null
+  let done = false
+  let ticker = 0
+  const tick = () => {
+    const seconds = Math.floor((Date.now() - start) / 1000)
+    if (seconds < 2) return
+    write(seconds)
+    time.classList.remove('ml-gone')
+  }
+  const show = () => {
+    clearTimeout(timer)
+    if (close || done) return
+    close = Markloupe.notice(text, actions, { ...opts, aside: time })
+    ticker = setInterval(tick, 250)
+  }
+  const timer = setTimeout(show, 500)
+  return {
+    show,
+    close() {
+      done = true
+      clearTimeout(timer)
+      clearInterval(ticker)
+      close?.()
+    },
+  }
 }
 
 /* ---------- 全螢幕的表格與 Mermaid 圖表：Esc 與 Tab 由 main.js 的 onKey 統一處理 ---------- */
@@ -442,16 +489,24 @@ Markloupe.notice = function (text, actions, { first = false } = {}) {
 
   const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])'
 
-  /** Tab 鍵停在 container 裡：從最後一個往後跳回第一個，反之亦然；焦點在外面時移進來 */
+  /**
+   * Tab 鍵停在 container 與畫面上的提示裡：從最後一個往後跳回第一個，反之亦然；焦點在外面時移進來
+   * 提示不在 container 裡，但「復原」這類按鈕要按得到
+   */
   Markloupe.trapTab = function (e, container) {
-    const items = Array.from(container.querySelectorAll(FOCUSABLE)).filter(el => el.checkVisibility())
+    const boxes = [container, document.querySelector('.ml-messages')].filter(Boolean)
+    const boxOf = el => boxes.find(b => b.contains(el))
+    const items = boxes.flatMap(b => [...b.querySelectorAll(FOCUSABLE)]).filter(el => el.tabIndex >= 0 && el.checkVisibility({ visibilityProperty: true }))
     if (!items.length) return e.preventDefault()
     const active = document.activeElement
     const i = items.indexOf(active)
     let next = null
-    if (i < 0) next = container.contains(active) ? null : e.shiftKey ? items.at(-1) : items[0]
-    else if (e.shiftKey && i === 0) next = items.at(-1)
-    else if (!e.shiftKey && i === items.length - 1) next = items[0]
+    if (i < 0) next = boxOf(active) ? null : e.shiftKey ? items.at(-1) : items[0]
+    else {
+      const to = i + (e.shiftKey ? -1 : 1)
+      const item = items.at(to % items.length)
+      if (!items[to] || boxOf(item) !== boxOf(active)) next = item
+    }
     if (!next) return
     e.preventDefault()
     next.focus()

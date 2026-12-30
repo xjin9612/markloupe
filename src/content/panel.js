@@ -224,10 +224,15 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       if (this.mode) this.pageNow?.sync()
     }
 
+    /** 目前分頁的標籤：在面板上方，或在側邊的那一排 */
+    currentTab() {
+      return this.tabsBox.querySelector('[tabindex="0"]') ?? document.querySelector('.ml-rail-tab.on')
+    }
+
     /** 焦點移到目前章節；不在目錄分頁時移到目前的分頁標籤或第一個按鈕 */
     focusCurrent() {
       const active = this.tab === 'toc' ? this.toc.activeLink : null
-      const target = active || this.tabsBox.querySelector('[tabindex="0"]') || this.pageBox.querySelector('button') || this.ask
+      const target = active || this.currentTab() || this.pageBox.querySelector('button') || this.ask
       target.focus({ preventScroll: true })
     }
 

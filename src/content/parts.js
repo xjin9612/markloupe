@@ -9,16 +9,6 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
   const themeName = theme => t(Markloupe.THEME_LABELS[theme][1])
   const widthName = (w, custom) => (w && custom ? `${t('widthCustomShort')} ${w}` : Markloupe.widthLabel(w))
 
-  /** 會換字的文字：others 是可能換成的其他文字（最多兩個），由樣式疊在同一格留出最長的寬度 */
-  Markloupe.swapLabel = function (el, now, others) {
-    const rest = [...new Set(others)].filter(x => x !== now)
-    el.classList.add('ml-swap')
-    el.textContent = now
-    el.dataset.a = rest[0] ?? ''
-    el.dataset.b = rest[1] ?? ''
-    return el
-  }
-
   /** 只有圖示的按鈕 */
   Markloupe.iconButton = (name, label, fn, cls = '') =>
     h('button', { class: `ml-x ml-lit ${cls}`.trim(), type: 'button', title: label, attrs: { 'aria-label': label }, on: { click: fn } }, [icon(name)])

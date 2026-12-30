@@ -36,9 +36,6 @@
   "copied": {
     "message": "已複製"
   },
-  "failed": {
-    "message": "失敗"
-  },
   "wrap": {
     "message": "自動換行"
   },
@@ -153,6 +150,9 @@
   "printPreparing": {
     "message": "正在準備列印。完成前不會自動更新，也不能勾選任務"
   },
+  "waited": {
+    "message": "已 $1 秒"
+  },
   "printTocTitle": {
     "message": "目錄"
   },
@@ -164,6 +164,9 @@
   },
   "exportFailed": {
     "message": "匯出失敗：$1"
+  },
+  "exporting": {
+    "message": "正在匯出 $1…"
   },
   "exportEmbed": {
     "message": "HTML（含圖片）"
@@ -245,6 +248,12 @@
   },
   "undo": {
     "message": "復原"
+  },
+  "restored": {
+    "message": "已復原"
+  },
+  "undoStale": {
+    "message": "無法復原：之後又有改動"
   },
   "cancel": {
     "message": "取消"
@@ -435,8 +444,8 @@
   "filesUp": {
     "message": "到上一層「$1」"
   },
-  "filesSummary": {
-    "message": "$1 · $2 份"
+  "filesCount": {
+    "message": "$1 份"
   },
   "filesLoading": {
     "message": "讀取中…"
@@ -501,6 +510,9 @@
   "docxTemplateRemove": {
     "message": "不使用範本"
   },
+  "docxTemplateRemoved": {
+    "message": "已不使用範本"
+  },
   "docxTemplateHint": {
     "message": "套用範本的樣式，沒有的部分用上面的設定。範本只存在這台電腦。"
   },
@@ -522,11 +534,23 @@
   "recentEmpty": {
     "message": "開過的 Markdown 文件會列在這裡"
   },
+  "recentError": {
+    "message": "讀不到最近的文件"
+  },
   "optRecentFiles": {
     "message": "記錄最近開過的文件"
   },
   "recentClear": {
     "message": "清除最近紀錄"
+  },
+  "recentClearShort": {
+    "message": "清除"
+  },
+  "recentCleared": {
+    "message": "已清除最近紀錄"
+  },
+  "recentFilesHint": {
+    "message": "關閉時會清除最近紀錄，釘選的保留。"
   },
   "recentPin": {
     "message": "釘選"
@@ -539,6 +563,9 @@
   },
   "popupEnable": {
     "message": "啟用"
+  },
+  "popupOff": {
+    "message": "已停用"
   },
   "popupEnableTitle": {
     "message": "關閉後，.md 會顯示成純文字"
@@ -706,13 +733,16 @@
     "message": "使用說明"
   },
   "statusOutOfRange": {
-    "message": "數值超出範圍"
+    "message": "超出範圍，已改為 $1"
   },
   "statusSaved": {
     "message": "已儲存"
   },
   "statusSavedReload": {
     "message": "已儲存，重新整理分頁後套用"
+  },
+  "saveFailed": {
+    "message": "無法儲存，請再試一次"
   },
   "reloadTab": {
     "message": "重新整理分頁"
@@ -739,7 +769,7 @@
     "message": "新增資料夾"
   },
   "grantEmpty": {
-    "message": "還沒有資料夾。請按「新增資料夾」。"
+    "message": "還沒有資料夾。加入後，勾選任務才能存檔。"
   },
   "grantTips": {
     "message": "說明"
@@ -959,6 +989,9 @@
   },
   "colorReset": {
     "message": "重設顏色"
+  },
+  "colorsReset": {
+    "message": "已重設顏色"
   },
   "colorInvalid": {
     "message": "請輸入色碼，例如 #1e1e2e"

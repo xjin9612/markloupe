@@ -94,6 +94,18 @@ Markloupe.bodyFontStack = function (value) {
 }
 
 Markloupe.PALETTES = ['github', 'sepia', 'contrast', 'green', 'graphite', 'custom']
+/** 只有幾種選擇的設定 */
+Markloupe.CHOICES = {
+  uiLang: ['auto', 'en', 'zh_TW', 'zh_CN'],
+  theme: ['auto', 'light', 'dark'],
+  palette: Markloupe.PALETTES,
+  shell: Markloupe.SHELLS,
+  tableWidth: ['text', 'full'],
+  autoRefresh: ['off', 'local', 'all'],
+  editor: ['none', 'vscode', 'custom'],
+  tocDepth: [1, 2, 3, 4, 6],
+  docxPaper: ['A4', 'Letter'],
+}
 
 /*
  * 跨裝置同步：開啟時（預設），SYNC_KEYS 另存一份到 chrome.storage.sync，由瀏覽器帳號同步到其他電腦。
@@ -112,6 +124,7 @@ Markloupe.CUSTOM_CSS_MAX_BYTES = 8000
 Markloupe.POS_KEY = 'markloupe:scroll' // 各文件的閱讀位置：網址 → { line, gap }（見 position.js 的 readingPosition）或像素值
 Markloupe.SHELL_NOTICE_KEY = 'markloupe:shell-notice' // 從 2.0 以前的版本更新後為 true，提示過就移除
 Markloupe.RECENT_KEY = 'markloupe:recent' // 最近開過的文件：[{ url, title, at }]，新的在前
+Markloupe.RECENT_OFF_KEY = 'markloupe:recent-off' // 最後一次關閉「記錄最近開過的文件」的編號：關閉之前清除的紀錄不能再復原
 Markloupe.PINNED_KEY = 'markloupe:pinned' // 釘選的文件：[{ url, title }]
 Markloupe.DOCX_TEMPLATE_KEY = 'markloupe:docx-template' // 匯出 Word 套用的範本：{ name, styles, theme }（styles.xml 與 theme1.xml 的內容）
 Markloupe.cssBytes = css => new TextEncoder().encode(JSON.stringify(css)).length
@@ -166,7 +179,7 @@ Markloupe.isSyncEnabled = async function () {
     const localOnly = Markloupe.cssBytes(current.customCss) > Markloupe.CUSTOM_CSS_MAX_BYTES
     if (typeof css === 'string' && css !== current.customCss && !localOnly) patch.customCss = css
     if (!Object.keys(patch).length) return false
-    await chrome.storage.local.set({ [Markloupe.SETTINGS_KEY]: { ...current, ...patch } })
+    await chrome.storage.local.set(Markloupe.settingsItems(current, { ...current, ...patch }))
     return true
   }
   Markloupe.pullSync = pullSync
@@ -188,6 +201,18 @@ Markloupe.isSyncEnabled = async function () {
     else await Markloupe.pushSync(await Markloupe.loadSettings())
   }
 })()
+
+/** 設定由 now 改成 next 時要寫入 storage.local 的內容：關閉記錄時，同一次寫入清空最近的紀錄，釘選的保留 */
+Markloupe.settingsItems = function (now, next) {
+  const off = now.recentFiles !== false && next.recentFiles === false
+  return { [Markloupe.SETTINGS_KEY]: next, ...(off ? { [Markloupe.RECENT_KEY]: [], [Markloupe.RECENT_OFF_KEY]: crypto.randomUUID() } : {}) }
+}
+
+/** 只有幾種選擇的設定，值不認得時（較新的版本同步來的）改成預設值；只用在顯示與套用，存著的值不改 */
+Markloupe.known = function (s) {
+  const odd = Object.keys(Markloupe.CHOICES).filter(k => k in s && !Markloupe.CHOICES[k].includes(s[k]))
+  return { ...s, ...Object.fromEntries(odd.map(k => [k, Markloupe.DEFAULTS[k]])) }
+}
 
 Markloupe.loadSettings = async function () {
   const data = await chrome.storage.local.get(Markloupe.SETTINGS_KEY)
@@ -242,26 +267,38 @@ Markloupe.migrateLegacyStorage = async function () {
   const SYNC_GAP = 1000
   let lastPush = 0
   let pushTimer = 0
+  /** 失敗時不拋出例外：本機的設定已經存好 */
   const push = async () => {
     lastPush = Date.now()
-    if (await Markloupe.isSyncEnabled()) await Markloupe.pushSync(await Markloupe.loadSettings()).catch(() => {}) // 同步失敗不影響本機
+    try {
+      if (await Markloupe.isSyncEnabled()) await Markloupe.pushSync(await Markloupe.loadSettings())
+    } catch {
+      // 下一次修改設定時再上傳
+    }
   }
 
-  Markloupe.saveSettings = patch =>
-    serial(async () => {
-      const current = await Markloupe.loadSettings()
-      const next = { ...current, ...patch }
-      await chrome.storage.local.set({ [Markloupe.SETTINGS_KEY]: next })
-      const wait = lastPush + SYNC_GAP - Date.now()
-      if (wait <= 0) await push()
-      else if (!pushTimer) {
-        pushTimer = setTimeout(() => {
-          pushTimer = 0
-          serial(push)
-        }, wait)
-      }
-      return next
-    })
+  /** 設定、最近的紀錄與釘選共用這條佇列。在裡面要寫設定時用 writeSettings；saveSettings 會再排一次隊，永遠等不到 */
+  Markloupe.inStore = serial
+
+  /**
+   * @param {object|Function} patch 函式收到存著的設定，回傳要改的部分
+   * @param {object} [also] 同一次寫入 storage.local 的其他資料
+   */
+  Markloupe.writeSettings = async (patch, also) => {
+    const current = await Markloupe.loadSettings()
+    const next = { ...current, ...(typeof patch === 'function' ? patch(current) : patch) }
+    await chrome.storage.local.set({ ...Markloupe.settingsItems(current, next), ...also })
+    const wait = lastPush + SYNC_GAP - Date.now()
+    if (wait <= 0) await push()
+    else if (!pushTimer) {
+      pushTimer = setTimeout(() => {
+        pushTimer = 0
+        serial(push)
+      }, wait)
+    }
+    return next
+  }
+  Markloupe.saveSettings = patch => serial(() => Markloupe.writeSettings(patch))
   const pull = Markloupe.pullSync
   // 輪到時再確認一次：排隊期間使用者可能關閉了同步
   Markloupe.pullSync = () => serial(async () => (await Markloupe.isSyncEnabled()) && pull())

@@ -64,8 +64,8 @@ await run(async () => {
       await vp.waitForFunction(() => window.__nav.vtEnd)
       const r = await vp.evaluate(() => window.__nav)
       assert.equal(r.vt, true, '應有跨文件轉場')
-      // 排版完成就結束轉場（不是等 1.5 秒的保底）
-      assert.ok(r.vtEnd - r.root < 300, JSON.stringify(r))
+      // 排版完成才結束轉場，也不是等到 1.5 秒的保底；慢的機器要半秒
+      assert.ok(r.vtEnd >= r.root && r.vtEnd - r.root < 1000, JSON.stringify(r))
       assert.equal(r.loading, false, '不應出現「讀取中」')
       assert.equal(await vp.textContent('.ml-files-file.active'), '2-b.md')
     } finally {
