@@ -10,10 +10,10 @@
 - 名稱與簡短說明取自 `manifest.json` 與 `_locales/`，後台不能另外修改：
   - 名稱（en）：`Markloupe – Markdown Reader`
   - 名稱（zh_TW）：`Markloupe – Markdown 閱讀器`
-  - 簡短說明（en，127 字元）：Markdown reader for working docs: sort, filter and resize tables, check off tasks saved to the file, outline, Mermaid and math.
-  - 簡短說明（zh_TW）：讓 Markdown 成為工作文件：表格可排序、篩選、調整欄寬，勾選任務直接存回檔案，另有目錄、Mermaid 與數學公式。
+  - 簡短說明（en，116 字元）：Read Markdown in Chrome. Sort and filter tables, save checked tasks to the file, and view Mermaid diagrams and math.
+  - 簡短說明（zh_TW）：在 Chrome 直接閱讀 Markdown。表格可以排序和篩選，任務勾選後直接存檔，也支援 Mermaid 圖表和數學公式。
   - 名稱（zh_CN）：`Markloupe – Markdown 阅读器`
-  - 簡短說明（zh_CN）：让 Markdown 成为工作文档：表格可排序、筛选、调整列宽，勾选任务直接保存回文件，另有目录、Mermaid 与数学公式。
+  - 簡短說明（zh_CN）：在 Chrome 直接阅读 Markdown。表格可以排序和筛选，任务勾选后直接保存，也支持 Mermaid 图表和数学公式。
 
 ---
 
@@ -204,12 +204,12 @@ Markdown 支持
 | 欄位 | 區域 | 檔案 |
 |---|---|---|
 | 商店圖示 128×128 | 不分語言 | `icons/icon128.png` |
-| 通用螢幕截圖 1280×800（最多 5 張，依序上傳） | 通用 | `docs/store/en/1-tables.png` … `5-palettes.png` |
+| 通用螢幕截圖 1280×800（最多 5 張，依序上傳） | 通用 | `docs/store/en/` 的 `1-tables.png`、`2-outline-tasks.png`、`3-files.png`、`4-dark-mermaid.png`、`7-interfaces.png` |
 | 小型宣傳圖塊 440×280 | 通用 | `docs/store/en/promo-440x280.png` |
 | 跑馬燈宣傳圖塊 1400×560（選填） | 通用 | `docs/store/en/marquee-1400x560.png` |
-| 在地化螢幕截圖 | zh_TW、zh_CN 各上傳一次 | `docs/store/zh-TW/1-tables.png` … `5-palettes.png` |
+| 在地化螢幕截圖 | zh_TW、zh_CN 各上傳一次 | `docs/store/zh-TW/` 的同名 5 張 |
 
-`6-table-fullscreen.png` 與 `7-interfaces.png` 是備用：Chrome 只收 5 張，要換上時取代其中一張。
+`5-palettes.png` 與 `6-table-fullscreen.png` 是備用：Chrome 只收 5 張，要換上時取代其中一張。
 
 宣傳圖塊沒有在地化欄位，各語言都顯示英文版。宣傳影片留空。
 
@@ -241,7 +241,7 @@ Saves, in chrome.storage.local: the user's reading settings (theme, font size, t
 **scripting**
 
 ```text
-Registers Markloupe's own packaged content scripts for Markdown URLs on websites (paths ending in .md, .markdown, .mkd, .mdx), only after the user allows the current site or turns on "Also open .md files on websites", and grants the optional host permission. The scripts are the same files the manifest already runs on local Markdown files; no code is fetched or generated. They are unregistered when the permission is removed.
+Registers Markloupe's own packaged content scripts for Markdown URLs on websites (paths ending in .md, .markdown, .mkd, .mdx), only after the user allows the current site or turns on "Open .md files on all sites", and grants the optional host permission. The scripts are the same files the manifest already runs on local Markdown files; no code is fetched or generated. They are unregistered when the permission is removed.
 ```
 
 **activeTab**
@@ -307,7 +307,7 @@ https://github.com/xjin9612/markloupe/blob/main/PRIVACY.md
 ```text
 No account needed.
 Local files: in chrome://extensions open Markloupe Details, turn on "Allow access to file URLs", then drag any .md file into the browser. Checking a task (- [ ]) asks once for folder access, then saves to the file.
-Websites (optional): in the Markloupe popup turn on "Also open .md files on websites", allow the permission, then open https://raw.githubusercontent.com/xjin9612/markloupe/main/docs/demo.md
+Websites (optional): in the Markloupe popup choose Files, turn on "Open .md files on all sites", allow the permission, then open https://raw.githubusercontent.com/xjin9612/markloupe/main/docs/demo.md
 ```
 
 送出審查時，確認視窗的「審查通過後自動發布」保持勾選；取消勾選時，審查通過後 30 天內要手動發布。
@@ -318,13 +318,13 @@ Websites (optional): in the Markloupe popup turn on "Also open .md files on webs
 
 上傳 Release 的 `markloupe-vX.Y.Z-store.zip`（不簽署），文字與圖片沿用上面的內容。欄位規定見 [Edge 發布文件](https://learn.microsoft.com/en-us/microsoft-edge/extensions/publish/publish-extension)，差異如下：
 - 隱私權政策網址：必填，用同一個
-- 詳細說明：每個語言必填，250～10,000 字元。英文約 4,100 字元、繁中與簡中約 1,700 字元，都符合
+- 詳細說明：每個語言必填，250～10,000 字元。英文約 4,200 字元、繁中與簡中約 1,800 字元，都符合
 - 擴充功能標誌（Extension logo）：每個語言必填，1:1，最小 128×128。用 `icons/icon128.png`，上傳後按 Duplicate 套用到所有語言
-- 螢幕截圖：最多 6 張，1280×800 可用；上傳 `1-tables.png` … `6-table-fullscreen.png`
+- 螢幕截圖：最多 6 張，1280×800 可用；上傳 Chrome 的 5 張加上 `6-table-fullscreen.png`
 - 搜尋關鍵字（Search terms，選填，最多 7 個、每個 30 字元、合計 21 個字）：markdown, md, reader, viewer, table, mermaid, preview
 - 類別：Developer tools（[Edge Add-ons 的類別頁面](https://microsoftedge.microsoft.com/addons/category/Developer-Tools)）
 - 認證備註（Notes for certification，選填）：
 
 ```text
-No account is needed. To test with local files: open edge://extensions, open Markloupe's Details and turn on "Allow access to file URLs", then drag any .md file into the browser. To test on websites: open the Markloupe popup, turn on "Also open .md files on websites" and allow the permission, then open https://raw.githubusercontent.com/xjin9612/markloupe/main/docs/demo.md. Checking a task in a local file asks once for access to the folder that contains it.
+No account is needed. To test with local files: open edge://extensions, open Markloupe's Details and turn on "Allow access to file URLs", then drag any .md file into the browser. To test on websites: open the Markloupe popup, choose Files, turn on "Open .md files on all sites" and allow the permission, then open https://raw.githubusercontent.com/xjin9612/markloupe/main/docs/demo.md. Checking a task in a local file asks once for access to the folder that contains it.
 ```

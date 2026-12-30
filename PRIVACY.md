@@ -29,13 +29,13 @@ Uninstalling Markloupe deletes all of this data from your computer.
 Markloupe never sends your data anywhere. It makes network requests on its own in only two cases:
 
 - **Live reload** of a Markdown file opened from a website reloads that same address, the way pressing Reload would. If the website redirects the address, the browser follows the redirect.
-- **Export** as an HTML **HTML with images** or as **Word (.docx)** downloads the images the document shows from wherever they are hosted, to embed them in the exported file. This happens only when you choose one of these options.
+- **Export** as **HTML with images** or **Word (.docx)** downloads the images the document shows from wherever they are hosted, to embed them in the exported file. This happens only when you choose one of these options.
 - **Images and links** inside a document are loaded from wherever the document points, as with any web page. Apart from the export above, Markloupe does not add requests of its own.
 - **Mermaid diagrams and math** are drawn with libraries packaged inside the extension. No code or data is downloaded from elsewhere.
 
 ## Your files
 
-- Markloupe reads a local file only when you open it in the browser. When you check a task in a folder you allowed, it also reads files in allowed folders whose name and path match, to confirm which one you have open. When you export a local document as a **HTML with images** or **Word (.docx)**, it also reads the local images the document shows, to embed them. The **Files** tab lists the names of Markdown files and folders next to it, and in the folders you expand or move up to; it does not read their contents until you open one. To mark links to missing local files, Markloupe lists the names in the folders those links point to, without reading any file. You can turn this off in the popup.
+- Markloupe reads a local file only when you open it in the browser. When you check a task in a folder you allowed, it also reads files in allowed folders whose name and path match, to confirm which one you have open. When you export a local document as **HTML with images** or **Word (.docx)**, it also reads the local images the document shows, to embed them. The **Files** tab lists the names of Markdown files and folders next to it, and in the folders you expand or move up to; it does not read their contents until you open one. To mark links to missing local files, Markloupe lists the names in the folders those links point to, without reading any file. You can turn this off in the popup.
 - Markloupe changes a file only when you check or uncheck a task box in a folder you allowed, and then only that one line. You can turn task check-off off in the popup.
 - **Export** and **Copy** only happen when you click them; the file goes where you choose to save it, and copied text goes to your clipboard.
 - **Open in your editor** passes the file's path and line number to the editor installed on your computer.
