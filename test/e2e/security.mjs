@@ -156,6 +156,11 @@ await run(async () => {
     const hrefs = await p.locator('a').evaluateAll(as => as.map(a => a.getAttribute('href')))
     assert.deepEqual(hrefs, ['http://www.example.com', 'https://example.com/a', 'mailto:a@example.com'])
   })
+  await check('自動連結的結尾：中文標點不算在內，帶帳號密碼的網址不截斷', async () => {
+    const p = sp.locator('.markdown-body p', { hasText: '網址的結尾：' })
+    const hrefs = await p.locator('a').evaluateAll(as => as.map(a => a.getAttribute('href')))
+    assert.deepEqual(hrefs, ['https://example.com/b', 'https://user:pw@example.com/c'])
+  })
   await sp.close()
   if (process.platform === 'win32') skip('安全性：檔名中的 HTML 不會被執行', 'Windows 檔名不能含 < >，CI 在 Linux 上檢查')
   else await check('安全性：檔名中的 HTML 不會被執行', async () => {

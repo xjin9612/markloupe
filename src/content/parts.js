@@ -7,6 +7,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
   Markloupe.THEME_LABELS = { auto: ['auto', 'themeAuto'], light: ['sun', 'themeLight'], dark: ['moon', 'themeDark'] } // 主題 → [圖示, 語系鍵]
   const SHELL_LABELS = { entry: 'shellEntry', toolbar: 'shellToolbar', tabs: 'shellTabs' }
   const themeName = theme => t(Markloupe.THEME_LABELS[theme][1])
+  Markloupe.encodingName = choice => (choice === 'auto' ? t('themeAuto') : choice)
   const widthName = (w, custom) => (w && custom ? `${t('widthCustomShort')} ${w}` : Markloupe.widthLabel(w))
 
   /** 只有圖示的按鈕 */
@@ -44,8 +45,8 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
 
     /**
      * 所有動作，分組給各頁面與搜尋使用
-     * @returns {Record<string, Array<{id: string, label: string, icon: string, title?: string, key?: string, words?: string, on?: boolean, disabled?: string, busy?: boolean, run: () => void}>>}
-     *   words：搜尋用的別名；on：目前的值；disabled：不能用的原因，按下時顯示；busy：處理中，暫時不能按
+     * @returns {Record<string, Array<{id: string, label: string, icon: string, title?: string, key?: string, words?: string, tile?: string, on?: boolean, disabled?: string, busy?: boolean, run: () => void}>>}
+     *   words：搜尋用的別名；tile：按鈕上的短名稱，省略時用 label；on：目前的值；disabled：不能用的原因，按下時顯示；busy：處理中，暫時不能按
      */
     actions() {
       const { app } = this
@@ -71,6 +72,9 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
           { id: 'fontReset', label: t('fontResetShort'), icon: 'reset', key: key('0'), words: 'font size zoom 字體 字体', run: () => app.setFontSize(Markloupe.DEFAULTS.fontSize) },
         ],
         shell: Markloupe.SHELLS.map(v => ({ id: `shell-${v}`, label: t('shellOf', t(SHELL_LABELS[v])), icon: 'dock', on: s.shell === v, words: 'interface layout 版面 布局', run: () => app.setShell(v) })),
+        encoding: app.canPickEncoding
+          ? encodingChoices(app).map(e => ({ id: `encoding-${e.choice}`, label: t('encodingOf', e.name), tile: e.name, icon: 'text-size', on: e.on, words: 'encoding charset 編碼 编码 亂碼 乱码', run: e.run }))
+          : [],
         section: [
           { id: 'sectionFold', label: t(folded ? 'unfoldThis' : 'foldThis'), icon: folded ? 'unfold-all' : 'fold-all', words: 'fold section', disabled: needSection ?? nested, run: () => app.foldSection(cur) },
           { id: 'sectionCopy', label: t('headingCopy'), icon: 'copy', words: 'copy section', disabled: hasLines ? undefined : t('printSectionNoneTitle'), run: () => app.copyContent(cur) },
@@ -131,7 +135,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
             type: 'button',
             title: a.disabled || a.title || a.label,
             disabled: !!a.busy,
-            attrs: { 'data-act': a.id, ...(a.disabled ? { 'aria-disabled': 'true' } : {}) },
+            attrs: { 'data-act': a.id, ...(a.on === undefined ? {} : { 'aria-pressed': String(a.on) }), ...(a.disabled ? { 'aria-disabled': 'true' } : {}) },
             on: {
               click: () => {
                 if (a.disabled) return Markloupe.toast(a.disabled)
@@ -140,7 +144,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
               },
             },
           },
-          [icon(a.icon), h('span', { text: a.label })],
+          [icon(a.on ? 'check' : a.icon), h('span', { text: a.tile ?? a.label })],
         )
         if (a.key) b.append(h('kbd', { class: 'ml-key', text: a.key, attrs: { 'aria-hidden': 'true' } }))
         return b
@@ -203,13 +207,25 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       return { el: h('div', {}, [h('div', { class: 'ml-group' }, [before, name]), tiles.el]), sync }
     }
 
+    /** 「文件編碼」：不是 UTF-8 的本機文件才出現 */
+    encoding(after) {
+      const tiles = this.tiles(() => this.actions().encoding, after)
+      const el = h('div', {}, [this.group(t('encoding')), tiles.el])
+      const sync = () => {
+        el.hidden = !this.app.canPickEncoding
+        tiles.sync()
+      }
+      sync()
+      return { el, sync }
+    }
+
     page(...parts) {
       return { els: parts.map(p => p.el ?? p), sync: () => parts.forEach(p => p.sync?.()) }
     }
 
     /** @param {string[]} [only] 介面自己已經有按鈕的動作不重複放：只列這幾個 */
     lookPage(after, only) {
-      return this.page(this.look(), this.group(t('wholeDoc')), this.tiles(() => this.actions().doc.filter(a => !only || only.includes(a.id)), after))
+      return this.page(this.look(), this.group(t('wholeDoc')), this.tiles(() => this.actions().doc.filter(a => !only || only.includes(a.id)), after), this.encoding(after))
     }
 
     outputPage(after) {
@@ -225,7 +241,7 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       const of = pick => this.tiles(() => pick(this.actions()), after)
       return this.page(
         this.look(), this.section(after),
-        this.group(t('wholeDoc')), of(A => A.doc),
+        this.group(t('wholeDoc')), of(A => A.doc), this.encoding(after),
         this.group(t('copyMenu')), of(A => A.copy),
         this.group(t('toolExport')), of(A => A.export),
         this.group(t('toolPrint')), of(A => A.print),
@@ -290,6 +306,15 @@ var Markloupe = globalThis.Markloupe || (globalThis.Markloupe = {})
       for (const x of groups.flatMap(([, list]) => list)) if (x.item !== undefined) x.sub = toc.parentOf(x.item)?.heading.dataset.mlText
       return groups.sort((a, b) => b[1][0].s - a[1][0].s)
     }
+  }
+
+  const encodingChoices = app =>
+    ['auto', ...Markloupe.ENCODINGS].map(choice => ({ choice, name: Markloupe.encodingName(choice), on: (app.encodingChoice ?? 'auto') === choice, run: () => app.setEncoding(choice) }))
+
+  /** 文件編碼的選單，目前的值打勾 */
+  Markloupe.openEncodingMenu = function (anchor, app) {
+    const items = encodingChoices(app).map(e => ({ label: e.name, checked: e.on, fn: e.run }))
+    Markloupe.openMenu({ anchor, items, radio: true, label: t('encoding') })
   }
 
   /** 主題的選單，目前的值打勾 */

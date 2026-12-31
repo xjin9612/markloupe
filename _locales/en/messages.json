@@ -1247,5 +1247,23 @@
   },
   "loading": {
     "message": "Loading…"
+  },
+  "encoding": {
+    "message": "Encoding"
+  },
+  "encodingOf": {
+    "message": "Encoding: $1"
+  },
+  "encodingNotice": {
+    "message": "This file isn’t UTF-8. It’s shown as $1. If the text looks wrong, choose an encoding"
+  },
+  "encodingPick": {
+    "message": "Choose encoding"
+  },
+  "encodingApplied": {
+    "message": "Encoding changed: $1"
+  },
+  "encodingFailed": {
+    "message": "Couldn’t read the file, so the encoding wasn’t changed"
   }
 }

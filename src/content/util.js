@@ -163,6 +163,10 @@ Markloupe.copyRich = async function (text, html) {
 }
 
 Markloupe.UNCHANGED = Symbol('unchanged')
+// 本機檔案不是 UTF-8 時，請 background 用來解碼的編碼；null 是不指定，fetchSource 回傳 NotUtf8
+Markloupe.encoding = null
+// 最近一次由 fetchSource 讀到的文字，是以哪個編碼解出的；UTF-8 與網頁是 null
+Markloupe.readAs = null
 /**
  * fetchSource 讀到的內容不是合法的 UTF-8，也不是網站標明的編碼。
  * digest：本機檔案的雜湊，相同就是同一份內容；shown：網頁以瀏覽器開頁時採用的編碼解出的文字
@@ -252,10 +256,12 @@ async function fetchWeb(url) {
 Markloupe.fetchSource = async function (opts = {}) {
   if (location.protocol === 'file:') {
     try {
-      const res = await chrome.runtime.sendMessage({ type: 'read-self', ifChanged: !!opts.ifChanged })
+      const res = await chrome.runtime.sendMessage({ type: 'read-self', ifChanged: !!opts.ifChanged, encoding: Markloupe.encoding })
       if (res?.unchanged) return Markloupe.UNCHANGED
       if (res?.notUtf8) return new Markloupe.NotUtf8(res.notUtf8)
-      return typeof res?.text === 'string' ? res.text : null
+      if (typeof res?.text !== 'string') return null
+      Markloupe.readAs = res.encoding ?? null
+      return res.text
     } catch {
       return null
     }
@@ -393,7 +399,7 @@ Markloupe.toast = function (text, actions = [], ms = 5000) {
 /**
  * 需要使用者處理或等待的通知：一直顯示到關閉，可同時有好幾則，不會被 toast 或其他通知換掉
  * @param {string} text
- * @param {Array<{label:string, fn:Function}>} actions 按下後不會自動關閉，需要時在 fn 呼叫傳入的 close
+ * @param {Array<{label:string, fn:Function}>} actions 按下後不會自動關閉，需要時在 fn 呼叫傳入的 close；第二個參數是按下的按鈕
  * @param {{first?: boolean, aside?: HTMLElement}} [opts] first：排在其他通知前面，視窗再矮都不必捲動就看得到；aside：放在文字後面的元素
  * @returns {() => void} 關閉這則通知
  */
@@ -407,7 +413,7 @@ Markloupe.notice = function (text, actions, { first = false, aside } = {}) {
     el.remove()
     if (first && Markloupe.toast.deferred) Markloupe.toast.show()
   }
-  const buttons = actions.map(a => Markloupe.h('button', { class: 'ml-button ml-lit', type: 'button', text: a.label, on: { click: () => a.fn(close) } }))
+  const buttons = actions.map(a => Markloupe.h('button', { class: 'ml-button ml-lit', type: 'button', text: a.label, on: { click: e => a.fn(close, e.currentTarget) } }))
   const el = Markloupe.h('div', { class: first ? 'ml-notice ml-notice-first' : 'ml-notice' }, [Markloupe.h('span', { text }), aside, ...buttons])
   if (first) {
     box.prepend(el)

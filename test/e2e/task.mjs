@@ -1164,7 +1164,7 @@ await run(async () => {
       // UTF-8 解碼失敗時要退回瀏覽器的解碼結果，不能留下 U+FFFD
       assert.equal(r.text.includes('\ufffd'), false, '出現替代字元')
       assert.ok(r.text.includes('繁體中文'), '中文內容')
-      assert.equal(r.boxes.length, 4)
+      assert.equal(r.boxes.length, 5)
       for (const [reason, title] of r.boxes) {
         assert.equal(reason, 'taskNotUtf8')
         assert.equal(title, '無法存檔：檔案不是 UTF-8 編碼')

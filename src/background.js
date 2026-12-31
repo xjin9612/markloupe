@@ -122,10 +122,11 @@ const readKey = (sender, url) => `${sender.tab?.id}:${sender.frameId}:${url}`
 /**
  * 記下這次讀到的內容，只留雜湊：很多分頁開著大檔時才不佔記憶體。
  * digest 是 Promise，不等算完就記下，快取才依讀取完成的順序更新
- * @returns {{digest: Promise<string>, utf8: boolean|undefined}} utf8：是否為合法的 UTF-8；還沒解碼過是 undefined
+ * @returns {{digest: Promise<string>, utf8: boolean|undefined, encoding: string|undefined}}
+ *   utf8：是否為合法的 UTF-8；還沒解碼過是 undefined。encoding：不是 UTF-8 時，以頁面指定的這個編碼回傳過文字
  */
 function rememberRead(key, bytes, utf8) {
-  const entry = { digest: Markloupe.sha256Bytes(bytes), utf8 }
+  const entry = { digest: Markloupe.sha256Bytes(bytes), utf8, encoding: undefined }
   lastRead.delete(key)
   lastRead.set(key, entry)
   if (lastRead.size > LAST_READ_LIMIT) lastRead.delete(lastRead.keys().next().value)
@@ -172,9 +173,10 @@ const PINNED_LIMIT = 20 // 釘選滿了要先取消一個才能再釘
 const updateList = (key, fn) => Markloupe.inStore(async () => write(key, await fn((await read(key)) || [])))
 const isDocUrl = url => typeof url === 'string' && /^(file|https?):/i.test(url) && url.length <= 4096
 
-const POS_LIMIT = 300 // 閱讀位置最多記幾份文件，超過時丟掉最久沒讀的
+const POS_LIMIT = 300 // 閱讀位置與選過的編碼各自最多記幾份文件，超過時丟掉最久沒用的
 const inPositions = inOrder() // 各分頁同時捲動也不會互相蓋掉
 const storedPositions = async () => (await read(Markloupe.POS_KEY)) || {}
+const storedEncodings = async () => (await read(Markloupe.ENCODINGS_KEY)) || {}
 const newest = data => Object.fromEntries(Object.entries(data).slice(-POS_LIMIT))
 
 /** 擴充功能自己的頁面（設定面板）送來的，不是閱讀頁 */
@@ -230,14 +232,17 @@ const CLEARABLE = {
   positions: {
     queue: fn => inPositions(fn),
     async clear() {
-      const all = await storedPositions()
-      await chrome.storage.local.remove(Markloupe.POS_KEY)
-      return Object.keys(all).length ? all : null
+      const old = { positions: await storedPositions(), encodings: await storedEncodings() }
+      await chrome.storage.local.remove([Markloupe.POS_KEY, Markloupe.ENCODINGS_KEY])
+      return Object.values(old).some(x => Object.keys(x).length) ? old : null
     },
     async restore(old) {
-      const now = await storedPositions()
-      const kept = Object.entries(old).filter(([url]) => !(url in now)) // 清除之後讀過的比較新，排在後面才不會先被丟掉
-      await write(Markloupe.POS_KEY, newest(Object.fromEntries([...kept, ...Object.entries(now)])))
+      // 清除之後新增的比較新，排在後面才不會先被丟掉
+      const merge = (before, now) => newest(Object.fromEntries([...Object.entries(before).filter(([url]) => !(url in now)), ...Object.entries(now)]))
+      await chrome.storage.local.set({
+        [Markloupe.POS_KEY]: merge(old.positions, await storedPositions()),
+        [Markloupe.ENCODINGS_KEY]: merge(old.encodings, await storedEncodings()),
+      })
       return true
     },
   },
@@ -275,6 +280,7 @@ const HANDLERS = {
   /**
    * 代 content script 讀取「它自己所在頁面」的本機檔案
    * 只接受 sender.url，不接受任意路徑，避免被用來讀取其他檔案
+   * msg.encoding：檔案不是 UTF-8 時用來解碼的編碼；解不出的位元組換成 U+FFFD，選錯時使用者才看得到結果
    */
   async 'read-self'(msg, sender) {
     const url = (sender.url || '').split('#')[0]
@@ -288,12 +294,15 @@ const HANDLERS = {
     }
     // 自動更新：文字與上次相同就不回傳，省下大檔的傳輸與頁面端比對。
     // 頁面拿不到文字的內容照常回覆。解碼後是空字串的（空檔，或只有 BOM）：頁面要知道檔案還是空的。
-    // 不是 UTF-8 的：附上雜湊，頁面才分得出是不是畫面上的那一份；與上次相同時不重新解碼
+    // 不是 UTF-8、也沒有指定編碼的：附上雜湊，頁面才分得出是不是畫面上的那一份；與上次相同時不重新解碼
     const last = lastRead.get(cacheKey)
     const read = rememberRead(cacheKey, bytes)
-    if (last && (await last.digest) === (await read.digest)) read.utf8 = last.utf8
+    if (last && (await last.digest) === (await read.digest)) {
+      read.utf8 = last.utf8
+      read.encoding = last.encoding
+    }
     const blank = !bytes.length || (bytes.length === 3 && hasBom(bytes))
-    if (msg.ifChanged && read.utf8 && !blank) return { unchanged: true }
+    if (msg.ifChanged && !blank && (read.utf8 || (read.encoding && read.encoding === msg.encoding))) return { unchanged: true }
     if (read.utf8 !== false) {
       try {
         const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
@@ -301,6 +310,15 @@ const HANDLERS = {
         return { text }
       } catch {
         read.utf8 = false
+      }
+    }
+    if (msg.encoding) {
+      try {
+        const text = new TextDecoder(msg.encoding).decode(bytes)
+        read.encoding = msg.encoding
+        return { text, encoding: msg.encoding }
+      } catch {
+        // 不認得的編碼名稱
       }
     }
     // 不是 UTF-8：頁面沿用瀏覽器原本的解碼結果
@@ -365,8 +383,22 @@ const HANDLERS = {
     return { status: 'ok' }
   },
 
+  /** 記住這份本機文件選的編碼（見 ENCODINGS_KEY）；無痕視窗不記錄 */
+  async 'save-encoding'({ choice }, sender) {
+    const key = (sender.url || '').split('#')[0]
+    if (!key.startsWith('file:') || !Markloupe.isEncodingChoice(choice)) return { status: 'error', error: 'not allowed' }
+    if (sender.tab?.incognito) return { status: 'ok' }
+    await inPositions(async () => {
+      const data = await storedEncodings()
+      delete data[key] // 重新插入，讓最近使用的排在最後
+      data[key] = choice
+      await write(Markloupe.ENCODINGS_KEY, newest(data))
+    })
+    return { status: 'ok' }
+  },
+
   /**
-   * 清除一種資料：recent 最近的紀錄、recent-off 清除並關閉記錄、positions 閱讀位置、colors 自訂顏色、template Word 範本
+   * 清除一種資料：recent 最近的紀錄、recent-off 清除並關閉記錄、positions 閱讀位置與選過的編碼、colors 自訂顏色、template Word 範本
    * 閱讀頁只能清除最近的紀錄
    * @returns {{status: string, had: boolean, undo?: string}} had：原本有資料；undo：可以復原時的編號，備份存不下時沒有
    */

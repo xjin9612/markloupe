@@ -194,6 +194,8 @@ $$
 
 自動連結：檔名 README.md、裸網域 example.com 不連結；www.example.com、https://example.com/a 與 a@example.com 連結。
 
+網址的結尾：中文標點不算在內，見 https://example.com/b。帶帳號密碼的完整連結，見 https://user:pw@example.com/c，後面是文字。
+
 ## 16. 指向其他主機的本機檔案網址
 
 <img id="unc-host" src="file://attacker.invalid/share/x.png" alt="其他主機">

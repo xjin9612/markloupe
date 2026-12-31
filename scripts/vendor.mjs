@@ -20,7 +20,7 @@ const MIN_AGE_DAYS = 7
 const PACKAGES = [
   {
     name: 'markdown-it',
-    files: [['dist/markdown-it.min.js', 'markdown-it.min.js']],
+    files: [['dist/browser/markdown-it.umd.min.js', 'markdown-it.min.js']],
   },
   {
     name: 'markdown-it-footnote',
@@ -63,11 +63,12 @@ const PACKAGES = [
   },
 ]
 
-/** 官方單檔版以 var 宣告全域變數，結尾再掛到 globalThis；當模組載入時 var 只在模組內，改成直接 export */
+/** 官方單檔版是立即執行的函式，結尾把 API 掛到 globalThis；改成回傳 API 並 export，不留下全域變數 */
 function iifeToModule(src) {
-  const tail = 'globalThis["mermaid"] = globalThis.__esbuild_esm_mermaid_nm["mermaid"].default;'
-  if (!src.includes(tail)) throw new Error('mermaid.min.js 的結尾與預期不同，請檢查新版的打包格式')
-  return src.replace(tail, 'export default __esbuild_esm_mermaid_nm["mermaid"].default;')
+  const head = '"use strict";(()=>{'
+  const tail = /[\w$]+\(([\w$]+)\);\}\)\(\);\s*$/
+  if (src.split(head).length !== 2 || !tail.test(src)) throw new Error('mermaid.min.js 的開頭或結尾與預期不同，請檢查新版的打包格式')
+  return src.replace(head, () => 'export default (()=>{').replace(tail, (_, api) => `return ${api};})();\n`)
 }
 
 const depsDir = join(root, 'scripts/vendor')

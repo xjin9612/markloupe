@@ -122,6 +122,9 @@ Markloupe.SYNC_KEYS = [
 Markloupe.SYNC_CSS_KEY = 'markloupe:customCss'
 Markloupe.CUSTOM_CSS_MAX_BYTES = 8000
 Markloupe.POS_KEY = 'markloupe:scroll' // 各文件的閱讀位置：網址 → { line, gap }（見 position.js 的 readingPosition）或像素值
+Markloupe.ENCODINGS_KEY = 'markloupe:encodings' // 不是 UTF-8 的本機文件選過的編碼：網址 → ENCODINGS 之一，或 'auto'（瀏覽器判斷的編碼）
+Markloupe.ENCODINGS = ['Big5', 'GB18030', 'Shift_JIS', 'EUC-JP', 'EUC-KR', 'windows-1252'] // TextDecoder 的名稱；GB18030 涵蓋 GBK 與 GB2312
+Markloupe.isEncodingChoice = v => v === 'auto' || Markloupe.ENCODINGS.includes(v)
 Markloupe.SHELL_NOTICE_KEY = 'markloupe:shell-notice' // 從 2.0 以前的版本更新後為 true，提示過就移除
 Markloupe.RECENT_KEY = 'markloupe:recent' // 最近開過的文件：[{ url, title, at }]，新的在前
 Markloupe.RECENT_OFF_KEY = 'markloupe:recent-off' // 最後一次關閉「記錄最近開過的文件」的編號：關閉之前清除的紀錄不能再復原
