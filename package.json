@@ -19,6 +19,6 @@
     "manual:encoding": "node scripts/manual-encoding.mjs"
   },
   "devDependencies": {
-    "playwright": "1.65.1"
+    "playwright": "1.66.1"
   }
 }
